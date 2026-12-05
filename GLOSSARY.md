@@ -47,7 +47,7 @@ Vínculo de cobrança recorrente de um `User` a um `Plan` que governa a liberaç
 _Avoid_: Membership, Billing, Enrollment
 
 **GracePeriod**:
-Intervalo de 3 dias após falha na renovação de uma `Subscription` durante o qual o `Member` preserva o acesso à comunidade enquanto ocorrem novas tentativas de cobrança.
+Intervalo de 3 dias após o vencimento do ciclo de uma `Subscription` sem renovação confirmada durante o qual o `Member` preserva o acesso à comunidade enquanto regulariza o pagamento.
 _Avoid_: Tolerance, OverdueAccess
 
 **Cancellation**:

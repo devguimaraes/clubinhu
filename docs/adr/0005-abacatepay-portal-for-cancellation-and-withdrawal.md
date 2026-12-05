@@ -1,7 +1,9 @@
 ---
-status: accepted
+status: superseded by ADR-0008
 ---
 # Delegate self-service cancellation to AbacatePay Customer Portal and track withdrawals internally
+
+> Substituído pelo [ADR-0008](./0008-monthly-one-time-pix-in-mvp.md): o MVP iniciará com cobranças mensais avulsas via Pix na AbacatePay, com `Cancellation` interno (`NEXT_CYCLE`) e `Withdrawal` com estorno direto via API, evitando a dependência do Portal do Cliente (cujo reembolso é automático e sem aprovação do lojista).
 
 A autogestão de `Cancellation` e atualização de meio de pagamento no adaptador do AbacatePay redirecionará o `User` para o Portal do Cliente do gateway, enquanto o `Withdrawal` (7 dias do CDC) será iniciado por um fluxo próprio no Clubinhu que registra um `WithdrawalRequest`, envia confirmação por e-mail, revoga o acesso imediatamente e encaminha o estorno pelo Portal do Cliente ou alerta o `Admin` no Dashboard.
 

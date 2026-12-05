@@ -7,17 +7,18 @@ Este documento operacionaliza o vocabulário em [GLOSSARY.md](../GLOSSARY.md), o
 - [ADR-0002: Build from scratch over Roost](./adr/0002-build-from-scratch-over-roost.md)
 - [ADR-0003: Decoupled payment gateway (AbacatePay)](./adr/0003-decoupled-payment-gateway-abacatepay.md)
 - [ADR-0004: Defer dedicated WebSocket to Phase 2](./adr/0004-defer-websocket-to-phase-2.md)
-- [ADR-0005: AbacatePay Customer Portal for cancellation and withdrawal](./adr/0005-abacatepay-portal-for-cancellation-and-withdrawal.md)
+- [ADR-0005: AbacatePay Customer Portal for cancellation and withdrawal (superseded by ADR-0008)](./adr/0005-abacatepay-portal-for-cancellation-and-withdrawal.md)
 - [ADR-0006: LGPD account deletion removes member content](./adr/0006-lgpd-account-deletion-removes-member-content.md)
 - [ADR-0007: Managed serverless infrastructure with Brazil Postgres](./adr/0007-managed-infra-with-brazil-postgres.md)
+- [ADR-0008: Monthly one-time Pix charges in MVP](./adr/0008-monthly-one-time-pix-in-mvp.md)
 
 ---
 
 ## 1. Restrições técnicas críticas
 
 > [!IMPORTANT]
-> **API v2 do AbacatePay e schema de `subscriptions`:**
-> O endpoint `POST /v2/customer-portal/create` do AbacatePay exige tanto `customerId` (`cust_...`) quanto `checkoutId` (`bill_...`). Por isso, `subscriptions` persiste explicitamente `providerCustomerId`, `providerCheckoutId` e `providerSubscriptionId`.
+> **API v2 do AbacatePay com Pix avulso mensal ([ADR-0008](./adr/0008-monthly-one-time-pix-in-mvp.md)):**
+> No MVP, cada ciclo mensal de uma `Subscription` gera uma cobrança Pix avulsa registrada em `billing_charges` com `providerChargeId` / `providerCheckoutId`, viabilizando confirmação idempotente via webhook (`checkout.completed` ou `transparent.completed`) e estorno direto via API (`POST /v2/checkouts/refund` ou `POST /v2/transparents/refund`) para `Withdrawal` de 7 dias. A coluna `providerSubscriptionId` permanece anulável em `subscriptions` para futuros adaptadores recorrentes (Pix Automático, cartão ou Asaas). A verificação de webhooks exige conferir o `webhookSecret` na URL (prova de origem) e a assinatura `X-Webhook-Signature` (integridade do corpo).
 
 > [!WARNING]
 > **Limite de 4,5 MB nas Vercel Functions e upload de imagens/GIFs:**
@@ -70,7 +71,7 @@ flowchart TD
     subgraph External["Infraestrutura Gerenciada"]
         Neon["PostgreSQL (Neon aws-sa-east-1)"]
         R2Bucket["Cloudflare R2 (bucket privado)"]
-        AbacateAPI["AbacatePay API v2 + Portal do Cliente"]
+        AbacateAPI["AbacatePay API v2 (Pix)"]
         Resend["Resend (e-mail transacional)"]
         Sentry["Sentry (erros)"]
     end
@@ -109,18 +110,19 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> incomplete: Checkout criado (sem acesso)
-    incomplete --> active: Webhook subscription.completed
-    incomplete --> expired: Checkout abandonado (sweep)
+    [*] --> incomplete: Primeira cobranca Pix criada (sem acesso)
+    incomplete --> active: Webhook pagamento Pix confirmado
+    incomplete --> expired: Cobranca inicial expirada ou abandonada (sweep)
 
-    active --> active: Webhook subscription.renewed
-    active --> active: Portal NEXT_CYCLE (cancelAtPeriodEnd = true)
-    active --> past_due: Webhook falha na renovacao (GracePeriod 3d)
-    active --> withdrawn: WithdrawalRequest <= 7d ou checkout.refunded
-    active --> canceled: Suspension Admin ou cancelamento NOW
+    active --> active: Renovacao Pix paga (estende currentPeriodEnd)
+    active --> active: Cancellation interno (cancelAtPeriodEnd = true)
+    active --> past_due: Ciclo vence sem renovacao (GracePeriod 3d via schedule)
+    active --> canceled: Fim do ciclo com cancelAtPeriodEnd = true
+    active --> withdrawn: WithdrawalRequest <= 7d (reembolso API) ou webhook refunded
+    active --> canceled: Suspension Admin ou disputa MED perdida
 
-    past_due --> active: Webhook subscription.renewed (recuperado)
-    past_due --> canceled: max_payment_retries_exceeded ou fim da GracePeriod (3d)
+    past_due --> active: Renovacao Pix paga dentro da GracePeriod
+    past_due --> canceled: Fim da GracePeriod (3d) sem pagamento
     past_due --> canceled: Suspension Admin
 
     canceled --> [*]
@@ -150,16 +152,16 @@ sequenceDiagram
     Auth-->>Visitor: Link de confirmacao de e-mail
     Visitor->>App: Confirma e-mail e acessa /assinar
     Visitor->>App: Envia nome completo, CPF/CNPJ e celular (Zod)
-    App->>Billing: startSubscriptionCheckout(userId, fiscalData)
+    App->>Billing: startMonthlyPixCheckout(userId, fiscalData)
     Billing->>Abacate: POST /v2/customers/create
-    Billing->>Abacate: POST /v2/subscriptions/create (MONTHLY)
-    Billing->>DB: Salva Subscription (status = incomplete, providerCheckoutId)
-    App-->>Visitor: Redireciona para URL de checkout AbacatePay
-    Visitor->>Abacate: Conclui pagamento (Cartao ou Pix Automatico)
-    Abacate-->>Visitor: Redirect para /assinar/retorno (aguarda confirmacao)
-    Abacate->>App: POST /api/webhooks/billing/abacatepay (HMAC-SHA256)
+    Billing->>Abacate: POST /v2/checkouts/create ou /v2/transparents/create (PIX)
+    Billing->>DB: Salva Subscription (incomplete) + billing_charges (pending)
+    App-->>Visitor: Exibe QR Code/Copia e Cola ou redireciona para checkout Pix
+    Visitor->>Abacate: Conclui pagamento Pix
+    Abacate-->>Visitor: Redirect ou polling para /assinar/retorno (aguarda confirmacao)
+    Abacate->>App: POST /api/webhooks/billing/abacatepay?webhookSecret=... (X-Webhook-Signature)
     App->>Billing: handleWebhook (idempotencia por event.id)
-    Billing->>DB: Atualiza Subscription para active + currentPeriodEnd + AccessLog
+    Billing->>DB: Marca billing_charges paid, ativa Subscription (+30d) e grava AccessLog
     App-->>Visitor: /assinar/retorno detecta Member ativo e leva ao /onboarding
 ```
 
@@ -190,6 +192,7 @@ erDiagram
     posts ||--o{ media_assets : attaches
     posts ||--o| post_link_previews : previews
     comments ||--o{ media_assets : attaches
+    subscriptions ||--o{ billing_charges : generates
     subscriptions ||--o{ withdrawal_requests : references
 ```
 
@@ -207,9 +210,10 @@ erDiagram
   - `suspensions`: `id`, `userId`, `suspendedByAdminId`, `reason`, `active`, `revokedAt`, `createdAt`.
 - **`billing.ts`:**
   - `billing_customers`: `id`, `userId`, `provider` (`'abacatepay' | 'asaas' | 'mercadopago'`), `providerCustomerId`, `fullName`, `taxId`, `cellphone`, timestamps. Unique `(userId, provider)`.
-  - `subscriptions`: `id`, `userId`, `provider`, `providerCustomerId`, `providerCheckoutId`, `providerSubscriptionId`, `planCode` (`'monthly'`), `status` (`'incomplete' | 'active' | 'past_due' | 'canceled' | 'withdrawn' | 'expired'`), `firstPaidAt`, `currentPeriodStart`, `currentPeriodEnd`, `graceEndsAt`, `cancelAtPeriodEnd`, `canceledAt`, `endedAt`, `cancellationReason`, timestamps.
+  - `subscriptions`: `id`, `userId`, `provider`, `providerCustomerId`, `providerSubscriptionId` (nullable, reservado para futuros adaptadores recorrentes), `planCode` (`'monthly'`), `status` (`'incomplete' | 'active' | 'past_due' | 'canceled' | 'withdrawn' | 'expired'`), `firstPaidAt`, `currentPeriodStart`, `currentPeriodEnd`, `graceEndsAt`, `cancelAtPeriodEnd`, `canceledAt`, `endedAt`, `cancellationReason`, timestamps.
+  - `billing_charges`: `id`, `subscriptionId`, `userId`, `provider`, `providerCheckoutId` (nullable), `providerChargeId`, `paymentMethod` (`'pix' | 'card'`), `amountCents`, `status` (`'pending' | 'paid' | 'expired' | 'refunded' | 'disputed'`), `cycleNumber`, `periodStart`, `periodEnd`, `expiresAt`, `paidAt`, `refundedAt`, `providerRefundId` (nullable), timestamps. Unique `(provider, providerChargeId)`.
   - `billing_webhook_events`: `id`, `provider`, `providerEventId`, `eventType`, `payload` (`jsonb`), `processedAt`, `errorMessage`. Unique `(provider, providerEventId)`.
-  - `withdrawal_requests`: `id`, `protocolCode` (unique), `userId`, `subscriptionId`, `reason`, `status` (`'requested' | 'refund_confirmed' | 'rejected'`), `requestedAt`, `resolvedAt`, `resolvedByAdminId`, `notes`.
+  - `withdrawal_requests`: `id`, `protocolCode` (unique), `userId`, `subscriptionId`, `chargeId`, `reason`, `status` (`'requested' | 'refund_confirmed' | 'refund_failed' | 'rejected'`), `requestedAt`, `resolvedAt`, `resolvedByAdminId`, `notes`.
 - **`community.ts`:**
   - `topics`: `id`, `slug` (unique), `name`, `description`, `sortOrder`, `archivedAt`.
   - `posts`: `id`, `authorId`, `topicId`, `body`, `pinnedAt`, `editedAt`, `deletedAt`, `searchVector` (`tsvector` português), timestamps.
@@ -238,6 +242,29 @@ erDiagram
 export type BillingProviderId = "abacatepay" | "asaas" | "mercadopago";
 
 export type NormalizedBillingEvent =
+  | {
+      type: "charge.paid";
+      providerEventId: string;
+      providerChargeId: string;
+      providerCheckoutId?: string;
+      externalId?: string;
+      amountCents: number;
+      paidAt: Date;
+    }
+  | {
+      type: "charge.refunded";
+      providerEventId: string;
+      providerChargeId: string;
+      providerCheckoutId?: string;
+      refundedAt: Date;
+    }
+  | {
+      type: "charge.disputed";
+      providerEventId: string;
+      providerChargeId: string;
+      providerCheckoutId?: string;
+      disputedAt: Date;
+    }
   | {
       type: "subscription.activated";
       providerEventId: string;
@@ -268,12 +295,6 @@ export type NormalizedBillingEvent =
       periodEnd?: Date;
     }
   | {
-      type: "checkout.refunded";
-      providerEventId: string;
-      providerCheckoutId: string;
-      providerSubscriptionId?: string;
-    }
-  | {
       type: "ignored";
       providerEventId: string;
       rawType: string;
@@ -282,9 +303,10 @@ export type NormalizedBillingEvent =
 export interface PaymentGateway {
   readonly provider: BillingProviderId;
   readonly capabilities: {
+    recurringBilling: boolean;
+    apiChargeRefund: boolean;
     hostedCustomerPortal: boolean;
     apiCancelAtPeriodEnd: boolean;
-    apiSubscriptionRefund: boolean;
   };
   ensureCustomer(input: {
     email: string;
@@ -292,16 +314,26 @@ export interface PaymentGateway {
     taxId: string;
     cellphone: string;
   }): Promise<{ providerCustomerId: string }>;
-  createMonthlySubscriptionCheckout(input: {
+  createMonthlyPixCharge(input: {
     providerCustomerId: string;
+    externalId: string;
+    amountCents: number;
+    description: string;
     returnUrl: string;
     completionUrl: string;
-  }): Promise<{ providerCheckoutId: string; checkoutUrl: string }>;
-  createCustomerPortalSession(input: {
-    providerCustomerId: string;
-    providerCheckoutId: string;
-  }): Promise<{ portalUrl: string }>;
-  cancelSubscriptionImmediately(input: {
+  }): Promise<{
+    providerChargeId: string;
+    providerCheckoutId?: string;
+    checkoutUrl?: string;
+    brCode?: string;
+    brCodeBase64?: string;
+    expiresAt?: Date;
+  }>;
+  refundCharge(input: {
+    providerChargeId: string;
+    reason?: string;
+  }): Promise<{ providerRefundId: string }>;
+  cancelSubscriptionImmediately?(input: {
     providerSubscriptionId: string;
   }): Promise<void>;
   verifyAndParseWebhook(input: {
@@ -317,7 +349,7 @@ export interface PaymentGateway {
 | Grupo | Rotas | Guard | Responsabilidade |
 | --- | --- | --- | --- |
 | `(public)` | `/`, `/termos`, `/privacidade`, `/entrar`, `/cadastro`, `/verificar-email` | Público | Landing white-label (`club.config.ts`), documentos legais, auth e `ConsentRecord` 18+ |
-| `(account)` | `/assinar`, `/assinar/retorno`, `/conta/assinatura`, `/conta/privacidade`, `/conta/suspensa` | `requireUser()` | Hard paywall, coleta fiscal pré-checkout, Portal do Cliente, `Withdrawal` 7d, export JSON e exclusão LGPD |
+| `(account)` | `/assinar`, `/assinar/retorno`, `/conta/assinatura`, `/conta/privacidade`, `/conta/suspensa` | `requireUser()` | Hard paywall, coleta fiscal pré-checkout, renovação Pix, `Cancellation` interno, `Withdrawal` 7d, export JSON e exclusão LGPD |
 | `(club)` | `/onboarding`, `/feed`, `/posts/[id]`, `/membros`, `/membros/[handle]`, `/busca`, `/lives` | `requireMember()` | Experiência fechada do clube (timeline, tópicos, diretório, busca e placeholder de lives para Fase 2) |
 | `(admin)` | `/admin`, `/admin/membros`, `/admin/denuncias`, `/admin/arrependimentos`, `/admin/topicos` | `requireAdmin()` | Operação, fila de `Report`s, `WithdrawalRequest`s, `ComplimentaryAccess` e `Suspension` |
 | `api` | `api/auth/[...all]`, `api/webhooks/billing/[provider]`, `api/media/presign`, `api/feed/updates`, `api/account/export` | Específico por rota | Better Auth, webhooks HMAC, upload presigned R2, polling leve do feed e download JSON LGPD |
@@ -329,8 +361,8 @@ export interface PaymentGateway {
 
 - **Checks estáticos:** `pnpm typecheck`, `pnpm lint` e `pnpm build` rodando localmente e no CI.
 - **Testes unitários e de contrato (Vitest):**
-  - Máquina de estados de `Subscription` (`GracePeriod`, `NEXT_CYCLE`, `Withdrawal` ≤ 7 dias, `Suspension`).
-  - `AbacatePayAdapter` (assinatura HMAC-SHA256, idempotência por `event.id`, normalização v2).
+  - Máquina de estados de `Subscription` e `billing_charges` (renovação mensal Pix, `GracePeriod` de 3 dias via sweep, `Cancellation` interno `NEXT_CYCLE`, `Withdrawal` ≤ 7 dias com estorno via API, `Suspension` e disputa MED).
+  - `AbacatePayAdapter` (validação de `webhookSecret` + `X-Webhook-Signature` HMAC-SHA256, idempotência por `event.id`, normalização v2 de cobranças Pix e reembolsos).
   - Matriz de `hasActiveMembership` e guards (`requireUser`, `requireMember`, `requireAdmin`).
   - Proteção anti-SSRF do extrator de preview de links.
   - Exclusão LGPD com limpeza de `media_assets` via `InMemoryMediaStorage` e expurgo de `AccessLog` > 6 meses.

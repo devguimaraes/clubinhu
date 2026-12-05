@@ -3,7 +3,7 @@ status: accepted
 ---
 # Decoupled payment gateway starting with AbacatePay
 
-A camada de cobrança será isolada atrás de uma interface de gateway no domínio de billing, iniciando a Fase 1 com o adaptador do AbacatePay (cartão e Pix Automático). Como o repositório será público em MIT e o AbacatePay condiciona a liberação de cartão e Pix Automático à aprovação da conta, manter o contrato desacoplado permite trocar ou adicionar Asaas ou Mercado Pago no futuro sem reescrever o ciclo de vida de `Subscription`, paywall ou webhooks internos.
+A camada de cobrança será isolada atrás de uma interface de gateway no domínio de billing, iniciando a Fase 1 com o adaptador do AbacatePay (inicialmente via cobranças mensais avulsas em Pix, conforme o [ADR-0008](./0008-monthly-one-time-pix-in-mvp.md), e preparado para cartão recorrente e Pix Automático). Como o repositório será público em MIT e o AbacatePay condiciona a liberação de cartão e Pix Automático à aprovação da conta, manter o contrato desacoplado permite evoluir meios de pagamento ou adicionar Asaas ou Mercado Pago no futuro sem reescrever o ciclo de vida de `Subscription`, paywall ou webhooks internos.
 
 ## Considered Options
 

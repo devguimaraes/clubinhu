@@ -5,7 +5,7 @@ Documento mestre de planejamento do **Clubinhu**: comunidade fechada por assinat
 - **Status:** consolidado após sessão de `/grill-with-docs` (26/11/2026).
 - **Documentos de apoio:** vocabulário oficial em [GLOSSARY.md](../GLOSSARY.md) e decisões arquiteturais em [docs/adr/](./adr/).
 - **Autor das estimativas de tempo:** estimativas técnicas internas do planejamento (não são benchmarks de mercado).
-- **Datas de consulta de fontes técnicas e regulatórias:** 20/11/2026 (levantamento inicial) e 26/11/2026 (detalhes da API v2 do AbacatePay e regiões da Neon).
+- **Datas de consulta de fontes técnicas e regulatórias:** 20/11/2026 (levantamento inicial), 26/11/2026 (regiões da Neon e revisão inicial do AbacatePay) e 05/12/2026 (revisão da documentação oficial da API v2 do AbacatePay: Pix avulso, Pix Automático, verificação de conta, chaves de API, Portal do Cliente e reembolsos).
 - **Aviso legal:** este documento **não é parecer jurídico** nem consultoria fiscal ou de conformidade. As referências apontam textos oficiais para revisão com advogado e contador antes de cobrar em produção.
 - **Regra editorial:** nenhum número de mercado ou preço não confirmado é inventado; o que depende de validação externa está sinalizado explicitamente.
 
@@ -21,7 +21,7 @@ Todas as decisões estruturais abaixo foram fechadas antes do início da codific
 | Código e licença | **Repositório público em licença MIT**, construído **do zero** (Roost usado apenas como referência de produto) | [ADR-0002](./adr/0002-build-from-scratch-over-roost.md) |
 | Público e acesso | **Clube fechado (hard paywall)** estritamente para **maiores de 18 anos**; `Visitor` acessa apenas landing, cadastro, login e documentos legais | [GLOSSARY.md](../GLOSSARY.md) |
 | Dinâmica da comunidade | **Muitos-para-muitos**: qualquer `Member` ou `Admin` publica `Post`s, comenta e curte; sem DM no MVP | [GLOSSARY.md](../GLOSSARY.md) |
-| Gateway e cobrança | Porta desacoplada de `PaymentGateway` iniciando no **AbacatePay** (cartão + Pix Automático), pronta para adicionar **Asaas** ou **Mercado Pago**; **1 `Plan` mensal sem trial** | [ADR-0003](./adr/0003-decoupled-payment-gateway-abacatepay.md), [ADR-0005](./adr/0005-abacatepay-portal-for-cancellation-and-withdrawal.md) |
+| Gateway e cobrança | Porta desacoplada de `PaymentGateway` iniciando no **AbacatePay com Pix avulso mensal**, pronta para adicionar Pix Automático, cartão recorrente, **Asaas** ou **Mercado Pago**; **1 `Plan` mensal sem trial** | [ADR-0003](./adr/0003-decoupled-payment-gateway-abacatepay.md), [ADR-0008](./adr/0008-monthly-one-time-pix-in-mvp.md) |
 | Tempo real | **Sem WebSocket dedicado na Fase 1** (otimista + polling/SSE leve); tempo real persistente entra na Fase 2 para o chat das lives | [ADR-0004](./adr/0004-defer-websocket-to-phase-2.md) |
 | Privacidade e infra | **Vercel + Neon (`aws-sa-east-1`) + Cloudflare R2 privado + Resend + Sentry**; exclusão LGPD remove posts, comentários e mídias no R2; `AccessLog` mantido por 6 meses | [ADR-0006](./adr/0006-lgpd-account-deletion-removes-member-content.md), [ADR-0007](./adr/0007-managed-infra-with-brazil-postgres.md) |
 
@@ -51,7 +51,7 @@ O [biip club](https://biip.club/) não é open source (é operado pela AbacatePa
 - Configurar **Better Auth** com **Google OAuth + e-mail/senha**, verificação de e-mail obrigatória via **Resend** e registro de `ConsentRecord` versionado (declaração 18+, Termos e Política de Privacidade com versão, data/hora e IP).
 - Configurar bucket privado no **Cloudflare R2** (URLs assinadas), monitoramento de erros no **Sentry** e CI básico (lint, typecheck e testes de fumaça).
 - Subir deploy de staging na **Vercel** conectado ao banco de staging.
-- Abrir conta no **AbacatePay** e solicitar formalmente a liberação de **cartão de crédito** e **Pix Automático** logo nesta fase (para validar prazos antes de chegar à integração).
+- Configurar a conta no **AbacatePay** em **Modo Teste** com chave de **API v2** (`abc_dev_...`) e preparar os requisitos de verificação de produção (CNPJ, site no ar com e-mail, WhatsApp, Termos, Privacidade e CNPJ no rodapé).
 - Preparar rascunho de Termos de Uso, Política de Privacidade (listando transferência internacional de Vercel, R2, Resend e Sentry) e inventário inicial de dados pessoais (LGPD art. 37).
 
 **Fora desta fase:** timeline, upload de mídia de posts, checkout real, lives e painel administrativo completo.
@@ -61,7 +61,7 @@ O [biip club](https://biip.club/) não é open source (é operado pela AbacatePa
 - Um `Visitor` cria conta (Google ou e-mail/senha), confirma o e-mail, registra `ConsentRecord` (18+) e faz login em staging como `User`.
 - O app sobe localmente a partir do `README.md` sem passos manuais ocultos, com banco migrado na Neon (`aws-sa-east-1`).
 - Nenhum segredo está versionado no Git e o arquivo `LICENSE` (MIT) está presente.
-- Chamado/solicitação de liberação de cartão e Pix Automático no AbacatePay está aberto e acompanhado.
+- Conta no AbacatePay configurada em Modo Teste com chave API v2 e checklist de verificação de produção mapeado para envio assim que o site estiver no ar.
 
 ### Fase 1: MVP pagante (sem live e sem WebSocket dedicado)
 
@@ -70,11 +70,11 @@ O [biip club](https://biip.club/) não é open source (é operado pela AbacatePa
 - **Onboarding e hard paywall:** fluxo **conta antes do checkout**. `User` sem `Subscription` ativa nem `ComplimentaryAccess` vê apenas a tela de assinatura, área de cobrança/recibos e configurações de privacidade.
 - **Coleta pré-checkout:** formulário validado com Zod capturando nome completo, CPF/CNPJ (`taxId`) e celular (`cellphone`) antes de criar o cliente e o checkout no gateway. *(Endereço fica fora do MVP até validação da exigência municipal de NFS-e com o contador.)*
 - **Billing desacoplado (`PaymentGateway`):**
-  - Adaptador inicial do **AbacatePay** para **1 `Plan` mensal sem trial gratuito** (cartão e Pix Automático).
-  - Máquina de estados interna para `Subscription` (`active`, `past_due`, `canceled`, `expired`) guiada exclusivamente por webhooks verificados (`X-Webhook-Signature` HMAC-SHA256) e idempotentes, com reconciliação por consulta à API.
-  - **`GracePeriod` de 3 dias** em `past_due`, alinhada aos parâmetros de retentativa (`maxRetry` e `retryEvery`) do AbacatePay, com aviso no app e por e-mail.
-  - **`Cancellation` e troca de meio de pagamento:** direcionamento ao **Portal do Cliente do AbacatePay** (`NEXT_CYCLE`, mantendo acesso até `currentPeriodEnd`), reagindo ao webhook `subscription.cancelled` ([ADR-0005](./adr/0005-abacatepay-portal-for-cancellation-and-withdrawal.md)).
-  - **`Withdrawal` (7 dias, CDC art. 49):** botão explícito no app disponível apenas nos 7 dias corridos da primeira contratação; cria `WithdrawalRequest`, envia e-mail de confirmação (Decreto 7.962/2013), revoga acesso imediatamente e encaminha o estorno pelo Portal do Cliente ou gera alerta prioritário para o `Admin` confirmar no Dashboard.
+  - Adaptador inicial do **AbacatePay** para **1 `Plan` mensal sem trial gratuito**, iniciando com **cobranças avulsas em Pix renovadas a cada ciclo de 30 dias** ([ADR-0008](./adr/0008-monthly-one-time-pix-in-mvp.md)).
+  - Máquina de estados interna para `Subscription` (`incomplete`, `active`, `past_due`, `canceled`, `withdrawn`, `expired`) guiada exclusivamente por webhooks verificados (`webhookSecret` na URL + `X-Webhook-Signature` HMAC-SHA256) e idempotentes, com reconciliação por consulta à API.
+  - **Renovação e `GracePeriod` de 3 dias:** lembretes antes do término do ciclo para gerar/pagar o novo Pix e janela de 3 dias em `past_due` após `currentPeriodEnd`, mantendo o acesso enquanto o `Member` regulariza o pagamento (com aviso no app e por e-mail via Resend).
+  - **`Cancellation` (`NEXT_CYCLE`) 100% interno:** o `Member` cancela direto no app marcando `cancelAtPeriodEnd = true`, interrompendo avisos e novas cobranças enquanto preserva acesso até `currentPeriodEnd`, sem redirecionar ao Portal do Cliente do AbacatePay ([ADR-0008](./adr/0008-monthly-one-time-pix-in-mvp.md)).
+  - **`Withdrawal` (7 dias, CDC art. 49):** botão explícito no app disponível apenas nos 7 dias corridos da primeira contratação; cria `WithdrawalRequest`, envia e-mail de confirmação (Decreto 7.962/2013), revoga acesso imediatamente e aciona o reembolso integral pela API v2 do AbacatePay (`POST /v2/checkouts/refund` ou `POST /v2/transparents/refund`), gerando alerta prioritário ao `Admin` apenas em caso de erro ou saldo insuficiente.
   - **Reentrada e inativos:** se um `Member` apenas cancela ou vence (sem `Suspension` nem exclusão LGPD), seus posts e comentários permanecem visíveis e seu `Profile`/`@handle` fica preservado; reentrada após `Withdrawal` anterior é permitida com indicador visível para o `Admin`.
   - **`ComplimentaryAccess`:** concessão manual pelo `Admin` com motivo e expiração opcional, sem criar assinatura fictícia no gateway.
 - **`Profile` profissional:** nome, `@handle`, bio, avatar (R2 privado), nicho (ex.: social media, creator, agência, estrategista) e links opcionais de redes sociais/portfólio (Instagram, TikTok, YouTube, LinkedIn, site).
@@ -89,7 +89,7 @@ O [biip club](https://biip.club/) não é open source (é operado pela AbacatePa
 - **Moderação e `Admin` mínimo:**
   - Fluxo mínimo de `Report` em `Post` e `Comment`, enviando à fila do `Admin` com notificação por e-mail (cobrindo também a retirada diligente do Marco Civil art. 21).
   - Painel do `Admin` para listar `User`s, gerenciar `Topic`s, fixar/remover conteúdo, revisar `Report`s, acompanhar `WithdrawalRequest`s, conceder `ComplimentaryAccess` e aplicar `Suspension`.
-  - `Suspension` revoga acesso imediatamente e chama o cancelamento imediato (`NOW`) da `Subscription` no gateway para impedir cobranças futuras em conta bloqueada.
+  - `Suspension` revoga acesso imediatamente, encerra a `Subscription` internamente impedindo novas renovações e, em futuros adaptadores com recorrência automática, aciona o cancelamento imediato (`NOW`) no gateway.
 - **Conformidade técnica (LGPD e Marco Civil):**
   - Autoatendimento de **exportação de dados em JSON** (LGPD arts. 18 e 19: perfil, posts, comentários e histórico de assinaturas).
   - Autoatendimento de **exclusão definitiva de conta** (LGPD art. 18): apaga perfil, `Post`s, `Comment`s e arquivos de imagem/GIF no R2, mantendo apenas registros fiscais/transacionais e `AccessLog`s sob retenção legal ([ADR-0006](./adr/0006-lgpd-account-deletion-removes-member-content.md)).
@@ -102,8 +102,8 @@ O [biip club](https://biip.club/) não é open source (é operado pela AbacatePa
 1. `User` A cria conta (com e-mail verificado e `ConsentRecord` 18+), informa CPF/CNPJ e celular, conclui checkout em ambiente de teste do AbacatePay e passa a acessar a comunidade como `Member` apenas após processamento do webhook.
 2. `User` B, sem `Subscription` ativa nem `ComplimentaryAccess`, é retido no hard paywall e não acessa rotas, APIs ou mídias da comunidade.
 3. A publica `Post` (texto + imagens/GIF + link) em um `Topic`; B (ativo) curte o post, envia `Comment` com imagem/GIF e curte comentários; ambos editam/apagam próprios itens e encontram perfis na busca/diretório.
-4. Webhooks reais/simulados de ativação, renovação, falha de pagamento (`GracePeriod` de 3 dias), cancelamento (`NEXT_CYCLE`) e reembolso (`checkout.refunded`) atualizam o estado da `Subscription` de forma idempotente.
-5. `Withdrawal` dentro de 7 dias registra `WithdrawalRequest`, dispara e-mail de confirmação e revoga acesso imediatamente; `Suspension` pelo `Admin` bloqueia a conta e encerra a cobrança no gateway.
+4. Webhooks reais/simulados de pagamento inicial, renovação de ciclo, reembolso (`checkout.refunded` ou `transparent.refunded`) e disputa MED, além dos jobs internos de `GracePeriod` (3 dias) e `Cancellation` (`NEXT_CYCLE`), atualizam o estado da `Subscription` de forma idempotente.
+5. `Withdrawal` dentro de 7 dias registra `WithdrawalRequest`, dispara e-mail de confirmação, revoga acesso imediatamente e solicita o estorno via API do AbacatePay; `Suspension` pelo `Admin` bloqueia a conta e encerra a `Subscription`.
 6. `Report` chega à fila do `Admin` com alerta por e-mail; exportação JSON gera o arquivo do titular; exclusão LGPD apaga posts, comentários e objetos correspondentes no bucket privado do R2.
 7. Nenhuma imagem ou GIF do R2 fica acessível publicamente sem URL assinada ou proxy autenticado.
 
@@ -137,7 +137,7 @@ Ordem priorizada após colocar Fases 1 e 2 em produção:
 | 3 | **Moderação avançada** | Papel `Moderator` separado de `Admin` e trilha de auditoria das remoções e suspensões | `Moderator` trata fila de `Report`s sem acesso a configurações financeiras |
 | 4 | **Eventos** | Agenda complementar às lives (AMAs, encontros presenciais ou online) com RSVP | Evento listado no calendário da comunidade com confirmação salva |
 | 5 | **Analytics interno** | Painel interno gerado do próprio Postgres: membros ativos, churn, `Withdrawal`s, posts e participação em lives | Métricas reais calculadas direto do banco, sem dependência de ferramenta externa |
-| 6 | **Expansão de billing** | Plano anual, cupons e segundo adaptador de `PaymentGateway` (Asaas ou Mercado Pago) | Novo adaptador passa na mesma suíte de contrato do gateway sem alterar o paywall |
+| 6 | **Expansão de billing** | Pix Automático e cartão recorrente na AbacatePay, plano anual, cupons e segundo adaptador de `PaymentGateway` (Asaas ou Mercado Pago) | Novo meio recorrente ou adaptador passa na mesma suíte de contrato do gateway sem alterar o paywall |
 
 ---
 
@@ -162,16 +162,14 @@ Licenças conferidas na API do GitHub em 20/11/2026:
 
 ### 3.2 Regras práticas do AbacatePay e panorama de gateways no Brasil
 
-#### Pontos críticos verificados na API v2 do AbacatePay (26/11/2026)
+#### Pontos críticos verificados na API v2 do AbacatePay (05/12/2026)
 
-- **Cliente e checkout:** `POST /v2/customers/create` aceita `email`, `name`, `taxId` (CPF/CNPJ) e `cellphone` (reduz atrito pulando etapas no checkout); `POST /v2/subscriptions/create` cria o checkout recorrente referenciando o produto com ciclo `MONTHLY`.
-- **Liberação prévia obrigatória:** cartão e Pix Automático dependem de habilitação na conta; sem Pix Automático liberado, `methods: ["PIX"]` falha com erro de indisponibilidade na loja.
-- **Retentativas (`GracePeriod`):** a assinatura aceita `maxRetry` (padrão 3) e `retryEvery` (padrão 1 dia). Durante retentativas a assinatura permanece `ACTIVE` e dispara evento de falha; esgotadas as tentativas, passa a `CANCELLED` (`max_payment_retries_exceeded`).
-- **Cancelamento e estorno ([ADR-0005](./adr/0005-abacatepay-portal-for-cancellation-and-withdrawal.md)):**
-  - Cancelamento via **Portal do Cliente** aplica `NEXT_CYCLE` (fim do ciclo pago).
-  - Cancelamento via **API do lojista** aplica `NOW` (imediato), adequado apenas para `Suspension`.
-  - **Estorno de cobrança de assinatura não existe na API v2**: ocorre pelo Dashboard do lojista ou pelo Portal do Cliente, disparando `checkout.refunded` e `subscription.cancelled` (`NOW`).
-- **Webhooks:** validar `X-Webhook-Signature` (HMAC-SHA256) e garantir idempotência pelo ID do evento (o AbacatePay retenta entregas com falha por até ~18 horas).
+- **Chaves de API e ambientes:** a base URL é única (`https://api.abacatepay.com/v2`) e o ambiente é definido pela chave (`abc_dev_...` para Modo Teste e `abc_prod_...` para produção). Chaves v1 não funcionam na v2 (`401 API key version mismatch`) e permissões não podem ser editadas após a criação da chave.
+- **Pix avulso no MVP ([ADR-0008](./adr/0008-monthly-one-time-pix-in-mvp.md)):** `POST /v2/customers/create` cadastra ou atualiza o cliente (`email`, `name`, `taxId`, `cellphone`), `POST /v2/products/create` registra o catálogo e a cobrança mensal ocorre via `POST /v2/checkouts/create` (checkout hospedado com `methods: ["PIX"]`) ou `POST /v2/transparents/create` (`method: "PIX"`, retornando `brCode` e `brCodeBase64`). No Modo Teste, a confirmação pode ser simulada pelo botão **Simular Pagamento** (checkout) ou por `POST /v2/transparents/simulate-payment`.
+- **Reembolso via API (`Withdrawal` de 7 dias):** disponível para cobranças avulsas em Pix via `POST /v2/checkouts/refund` ou `POST /v2/transparents/refund` (permissão `REFUND:CREATE`), sempre no valor total, debitado do saldo disponível e sem devolução da taxa da venda.
+- **Por que não usar Portal do Cliente nem Assinaturas recorrentes no MVP:** o Pix Automático exige liberação conta a conta em `ajuda@abacatepay.com` (inclusive no Modo Teste), não possui `retryPolicy` automática e exige endereço no checkout; além disso, o Portal do Cliente executa reembolsos automaticamente sem aprovação do lojista para qualquer pagamento Pix ou cartão daquele checkout.
+- **Verificação da conta para produção:** exige CNPJ válido (MEI e ME aceitos), site no ar (com e-mail, WhatsApp, Termos de Uso, Política de Privacidade e CNPJ no rodapé), dados do sócio administrador e endereço da empresa; prazo informado de até 3 dias úteis.
+- **Webhooks:** validar obrigatoriamente o `webhookSecret` recebido na URL (prova de origem) e a assinatura `X-Webhook-Signature` (HMAC-SHA256 para integridade do corpo), garantindo idempotência pelo ID do evento. Webhooks do Modo Teste ficam isolados dos de produção.
 
 #### Comparativo de gateways para futuros adaptadores (consulta 20/11/2026, sem taxas copiadas)
 
@@ -220,7 +218,7 @@ Licenças conferidas na API do GitHub em 20/11/2026:
 
 ### 4.2 Checklist bloqueante antes da primeira cobrança real
 
-1. Cartão e Pix Automático aprovados na conta de produção do AbacatePay (ou adaptador Asaas ativado como contingência).
+1. Conta de produção do AbacatePay verificada e aprovada (CNPJ, site no ar com e-mail, WhatsApp, Termos, Privacidade e CNPJ no rodapé), chave `abc_prod_...` da API v2 com permissões mínimas configurada e webhooks de produção cadastrados.
 2. Termos de Uso, Política de Privacidade (com transferência internacional e DPO/contato) e fluxo de `Withdrawal` de 7 dias revisados por advogado.
 3. Regra de emissão de NFS-e (e eventual exigência de campo de endereço no checkout) confirmada com contador.
 4. Domínio de e-mail configurado no Resend com SPF, DKIM e DMARC válidos.
@@ -238,7 +236,6 @@ Licenças conferidas na API do GitHub em 20/11/2026:
 - Live externa: [YouTube Player Parameters](https://developers.google.com/youtube/player_parameters), [YouTube Embed Help](https://support.google.com/youtube/answer/171780), [Mux Live](https://www.mux.com/docs/guides/start-live-streaming), [Cloudflare Stream Live](https://developers.cloudflare.com/stream/stream-live/).
 - Leis e reguladores: [LGPD (Lei nº 13.709/2018)](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm), [ANPD](https://www.gov.br/anpd/pt-br), [ANPD CIS / Resolução nº 15/2024](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis), [ANPD Transferência Internacional](https://www.gov.br/anpd/pt-br/assuntos/assuntos-internacionais/transferencia-internacional-de-dados), [CDC (Lei nº 8.078/1990)](https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm), [Decreto nº 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), [Marco Civil (Lei nº 12.965/2014)](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm), [Código Civil, art. 20](https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm), [Portal NFS-e](https://www.gov.br/nfse/pt-br).
 
-**Consultas complementares de 26/11/2026**
+**Consultas complementares de 05/12/2026**
 
-- AbacatePay API v2 (`docs.abacatepay.com`): políticas de cancelamento (`NOW` via API do lojista vs. `NEXT_CYCLE` via Portal do Cliente), restrição de reembolso de assinaturas fora da API v2, política de retentativas (`maxRetry`/`retryEvery`), validação `X-Webhook-Signature` e pré-cadastro de cliente (`taxId`, `cellphone`).
-- Neon (`neon.tech`): disponibilidade da região AWS São Paulo (`aws-sa-east-1`) e imutabilidade da região após criação do projeto.
+- AbacatePay documentação oficial (`docs.abacatepay.com`): [Sobre](https://docs.abacatepay.com/pages/comecar/sobre), [Verificação da conta](https://docs.abacatepay.com/pages/comecar/conta-e-verificacao), [Modo Teste](https://docs.abacatepay.com/pages/comecar/modo-teste), [Ir para produção](https://docs.abacatepay.com/pages/comecar/producao), [Chaves de API e permissões](https://docs.abacatepay.com/pages/comecar/chaves-de-api), [Receber por Pix](https://docs.abacatepay.com/pages/pagamentos/pix), [Assinaturas](https://docs.abacatepay.com/pages/cobrar/assinaturas), [Pix Automático](https://docs.abacatepay.com/pages/cobrar/pix-automatico), [Portal do cliente](https://docs.abacatepay.com/pages/vender/portal-do-cliente) e [Reembolso e estorno](https://docs.abacatepay.com/pages/vender/reembolsos).

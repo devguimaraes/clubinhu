@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: deferred
+superseded_by: 0009-invite-only-mvp-on-cloudflare.md
 ---
 # Start MVP billing with monthly one-time Pix charges on AbacatePay
 

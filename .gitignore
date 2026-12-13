@@ -19,6 +19,7 @@ test-results/
 
 # Local scratch & OS
 .scratch/
+.hyperframes/
 .DS_Store
 Thumbs.db
 *.log

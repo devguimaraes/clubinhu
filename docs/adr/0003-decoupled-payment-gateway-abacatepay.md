@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: deferred
+superseded_by: 0009-invite-only-mvp-on-cloudflare.md
 ---
 # Decoupled payment gateway starting with AbacatePay
 

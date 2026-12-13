@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded_by: 0009-invite-only-mvp-on-cloudflare.md
 ---
 # Managed serverless infrastructure with Postgres pinned to Brazil
 

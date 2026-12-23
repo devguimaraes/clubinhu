@@ -2,20 +2,28 @@
 node_modules/
 .pnpm-store/
 
-# Next.js / Vercel
+# Next.js / Vercel / OpenNext / Cloudflare
 .next/
 out/
 .vercel/
+.open-next/
+.wrangler/
 
-# Environment variables
+# Environment variables & local secrets
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # Testing / Coverage
 coverage/
 playwright-report/
 test-results/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
 
 # Local scratch & OS
 .scratch/

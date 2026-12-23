@@ -1,0 +1,958 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import { z } from "zod";
+import type { Database } from "@/db";
+import {
+  type AllowedImageMimeType,
+  type MediaSource,
+  type MediaStatus,
+  UPLOAD_LIMITS,
+} from "@/db/constants";
+import {
+  comments,
+  likes,
+  mediaAssets,
+  postLinkPreviews,
+  posts,
+  profiles,
+  topics,
+} from "@/db/schema";
+import type { MediaStorage } from "@/lib/seams/media-storage";
+import { MediaError } from "@/modules/media/errors";
+import { verifyUploadedR2Asset } from "@/modules/media/validation";
+import { CommunityError } from "./errors";
+import {
+  extractFirstHttpUrl,
+  type FetchLinkPreviewOptions,
+  persistPostLinkPreview,
+} from "./link-preview";
+import type { CommunityActor } from "./topics";
+
+export const createPostInputSchema = z
+  .object({
+    topicId: z.string().trim().min(1, "Escolha um tópico para publicar."),
+    body: z
+      .string()
+      .trim()
+      .max(5000, "A publicação pode ter no máximo 5.000 caracteres.")
+      .default(""),
+    mediaAssetIds: z
+      .array(z.string().uuid("Identificador de mídia inválido."))
+      .max(
+        UPLOAD_LIMITS.post.maxFiles,
+        `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`
+      )
+      .default([]),
+  })
+  .superRefine((data, ctx) => {
+    const uniqueCount = new Set(data.mediaAssetIds).size;
+    if (uniqueCount !== data.mediaAssetIds.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["mediaAssetIds"],
+        message: "Não é permitido anexar o mesmo arquivo duas vezes.",
+      });
+    }
+    if (data.body.length === 0 && data.mediaAssetIds.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: "Escreva um texto ou adicione uma mídia para publicar.",
+      });
+    }
+  });
+
+export type CreatePostInput = z.input<typeof createPostInputSchema>;
+
+export const updatePostInputSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .max(5000, "A publicação pode ter no máximo 5.000 caracteres."),
+});
+
+export type UpdatePostInput = z.input<typeof updatePostInputSchema>;
+
+export const feedCursorSchema = z.object({
+  p: z.boolean(),
+  t: z.number().int().nonnegative(),
+  i: z.string().min(1).max(128),
+});
+
+export const listFeedParamsSchema = z.object({
+  topicSlug: z.string().trim().min(1).max(60).optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+  cursor: z.string().trim().min(1).max(512).optional(),
+});
+
+export type ListFeedParams = z.input<typeof listFeedParamsSchema>;
+
+export const searchPostsParamsSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1, "Digite um termo para buscar.")
+    .max(200, "A busca pode ter no máximo 200 caracteres."),
+  topicSlug: z.string().trim().min(1).max(60).optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+  offset: z.number().int().min(0).max(500).default(0),
+});
+
+export type SearchPostsParams = z.input<typeof searchPostsParamsSchema>;
+
+export interface PostMediaItem {
+  id: string;
+  source: MediaSource;
+  status: MediaStatus;
+  storageKey: string | null;
+  externalUrl: string | null;
+  mimeType: AllowedImageMimeType;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  sortOrder: number;
+}
+
+export interface PostLinkPreviewItem {
+  url: string;
+  title: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  siteName: string | null;
+}
+
+export interface PostView {
+  id: string;
+  authorId: string;
+  author: {
+    handle: string | null;
+    displayName: string | null;
+    avatarMediaId: string | null;
+  };
+  topic: {
+    id: string;
+    slug: string;
+    name: string;
+  };
+  body: string;
+  pinnedAt: Date | null;
+  editedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  media: PostMediaItem[];
+  linkPreview: PostLinkPreviewItem | null;
+  likeCount: number;
+  commentCount: number;
+  likedByViewer: boolean;
+}
+
+export interface FeedPage {
+  items: PostView[];
+  nextCursor: string | null;
+}
+
+export interface CreatePostOptions {
+  now?: Date;
+  mediaStorage?: MediaStorage;
+  extractLinkPreview?: boolean;
+  linkPreviewOptions?: FetchLinkPreviewOptions;
+}
+
+const FTS_RESERVED_KEYWORDS = new Set(["AND", "OR", "NOT", "NEAR"]);
+
+// Sanitiza a query para evitar erro de sintaxe ou injecao de operadores no SQLite FTS5.
+export function sanitizeFtsQuery(raw: string): string | null {
+  const cleaned = raw.replaceAll(/[\u0000-\u001f\u007f]/g, " ");
+  const matches = cleaned.match(/[\p{L}\p{N}]+/gu);
+  if (!matches || matches.length === 0) {
+    return null;
+  }
+
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+
+  for (const rawToken of matches) {
+    const upper = rawToken.toUpperCase();
+    if (FTS_RESERVED_KEYWORDS.has(upper)) {
+      continue;
+    }
+    const lower = rawToken.toLowerCase();
+    if (seen.has(lower)) {
+      continue;
+    }
+    seen.add(lower);
+    tokens.push(`"${lower}"*`);
+    if (tokens.length >= 8) {
+      break;
+    }
+  }
+
+  return tokens.length > 0 ? tokens.join(" ") : null;
+}
+
+function encodeFeedCursor(payload: {
+  p: boolean;
+  t: number;
+  i: string;
+}): string {
+  const json = JSON.stringify(payload);
+  return btoa(json)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+
+function decodeFeedCursor(raw: string): {
+  p: boolean;
+  t: number;
+  i: string;
+} {
+  try {
+    const base64 = raw.replaceAll("-", "+").replaceAll("_", "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const json = atob(padded);
+    const parsed = feedCursorSchema.safeParse(JSON.parse(json));
+    if (!parsed.success) {
+      throw new Error("Invalid cursor shape");
+    }
+    return parsed.data;
+  } catch {
+    throw new CommunityError(
+      "VALIDATION_ERROR",
+      400,
+      "Cursor de paginação inválido."
+    );
+  }
+}
+
+async function hydratePosts(
+  db: Database,
+  postIds: readonly string[],
+  viewerUserId?: string
+): Promise<PostView[]> {
+  if (postIds.length === 0) {
+    return [];
+  }
+
+  const idList = [...postIds];
+
+  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows] =
+    await Promise.all([
+      db
+        .select({
+          id: posts.id,
+          authorId: posts.authorId,
+          authorHandle: profiles.handle,
+          authorDisplayName: profiles.displayName,
+          authorAvatarMediaId: profiles.avatarMediaId,
+          topicId: topics.id,
+          topicSlug: topics.slug,
+          topicName: topics.name,
+          body: posts.body,
+          pinnedAt: posts.pinnedAt,
+          editedAt: posts.editedAt,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+        })
+        .from(posts)
+        .innerJoin(topics, eq(topics.id, posts.topicId))
+        .leftJoin(profiles, eq(profiles.userId, posts.authorId))
+        .where(and(inArray(posts.id, idList), isNull(posts.deletedAt))),
+      db
+        .select({
+          id: mediaAssets.id,
+          postId: mediaAssets.postId,
+          source: mediaAssets.source,
+          status: mediaAssets.status,
+          storageKey: mediaAssets.storageKey,
+          externalUrl: mediaAssets.externalUrl,
+          mimeType: mediaAssets.mimeType,
+          sizeBytes: mediaAssets.sizeBytes,
+          width: mediaAssets.width,
+          height: mediaAssets.height,
+          sortOrder: mediaAssets.sortOrder,
+        })
+        .from(mediaAssets)
+        .where(
+          and(
+            inArray(mediaAssets.postId, idList),
+            eq(mediaAssets.status, "attached")
+          )
+        )
+        .orderBy(asc(mediaAssets.sortOrder)),
+      db
+        .select()
+        .from(postLinkPreviews)
+        .where(inArray(postLinkPreviews.postId, idList)),
+      db
+        .select({
+          targetId: likes.targetId,
+          count: sql<number>`count(*)`,
+        })
+        .from(likes)
+        .where(
+          and(eq(likes.targetType, "post"), inArray(likes.targetId, idList))
+        )
+        .groupBy(likes.targetId),
+      db
+        .select({
+          postId: comments.postId,
+          count: sql<number>`count(*)`,
+        })
+        .from(comments)
+        .where(and(inArray(comments.postId, idList), isNull(comments.deletedAt)))
+        .groupBy(comments.postId),
+      viewerUserId
+        ? db
+            .select({ targetId: likes.targetId })
+            .from(likes)
+            .where(
+              and(
+                eq(likes.userId, viewerUserId),
+                eq(likes.targetType, "post"),
+                inArray(likes.targetId, idList)
+              )
+            )
+        : Promise.resolve([]),
+    ]);
+
+  const mediaByPost = new Map<string, PostMediaItem[]>();
+  for (const row of mediaRows) {
+    if (!row.postId) {
+      continue;
+    }
+    const list = mediaByPost.get(row.postId);
+    const item: PostMediaItem = {
+      id: row.id,
+      source: row.source,
+      status: row.status,
+      storageKey: row.storageKey,
+      externalUrl: row.externalUrl,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      width: row.width,
+      height: row.height,
+      sortOrder: row.sortOrder,
+    };
+    if (list) {
+      list.push(item);
+    } else {
+      mediaByPost.set(row.postId, [item]);
+    }
+  }
+
+  const previewByPost = new Map<string, PostLinkPreviewItem>();
+  for (const row of previewRows) {
+    previewByPost.set(row.postId, {
+      url: row.url,
+      title: row.title,
+      description: row.description,
+      imageUrl: row.imageUrl,
+      siteName: row.siteName,
+    });
+  }
+
+  const likeCounts = new Map<string, number>();
+  for (const row of likeCountRows) {
+    likeCounts.set(row.targetId, Number(row.count));
+  }
+
+  const commentCounts = new Map<string, number>();
+  for (const row of commentCountRows) {
+    commentCounts.set(row.postId, Number(row.count));
+  }
+
+  const viewerLikedSet = new Set(viewerLikeRows.map((row) => row.targetId));
+  const rowById = new Map(baseRows.map((row) => [row.id, row]));
+
+  const ordered: PostView[] = [];
+  for (const id of postIds) {
+    const row = rowById.get(id);
+    if (!row) {
+      continue;
+    }
+    ordered.push({
+      id: row.id,
+      authorId: row.authorId,
+      author: {
+        handle: row.authorHandle,
+        displayName: row.authorDisplayName,
+        avatarMediaId: row.authorAvatarMediaId,
+      },
+      topic: {
+        id: row.topicId,
+        slug: row.topicSlug,
+        name: row.topicName,
+      },
+      body: row.body,
+      pinnedAt: row.pinnedAt,
+      editedAt: row.editedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      media: mediaByPost.get(row.id) ?? [],
+      linkPreview: previewByPost.get(row.id) ?? null,
+      likeCount: likeCounts.get(row.id) ?? 0,
+      commentCount: commentCounts.get(row.id) ?? 0,
+      likedByViewer: viewerLikedSet.has(row.id),
+    });
+  }
+
+  return ordered;
+}
+
+export async function createPost(
+  db: Database,
+  userId: string,
+  rawInput: CreatePostInput,
+  options: CreatePostOptions = {}
+): Promise<PostView> {
+  const now = options.now ?? new Date();
+  const parsed = createPostInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new CommunityError(
+      "VALIDATION_ERROR",
+      400,
+      parsed.error.issues[0]?.message ?? "Dados da publicação inválidos."
+    );
+  }
+
+  const { topicId, body, mediaAssetIds } = parsed.data;
+
+  const [topicRow] = await db
+    .select({ id: topics.id, archivedAt: topics.archivedAt })
+    .from(topics)
+    .where(eq(topics.id, topicId))
+    .limit(1);
+
+  if (!topicRow || topicRow.archivedAt !== null) {
+    throw new CommunityError(
+      "NOT_FOUND",
+      404,
+      "Tópico não encontrado ou arquivado."
+    );
+  }
+
+  if (mediaAssetIds.length > 0) {
+    const assetRows = await db
+      .select({
+        id: mediaAssets.id,
+        ownerUserId: mediaAssets.ownerUserId,
+        purpose: mediaAssets.purpose,
+        source: mediaAssets.source,
+        status: mediaAssets.status,
+        storageKey: mediaAssets.storageKey,
+        mimeType: mediaAssets.mimeType,
+        sizeBytes: mediaAssets.sizeBytes,
+      })
+      .from(mediaAssets)
+      .where(inArray(mediaAssets.id, mediaAssetIds));
+
+    const assetById = new Map(assetRows.map((row) => [row.id, row]));
+    for (const id of mediaAssetIds) {
+      const asset = assetById.get(id);
+      if (
+        !asset ||
+        asset.ownerUserId !== userId ||
+        asset.purpose !== "post" ||
+        asset.status !== "pending"
+      ) {
+        throw new CommunityError(
+          "INVALID_MEDIA",
+          400,
+          "Uma ou mais mídias são inválidas ou não pertencem à sua conta."
+        );
+      }
+
+      if (
+        options.mediaStorage &&
+        asset.source === "r2" &&
+        asset.storageKey !== null
+      ) {
+        try {
+          await verifyUploadedR2Asset(options.mediaStorage, {
+            id: asset.id,
+            purpose: asset.purpose,
+            storageKey: asset.storageKey,
+            mimeType: asset.mimeType,
+            sizeBytes: asset.sizeBytes,
+          });
+        } catch (error) {
+          if (error instanceof MediaError) {
+            throw new CommunityError("INVALID_MEDIA", error.status, error.message);
+          }
+          throw error;
+        }
+      }
+    }
+  }
+
+  const postId = crypto.randomUUID();
+  // Nunca usar INSERT OR REPLACE em posts (recursive_triggers = 0 no D1).
+  const batchStatements: BatchItem<"sqlite">[] = [
+    db.insert(posts).values({
+      id: postId,
+      authorId: userId,
+      topicId,
+      body,
+      pinnedAt: null,
+      editedAt: null,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    }),
+  ];
+
+  mediaAssetIds.forEach((assetId, sortOrder) => {
+    batchStatements.push(
+      db
+        .update(mediaAssets)
+        .set({
+          status: "attached",
+          postId,
+          sortOrder,
+        })
+        .where(
+          and(
+            eq(mediaAssets.id, assetId),
+            eq(mediaAssets.ownerUserId, userId),
+            eq(mediaAssets.purpose, "post"),
+            eq(mediaAssets.status, "pending")
+          )
+        )
+    );
+  });
+
+  const [first, ...rest] = batchStatements;
+  if (!first) {
+    throw new Error("Failed to build post batch");
+  }
+  const batchResults = await db.batch([first, ...rest]);
+
+  // Verifica se todas as midias foram promovidas atomicamente (protege contra corrida de anexo duplo).
+  for (let i = 0; i < mediaAssetIds.length; i += 1) {
+    const updateResult = batchResults[i + 1] as { meta?: { changes?: number } } | undefined;
+    const changes = Number(updateResult?.meta?.changes ?? 0);
+    if (changes !== 1) {
+      await db.batch([
+        db
+          .update(mediaAssets)
+          .set({ status: "pending", postId: null, sortOrder: 0 })
+          .where(
+            and(
+              eq(mediaAssets.postId, postId),
+              eq(mediaAssets.ownerUserId, userId)
+            )
+          ),
+        db.delete(posts).where(eq(posts.id, postId)),
+      ]);
+      throw new CommunityError(
+        "INVALID_MEDIA",
+        409,
+        "Uma ou mais mídias já foram anexadas a outra publicação."
+      );
+    }
+  }
+
+  if (options.extractLinkPreview && body.length > 0) {
+    const firstUrl = extractFirstHttpUrl(body);
+    if (firstUrl) {
+      await persistPostLinkPreview(
+        db,
+        postId,
+        firstUrl,
+        options.linkPreviewOptions,
+        now
+      );
+    }
+  }
+
+  const created = await getPostById(db, postId, userId);
+  if (!created) {
+    throw new Error("Failed to load created post");
+  }
+  return created;
+}
+
+export async function updatePost(
+  db: Database,
+  userId: string,
+  postId: string,
+  rawInput: UpdatePostInput,
+  now: Date = new Date()
+): Promise<PostView> {
+  const parsed = updatePostInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new CommunityError(
+      "VALIDATION_ERROR",
+      400,
+      parsed.error.issues[0]?.message ?? "Dados de edição inválidos."
+    );
+  }
+
+  const [existing] = await db
+    .select({
+      id: posts.id,
+      authorId: posts.authorId,
+      deletedAt: posts.deletedAt,
+    })
+    .from(posts)
+    .where(eq(posts.id, postId))
+    .limit(1);
+
+  if (!existing || existing.deletedAt !== null) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+
+  if (existing.authorId !== userId) {
+    throw new CommunityError(
+      "FORBIDDEN",
+      403,
+      "Você só pode editar suas próprias publicações."
+    );
+  }
+
+  if (parsed.data.body.length === 0) {
+    const [mediaRow] = await db
+      .select({ id: mediaAssets.id })
+      .from(mediaAssets)
+      .where(
+        and(eq(mediaAssets.postId, postId), eq(mediaAssets.status, "attached"))
+      )
+      .limit(1);
+    if (!mediaRow) {
+      throw new CommunityError(
+        "VALIDATION_ERROR",
+        400,
+        "A publicação precisa ter texto ou pelo menos uma mídia."
+      );
+    }
+  }
+
+  await db
+    .update(posts)
+    .set({
+      body: parsed.data.body,
+      editedAt: now,
+      updatedAt: now,
+    })
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)));
+
+  const updated = await getPostById(db, postId, userId);
+  if (!updated) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+  return updated;
+}
+
+export async function deletePost(
+  db: Database,
+  actor: CommunityActor,
+  postId: string,
+  now: Date = new Date()
+): Promise<{ deleted: true; markedMediaCount: number }> {
+  const [existing] = await db
+    .select({
+      id: posts.id,
+      authorId: posts.authorId,
+      deletedAt: posts.deletedAt,
+    })
+    .from(posts)
+    .where(eq(posts.id, postId))
+    .limit(1);
+
+  if (!existing || existing.deletedAt !== null) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+
+  if (existing.authorId !== actor.userId && actor.role !== "admin") {
+    throw new CommunityError(
+      "FORBIDDEN",
+      403,
+      "Você não tem permissão para apagar esta publicação."
+    );
+  }
+
+  const attachedMedia = await db
+    .select({ id: mediaAssets.id })
+    .from(mediaAssets)
+    .where(eq(mediaAssets.postId, postId));
+
+  const postComments = await db
+    .select({ id: comments.id })
+    .from(comments)
+    .where(eq(comments.postId, postId));
+  const commentIds = postComments.map((c) => c.id);
+
+  const commentMediaIds: string[] = [];
+  if (commentIds.length > 0) {
+    const commentMediaRows = await db
+      .select({ id: mediaAssets.id })
+      .from(mediaAssets)
+      .where(inArray(mediaAssets.commentId, commentIds));
+    commentMediaIds.push(...commentMediaRows.map((m) => m.id));
+  }
+
+  const allMediaIds = Array.from(
+    new Set([...attachedMedia.map((m) => m.id), ...commentMediaIds])
+  );
+
+  const batchStatements: BatchItem<"sqlite">[] = [
+    // Soft delete dispara trg_posts_fts_delete via UPDATE OF deleted_at.
+    db
+      .update(posts)
+      .set({
+        deletedAt: now,
+        updatedAt: now,
+      })
+      .where(and(eq(posts.id, postId), isNull(posts.deletedAt))),
+  ];
+
+  if (allMediaIds.length > 0) {
+    batchStatements.push(
+      db
+        .update(mediaAssets)
+        .set({
+          status: "pending_delete",
+          postId: null,
+          commentId: null,
+        })
+        .where(inArray(mediaAssets.id, allMediaIds))
+    );
+  }
+
+  const [first, ...rest] = batchStatements;
+  if (first) {
+    await db.batch([first, ...rest]);
+  }
+
+  return { deleted: true, markedMediaCount: allMediaIds.length };
+}
+
+export async function setPostPinned(
+  db: Database,
+  actor: CommunityActor,
+  postId: string,
+  pinned: boolean,
+  now: Date = new Date()
+): Promise<PostView> {
+  if (actor.role !== "admin") {
+    throw new CommunityError(
+      "FORBIDDEN",
+      403,
+      "Apenas administradores podem fixar publicações."
+    );
+  }
+
+  const [updated] = await db
+    .update(posts)
+    .set({
+      pinnedAt: pinned ? now : null,
+      updatedAt: now,
+    })
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
+    .returning({ id: posts.id });
+
+  if (!updated) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+
+  const post = await getPostById(db, postId, actor.userId);
+  if (!post) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+  return post;
+}
+
+export async function getPostById(
+  db: Database,
+  postId: string,
+  viewerUserId?: string
+): Promise<PostView | null> {
+  const results = await hydratePosts(db, [postId], viewerUserId);
+  return results[0] ?? null;
+}
+
+export async function listFeedPosts(
+  db: Database,
+  rawParams: ListFeedParams = {},
+  viewerUserId?: string
+): Promise<FeedPage> {
+  const parsed = listFeedParamsSchema.safeParse(rawParams);
+  if (!parsed.success) {
+    throw new CommunityError(
+      "VALIDATION_ERROR",
+      400,
+      parsed.error.issues[0]?.message ?? "Parâmetros do feed inválidos."
+    );
+  }
+
+  const { topicSlug, limit, cursor } = parsed.data;
+  const conditions = [isNull(posts.deletedAt)];
+
+  if (topicSlug) {
+    const [topicRow] = await db
+      .select({ id: topics.id })
+      .from(topics)
+      .where(and(eq(topics.slug, topicSlug), isNull(topics.archivedAt)))
+      .limit(1);
+    if (!topicRow) {
+      return { items: [], nextCursor: null };
+    }
+    conditions.push(eq(posts.topicId, topicRow.id));
+  }
+
+  if (cursor) {
+    const decoded = decodeFeedCursor(cursor);
+    const cursorDate = new Date(decoded.t);
+    if (decoded.p) {
+      const afterPinned = or(
+        isNull(posts.pinnedAt),
+        lt(posts.createdAt, cursorDate),
+        and(eq(posts.createdAt, cursorDate), lt(posts.id, decoded.i))
+      );
+      if (afterPinned) {
+        conditions.push(afterPinned);
+      }
+    } else {
+      const afterUnpinned = and(
+        isNull(posts.pinnedAt),
+        or(
+          lt(posts.createdAt, cursorDate),
+          and(eq(posts.createdAt, cursorDate), lt(posts.id, decoded.i))
+        )
+      );
+      if (afterUnpinned) {
+        conditions.push(afterUnpinned);
+      }
+    }
+  }
+
+  const idRows = await db
+    .select({
+      id: posts.id,
+      pinnedAt: posts.pinnedAt,
+      createdAt: posts.createdAt,
+    })
+    .from(posts)
+    .where(and(...conditions))
+    .orderBy(
+      sql`CASE WHEN ${posts.pinnedAt} IS NOT NULL THEN 0 ELSE 1 END ASC`,
+      desc(posts.createdAt),
+      desc(posts.id)
+    )
+    .limit(limit + 1);
+
+  const hasMore = idRows.length > limit;
+  const pageRows = hasMore ? idRows.slice(0, limit) : idRows;
+  const items = await hydratePosts(
+    db,
+    pageRows.map((row) => row.id),
+    viewerUserId
+  );
+
+  let nextCursor: string | null = null;
+  if (hasMore && pageRows.length > 0) {
+    const last = pageRows[pageRows.length - 1];
+    if (last) {
+      nextCursor = encodeFeedCursor({
+        p: last.pinnedAt !== null,
+        t: last.createdAt.getTime(),
+        i: last.id,
+      });
+    }
+  }
+
+  return { items, nextCursor };
+}
+
+export async function countNewPostsSince(
+  db: Database,
+  since: Date,
+  topicSlug?: string
+): Promise<number> {
+  const conditions = [isNull(posts.deletedAt), gt(posts.createdAt, since)];
+
+  if (topicSlug) {
+    const [topicRow] = await db
+      .select({ id: topics.id })
+      .from(topics)
+      .where(and(eq(topics.slug, topicSlug), isNull(topics.archivedAt)))
+      .limit(1);
+    if (!topicRow) {
+      return 0;
+    }
+    conditions.push(eq(posts.topicId, topicRow.id));
+  }
+
+  const [row] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(posts)
+    .where(and(...conditions));
+
+  return Number(row?.count ?? 0);
+}
+
+export async function searchPostsFts(
+  db: Database,
+  rawParams: SearchPostsParams,
+  viewerUserId?: string
+): Promise<PostView[]> {
+  const parsed = searchPostsParamsSchema.safeParse(rawParams);
+  if (!parsed.success) {
+    throw new CommunityError(
+      "VALIDATION_ERROR",
+      400,
+      parsed.error.issues[0]?.message ?? "Parâmetros de busca inválidos."
+    );
+  }
+
+  const ftsQuery = sanitizeFtsQuery(parsed.data.query);
+  if (!ftsQuery) {
+    return [];
+  }
+
+  let matchedRows: Array<{ id: string }>;
+  if (parsed.data.topicSlug) {
+    matchedRows = await db.all<{ id: string }>(sql`
+      SELECT p.id AS id
+      FROM posts_fts
+      INNER JOIN posts p ON p.id = posts_fts.post_id
+      INNER JOIN topics t ON t.id = p.topic_id
+      WHERE posts_fts MATCH ${ftsQuery}
+        AND p.deleted_at IS NULL
+        AND t.archived_at IS NULL
+        AND t.slug = ${parsed.data.topicSlug}
+      ORDER BY bm25(posts_fts), p.created_at DESC, p.id DESC
+      LIMIT ${parsed.data.limit}
+      OFFSET ${parsed.data.offset}
+    `);
+  } else {
+    matchedRows = await db.all<{ id: string }>(sql`
+      SELECT p.id AS id
+      FROM posts_fts
+      INNER JOIN posts p ON p.id = posts_fts.post_id
+      WHERE posts_fts MATCH ${ftsQuery}
+        AND p.deleted_at IS NULL
+      ORDER BY bm25(posts_fts), p.created_at DESC, p.id DESC
+      LIMIT ${parsed.data.limit}
+      OFFSET ${parsed.data.offset}
+    `);
+  }
+
+  return hydratePosts(
+    db,
+    matchedRows.map((row) => row.id),
+    viewerUserId
+  );
+}

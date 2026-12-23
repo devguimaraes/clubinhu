@@ -1,0 +1,46 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+const ADMIN_ITEMS = [
+  { href: "/admin", label: "Visão geral" },
+  { href: "/admin/convites", label: "Convites" },
+  { href: "/admin/membros", label: "Membros" },
+  { href: "/admin/denuncias", label: "Denúncias" },
+  { href: "/admin/topicos", label: "Tópicos" },
+] as const;
+
+export function AdminNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Navegação administrativa"
+      className="flex gap-1 overflow-x-auto pb-1"
+    >
+      {ADMIN_ITEMS.map((item) => {
+        const active =
+          item.href === "/admin"
+            ? pathname === "/admin"
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              active
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+            )}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

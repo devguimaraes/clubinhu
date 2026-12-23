@@ -1,0 +1,43 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { AdminNav } from "@/components/admin/admin-nav";
+import { SignOutButton } from "@/components/club/sign-out-button";
+import { SiteHeader } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { requireAdminOrRedirect } from "@/lib/server-guards";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminLayout({
+  children,
+}: Readonly<{
+  children: ReactNode;
+}>) {
+  await requireAdminOrRedirect("/admin");
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader
+        homeHref="/admin"
+        badgeText="Admin"
+        actions={
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/feed">
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Timeline</span>
+              </Link>
+            </Button>
+            <SignOutButton />
+          </div>
+        }
+      />
+
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+        <AdminNav />
+        {children}
+      </main>
+    </div>
+  );
+}

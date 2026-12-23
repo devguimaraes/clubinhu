@@ -19,7 +19,9 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply clubinhu-db --local",
-    "db:seed:local": "wrangler d1 execute clubinhu-db --local --file=./drizzle/seeds/seed.sql"
+    "db:migrate:remote": "wrangler d1 migrations apply clubinhu-db --remote",
+    "db:seed:local": "wrangler d1 execute clubinhu-db --local --file=./drizzle/seeds/seed.sql",
+    "db:seed:remote": "wrangler d1 execute clubinhu-db --remote --file=./drizzle/seeds/seed.sql"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

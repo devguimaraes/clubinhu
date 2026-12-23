@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "clubinhu-db",
-      "database_id": "local-dev-placeholder",
+      "database_id": "8b04a8c6-55f5-4e2c-9110-5433c5b1c5d2",
       "migrations_dir": "drizzle"
     }
   ],
@@ -27,7 +27,8 @@
     "crons": ["0 3 * * *"]
   },
   "vars": {
-    "ACCESS_MODE": "invite_only"
+    "ACCESS_MODE": "invite_only",
+    "BETTER_AUTH_URL": "https://clubinhu.devgmrs.workers.dev"
   },
   "observability": {
     "enabled": true,

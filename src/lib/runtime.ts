@@ -1,0 +1,341 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
+import { createDb, type Database } from "@/db";
+import { createAuth, type Auth } from "@/lib/auth";
+import {
+  type AccessMode,
+  type EnvSource,
+  getAccessMode,
+  getPublicEnv,
+} from "@/lib/env";
+import {
+  type EmailMessage,
+  type EmailSender,
+  type EmailSendResult,
+  ResendAdapter,
+} from "@/lib/seams/email-sender";
+import {
+  type InspectedMediaObject,
+  type MediaStorage,
+  type PresignedGetInput,
+  type PresignedGetResult,
+  type PresignedPutInput,
+  type PresignedPutResult,
+  R2StorageAdapter,
+} from "@/lib/seams/media-storage";
+import {
+  type AuthSessionContext,
+  IdentityError,
+  requireAdmin,
+  requireMember,
+  requireUser,
+} from "@/modules/identity";
+import { MediaError } from "@/modules/media";
+
+export interface RuntimeContext {
+  db: Database;
+  mediaStorage: MediaStorage;
+  emailSender: EmailSender;
+  auth: Auth;
+  accessMode: AccessMode;
+  env: EnvSource;
+  giphyApiKey: string | null;
+  adminAlertEmail: string | null;
+  hasGoogleAuth: boolean;
+}
+
+class UnconfiguredPresignStorage implements MediaStorage {
+  private readonly bucket?: R2Bucket;
+
+  constructor(bucket?: R2Bucket) {
+    this.bucket = bucket;
+  }
+
+  async createPresignedPut(
+    _input: PresignedPutInput
+  ): Promise<PresignedPutResult> {
+    void _input;
+    throw new MediaError(
+      "UPSTREAM_ERROR",
+      503,
+      "Upload de mídia temporariamente indisponível."
+    );
+  }
+
+  async createPresignedGet(
+    _input: PresignedGetInput
+  ): Promise<PresignedGetResult> {
+    void _input;
+    throw new MediaError(
+      "UPSTREAM_ERROR",
+      503,
+      "Leitura de mídia temporariamente indisponível."
+    );
+  }
+
+  async deleteObject(storageKey: string): Promise<void> {
+    if (!this.bucket) {
+      throw new MediaError(
+        "UPSTREAM_ERROR",
+        503,
+        "Armazenamento de mídia não configurado."
+      );
+    }
+    await this.bucket.delete(storageKey);
+  }
+
+  async inspectObject(
+    storageKey: string,
+    headerBytes = 16
+  ): Promise<InspectedMediaObject | null> {
+    if (!this.bucket) {
+      return null;
+    }
+    const clampedLength = Math.max(1, Math.min(Math.floor(headerBytes), 64));
+    const obj = await this.bucket.get(storageKey, {
+      range: { offset: 0, length: clampedLength },
+    });
+    if (!obj) {
+      return null;
+    }
+    const buffer = await obj.arrayBuffer();
+    return {
+      size: obj.size,
+      contentType: obj.httpMetadata?.contentType ?? null,
+      header: new Uint8Array(buffer.slice(0, clampedLength)),
+    };
+  }
+}
+
+class UnconfiguredEmailSender implements EmailSender {
+  private readonly isProduction: boolean;
+
+  constructor(isProduction: boolean) {
+    this.isProduction = isProduction;
+  }
+
+  async send(message: EmailMessage): Promise<EmailSendResult> {
+    if (this.isProduction) {
+      throw new Error("Email sender is not configured in production");
+    }
+    // Em dev local sem Resend, nao registra destinatarios, HTML, links ou tokens.
+    console.info(
+      JSON.stringify({
+        event: "email_sender_unconfigured_local",
+        subjectLength: message.subject.length,
+        recipientCount: Array.isArray(message.to) ? message.to.length : 1,
+      })
+    );
+    return { id: "local_unconfigured" };
+  }
+}
+
+function readOptionalString(
+  source: ReadonlyMap<string, unknown>,
+  key: string
+): string | undefined {
+  const cfValue = source.get(key);
+  if (typeof cfValue === "string") {
+    const trimmed = cfValue.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  const procValue = process.env[key];
+  if (typeof procValue === "string") {
+    const trimmed = procValue.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  return undefined;
+}
+
+function collectEnvSource(rawEnv: ReadonlyMap<string, unknown>): EnvSource {
+  const keys = [
+    "ACCESS_MODE",
+    "NEXT_PUBLIC_APP_URL",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "RESEND_API_KEY",
+    "EMAIL_FROM",
+    "ADMIN_ALERT_EMAIL",
+    "GIPHY_API_KEY",
+    "R2_ACCOUNT_ID",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "R2_BUCKET_NAME",
+  ] as const;
+
+  const result: EnvSource = {};
+  for (const key of keys) {
+    result[key] = readOptionalString(rawEnv, key);
+  }
+  return result;
+}
+
+function buildMediaStorage(
+  env: EnvSource,
+  bucket: R2Bucket | undefined
+): MediaStorage {
+  const accountId = env.R2_ACCOUNT_ID;
+  const accessKeyId = env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
+  const bucketName = env.R2_BUCKET_NAME;
+
+  if (accountId && accessKeyId && secretAccessKey && bucketName) {
+    return new R2StorageAdapter({
+      accountId,
+      accessKeyId,
+      secretAccessKey,
+      bucketName,
+      bucket,
+    });
+  }
+
+  return new UnconfiguredPresignStorage(bucket);
+}
+
+function buildEmailSender(env: EnvSource): EmailSender {
+  const apiKey = env.RESEND_API_KEY;
+  const from = env.EMAIL_FROM;
+
+  if (apiKey && from) {
+    return new ResendAdapter({ apiKey, from });
+  }
+
+  return new UnconfiguredEmailSender(process.env.NODE_ENV === "production");
+}
+
+function isD1Binding(value: unknown): value is D1Database {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "prepare" in value &&
+    typeof value.prepare === "function" &&
+    "batch" in value &&
+    typeof value.batch === "function"
+  );
+}
+
+function isR2Binding(value: unknown): value is R2Bucket {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "get" in value &&
+    typeof value.get === "function" &&
+    "delete" in value &&
+    typeof value.delete === "function"
+  );
+}
+
+async function readCloudflareEnvMap(): Promise<Map<string, unknown>> {
+  const { env } = await getCloudflareContext({ async: true });
+  if (!env || typeof env !== "object") {
+    return new Map();
+  }
+  return new Map(Object.entries(env));
+}
+
+// Leitura leve para rotas publicas que precisam apenas de ACCESS_MODE dinamico do Worker.
+export async function getRuntimeAccessMode(): Promise<AccessMode> {
+  try {
+    const rawEnv = await readCloudflareEnvMap();
+    const env = collectEnvSource(rawEnv);
+    return getAccessMode(env);
+  } catch {
+    return getAccessMode(process.env);
+  }
+}
+
+export async function getRuntimeGoogleAuthEnabled(): Promise<boolean> {
+  try {
+    const rawEnv = await readCloudflareEnvMap();
+    const env = collectEnvSource(rawEnv);
+    return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  } catch {
+    return Boolean(
+      process.env.GOOGLE_CLIENT_ID?.trim() &&
+        process.env.GOOGLE_CLIENT_SECRET?.trim()
+    );
+  }
+}
+
+// Factory por request (zero singleton global em Cloudflare Workers).
+export async function getRuntimeContext(): Promise<RuntimeContext> {
+  const rawEnv = await readCloudflareEnvMap();
+  const env = collectEnvSource(rawEnv);
+
+  const rawDb = rawEnv.get("DB");
+  if (!isD1Binding(rawDb)) {
+    throw new Error("Cloudflare D1 binding DB is not available");
+  }
+
+  const rawBucket = rawEnv.get("MEDIA_BUCKET");
+  const bucket = isR2Binding(rawBucket) ? rawBucket : undefined;
+
+  const db = createDb(rawDb);
+  const mediaStorage = buildMediaStorage(env, bucket);
+  const emailSender = buildEmailSender(env);
+  const auth = createAuth({ db, env, emailSender });
+  const publicEnv = getPublicEnv(env);
+
+  return {
+    db,
+    mediaStorage,
+    emailSender,
+    auth,
+    accessMode: publicEnv.ACCESS_MODE,
+    env,
+    giphyApiKey: env.GIPHY_API_KEY ?? null,
+    adminAlertEmail: env.ADMIN_ALERT_EMAIL ?? null,
+    hasGoogleAuth: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+  };
+}
+
+export async function getServerSessionContext(options?: {
+  runtime?: RuntimeContext;
+}): Promise<AuthSessionContext> {
+  const runtime = options?.runtime ?? (await getRuntimeContext());
+  const requestHeaders = await headers();
+  return requireUser({
+    auth: runtime.auth,
+    db: runtime.db,
+    headers: requestHeaders,
+  });
+}
+
+export async function getOptionalServerSession(options?: {
+  runtime?: RuntimeContext;
+}): Promise<AuthSessionContext | null> {
+  try {
+    return await getServerSessionContext(options);
+  } catch (error) {
+    if (error instanceof IdentityError && error.code === "UNAUTHENTICATED") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function requireServerMember(options?: {
+  runtime?: RuntimeContext;
+}): Promise<AuthSessionContext> {
+  const runtime = options?.runtime ?? (await getRuntimeContext());
+  const requestHeaders = await headers();
+  return requireMember({
+    auth: runtime.auth,
+    db: runtime.db,
+    headers: requestHeaders,
+  });
+}
+
+export async function requireServerAdmin(options?: {
+  runtime?: RuntimeContext;
+}): Promise<AuthSessionContext> {
+  const runtime = options?.runtime ?? (await getRuntimeContext());
+  const requestHeaders = await headers();
+  return requireAdmin({
+    auth: runtime.auth,
+    db: runtime.db,
+    headers: requestHeaders,
+  });
+}

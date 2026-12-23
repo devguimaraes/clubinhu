@@ -1,0 +1,347 @@
+import { z } from "zod";
+import {
+  handleApiError,
+  isHttpsRequest,
+  jsonNoStore,
+  privateNoStoreHeaders,
+} from "@/lib/api-response";
+import { INVITE_COOKIE_NAME } from "@/lib/auth";
+import type { RuntimeContext } from "@/lib/runtime";
+import { countNewPostsSince, topicSlugSchema } from "@/modules/community";
+import { exportUserData } from "@/modules/compliance";
+import {
+  invitationCodeSchema,
+  requireMember,
+  requireUser,
+  type SessionResolver,
+  validatePublicInvitation,
+} from "@/modules/identity";
+import {
+  createMediaUploadIntent,
+  presignUploadInputSchema,
+  searchGiphyGifs,
+} from "@/modules/media";
+
+const MAX_TIMESTAMP_MS = 8_640_000_000_000_000;
+const INVITE_COOKIE_MAX_AGE_SECONDS = 15 * 60;
+
+const gifSearchQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1, "Digite um termo para buscar GIFs.")
+    .max(80, "A busca pode ter no máximo 80 caracteres."),
+  limit: z.coerce
+    .number()
+    .int("O limite precisa ser um número inteiro.")
+    .min(1, "O limite mínimo é 1.")
+    .max(25, "O limite máximo é 25.")
+    .default(12),
+  offset: z.coerce
+    .number()
+    .int("O offset precisa ser um número inteiro.")
+    .min(0, "O offset não pode ser negativo.")
+    .max(500, "O offset máximo é 500.")
+    .default(0),
+});
+
+const feedUpdatesQuerySchema = z.object({
+  since: z.coerce
+    .number()
+    .int("O parâmetro since precisa ser um timestamp inteiro em milissegundos.")
+    .nonnegative("O parâmetro since não pode ser negativo.")
+    .max(MAX_TIMESTAMP_MS, "Timestamp inválido."),
+  topicSlug: topicSlugSchema.optional(),
+});
+
+const claimInvitationBodySchema = z.object({
+  code: invitationCodeSchema,
+});
+
+export async function handleMediaPresignPost(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db" | "mediaStorage"> & {
+    auth: SessionResolver;
+  }
+): Promise<Response> {
+  try {
+    const member = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonNoStore(
+        {
+          error: "INVALID_JSON",
+          message: "Corpo da requisição inválido.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const parsed = presignUploadInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonNoStore(
+        {
+          error: "VALIDATION_ERROR",
+          message:
+            parsed.error.issues[0]?.message ?? "Parâmetros de upload inválidos.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const intent = await createMediaUploadIntent(
+      runtime.db,
+      runtime.mediaStorage,
+      member.user.id,
+      parsed.data
+    );
+
+    // Nunca retornar storageKey interno ao cliente.
+    return jsonNoStore({
+      mediaAssetId: intent.mediaAssetId,
+      uploadUrl: intent.uploadUrl,
+      method: intent.method,
+      expiresAt: intent.expiresAt.toISOString(),
+      headers: intent.headers,
+      mimeType: intent.mimeType,
+      sizeBytes: intent.sizeBytes,
+      purpose: intent.purpose,
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleGifsSearchGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db" | "giphyApiKey"> & {
+    auth: SessionResolver;
+  },
+  options?: { fetchImpl?: typeof fetch }
+): Promise<Response> {
+  try {
+    const member = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+
+    const url = new URL(request.url);
+    const parsed = gifSearchQuerySchema.safeParse({
+      q: url.searchParams.get("q") ?? "",
+      limit: url.searchParams.get("limit") ?? undefined,
+      offset: url.searchParams.get("offset") ?? undefined,
+    });
+
+    if (!parsed.success) {
+      return jsonNoStore(
+        {
+          error: "VALIDATION_ERROR",
+          message:
+            parsed.error.issues[0]?.message ?? "Parâmetros de busca inválidos.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!runtime.giphyApiKey) {
+      return jsonNoStore(
+        {
+          error: "SERVICE_UNAVAILABLE",
+          message: "Busca de GIFs temporariamente indisponível.",
+        },
+        { status: 503 }
+      );
+    }
+
+    // Sem rate limiter global em nivel de modulo para compatibilidade com Cloudflare Workers.
+    const result = await searchGiphyGifs({
+      apiKey: runtime.giphyApiKey,
+      userId: member.user.id,
+      query: parsed.data.q,
+      limit: parsed.data.limit,
+      offset: parsed.data.offset,
+      fetchImpl: options?.fetchImpl,
+    });
+
+    return jsonNoStore(result);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleFeedUpdatesGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver }
+): Promise<Response> {
+  try {
+    await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+
+    const url = new URL(request.url);
+    const rawSince = url.searchParams.get("since");
+    if (rawSince === null || rawSince.trim() === "") {
+      return jsonNoStore(
+        {
+          error: "VALIDATION_ERROR",
+          message: "O parâmetro since é obrigatório.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const rawTopicSlug = url.searchParams.get("topicSlug");
+    const parsed = feedUpdatesQuerySchema.safeParse({
+      since: rawSince,
+      topicSlug:
+        rawTopicSlug && rawTopicSlug.trim().length > 0
+          ? rawTopicSlug
+          : undefined,
+    });
+
+    if (!parsed.success) {
+      return jsonNoStore(
+        {
+          error: "VALIDATION_ERROR",
+          message:
+            parsed.error.issues[0]?.message ??
+            "Parâmetros de atualização inválidos.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const count = await countNewPostsSince(
+      runtime.db,
+      new Date(parsed.data.since),
+      parsed.data.topicSlug
+    );
+
+    return jsonNoStore({
+      count,
+      checkedAt: Date.now(),
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleAccountExportGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver }
+): Promise<Response> {
+  try {
+    // Acessivel inclusive para User suspenso (direito de portabilidade LGPD).
+    const sessionContext = await requireUser({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+
+    const exported = await exportUserData(runtime.db, sessionContext.user.id);
+    if (!exported) {
+      return jsonNoStore(
+        {
+          error: "NOT_FOUND",
+          message: "Não foi possível localizar os dados da sua conta.",
+        },
+        { status: 404 }
+      );
+    }
+
+    return new Response(JSON.stringify(exported, null, 2), {
+      status: 200,
+      headers: privateNoStoreHeaders({
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="clubinhu-dados.json"',
+      }),
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleInvitationClaimPost(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db" | "env">
+): Promise<Response> {
+  try {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonNoStore(
+        {
+          valid: false,
+          status: "invalid_request",
+          message: "Corpo da requisição inválido.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const parsed = claimInvitationBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonNoStore(
+        {
+          valid: false,
+          status: "not_found",
+          message: "Código de convite inválido.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Projecao publica estrita: nunca expoe note, id, criador ou contadores internos.
+    const validation = await validatePublicInvitation(
+      runtime.db,
+      parsed.data.code
+    );
+
+    if (!validation.valid) {
+      const statusCode = validation.status === "not_found" ? 404 : 409;
+      return jsonNoStore(
+        {
+          valid: false,
+          status: validation.status,
+        },
+        { status: statusCode }
+      );
+    }
+
+    const secure = isHttpsRequest(request, runtime.env.BETTER_AUTH_URL);
+    const cookieParts = [
+      `${INVITE_COOKIE_NAME}=${encodeURIComponent(parsed.data.code)}`,
+      "Path=/",
+      `Max-Age=${INVITE_COOKIE_MAX_AGE_SECONDS}`,
+      "HttpOnly",
+      "SameSite=Lax",
+      ...(secure ? ["Secure"] : []),
+    ];
+
+    return jsonNoStore(
+      {
+        valid: true,
+        status: "valid",
+        expiresAt: validation.expiresAt?.toISOString() ?? null,
+      },
+      {
+        headers: {
+          "Set-Cookie": cookieParts.join("; "),
+        },
+      }
+    );
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

@@ -90,6 +90,44 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
 
     // 4. Criar Post no /feed e verificar renderizacao
     await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+
+    // Regressao: GifPicker dentro do PostComposer nao pode causar reload ao buscar/pressionar Enter,
+    // e deve exibir resultados em tempo real com preview antes de publicar.
+    await page.route("**/api/gifs/search*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "gif-e2e-1",
+              title: "Café comemorando",
+              previewUrl: "/icon.svg",
+              url: "https://media.giphy.com/media/abc123/giphy.gif",
+              width: 200,
+              height: 200,
+            },
+          ],
+          offset: 0,
+          totalCount: 1,
+        }),
+      });
+    });
+
+    await page.getByRole("button", { name: "GIF" }).click();
+    const gifInput = page.getByLabel("Buscar GIF no GIPHY");
+    await expect(gifInput).toBeVisible();
+    await gifInput.fill("cafe");
+    await gifInput.press("Enter");
+    const gifResultButton = page.getByRole("button", {
+      name: "Café comemorando",
+    });
+    await expect(gifResultButton).toBeVisible();
+    await gifResultButton.click();
+    await expect(page.getByRole("button", { name: "Remover anexo" })).toBeVisible();
+    await page.getByRole("button", { name: "Remover anexo" }).click();
+    await page.unroute("**/api/gifs/search*");
+
     await page
       .getByPlaceholder(/Compartilhe uma dúvida/i)
       .fill(postBody);

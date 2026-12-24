@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { type FormEvent, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2, Search, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,19 +18,30 @@ interface GifSearchApiResponse {
   message?: string;
 }
 
+const SEARCH_DEBOUNCE_MS = 350;
+
 export function GifPicker({ onSelect, onClose }: GifPickerProps) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SelectedGiphyGif[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
-  async function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = query.trim();
+  const runSearch = useCallback(async (rawQuery: string) => {
+    const trimmed = rawQuery.trim();
     if (!trimmed) {
+      abortRef.current?.abort();
+      setItems([]);
+      setHasSearched(false);
+      setErrorMessage(null);
+      setIsLoading(false);
       return;
     }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setErrorMessage(null);
     setIsLoading(true);
@@ -38,11 +49,16 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
 
     try {
       const response = await fetch(
-        `/api/gifs/search?q=${encodeURIComponent(trimmed)}&limit=9`
+        `/api/gifs/search?q=${encodeURIComponent(trimmed)}&limit=9`,
+        { signal: controller.signal }
       );
       const payload = (await response
         .json()
         .catch(() => ({}))) as GifSearchApiResponse;
+
+      if (controller.signal.aborted) {
+        return;
+      }
 
       if (!response.ok) {
         setItems([]);
@@ -53,11 +69,55 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
       }
 
       setItems(Array.isArray(payload.items) ? payload.items : []);
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       setItems([]);
       setErrorMessage("Falha de conexão ao buscar GIFs.");
     } finally {
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void runSearch(trimmed);
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query, runSearch]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  function handleQueryChange(nextValue: string) {
+    setQuery(nextValue);
+    if (!nextValue.trim()) {
+      abortRef.current?.abort();
+      setItems([]);
+      setHasSearched(false);
+      setErrorMessage(null);
       setIsLoading(false);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void runSearch(query);
     }
   }
 
@@ -77,16 +137,24 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
         </Button>
       </div>
 
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
+      {/* Nunca usar <form> aqui: GifPicker e renderizado dentro do <form> de PostComposer/CommentComposer. */}
+      <div className="flex items-center gap-2">
         <Input
           type="search"
           placeholder="Ex.: comemorando, café, ideia..."
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => handleQueryChange(event.target.value)}
+          onKeyDown={handleKeyDown}
           maxLength={80}
           className="h-8 text-sm"
+          aria-label="Buscar GIF no GIPHY"
         />
-        <Button type="submit" size="sm" disabled={isLoading || !query.trim()}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={isLoading || !query.trim()}
+          onClick={() => void runSearch(query)}
+        >
           {isLoading ? (
             <Loader2 className="animate-spin" aria-hidden="true" />
           ) : (
@@ -94,7 +162,7 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
           )}
           Buscar
         </Button>
-      </form>
+      </div>
 
       {errorMessage ? (
         <Alert variant="destructive">

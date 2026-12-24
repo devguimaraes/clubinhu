@@ -24,8 +24,8 @@ import {
 import { deleteUserAccountLgpd } from "@/modules/compliance";
 import { profileInputSchema, upsertProfile } from "@/modules/identity";
 import {
+  isAllowedGiphyUrl,
   registerGiphyAsset,
-  registerGiphyAssetSchema,
 } from "@/modules/media";
 import {
   createReport,
@@ -38,8 +38,16 @@ export interface ActionResult<T = undefined> {
   data?: T;
 }
 
-const giphyAttachmentInputSchema = registerGiphyAssetSchema.omit({
-  purpose: true,
+const giphyAttachmentInputSchema = z.object({
+  externalUrl: z
+    .string()
+    .trim()
+    .refine((url) => isAllowedGiphyUrl(url), {
+      message: "URL do GIF inválida. Use apenas links oficiais do GIPHY.",
+    }),
+  sizeBytes: z.number().int().nonnegative().optional(),
+  width: z.number().int().positive().max(20_000).optional(),
+  height: z.number().int().positive().max(20_000).optional(),
 });
 
 const createPostActionSchema = z.object({

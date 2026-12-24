@@ -11,7 +11,15 @@ import {
 } from "@/db/schema";
 import { InMemoryEmailSender } from "@/lib/seams/email-sender";
 import { InMemoryMediaStorage } from "@/lib/seams/media-storage";
-import { createPost, createTopic } from "@/modules/community";
+import {
+  countNewPostsSince,
+  createPost,
+  createTopic,
+  deletePost,
+  getPostById,
+  listFeedPosts,
+  searchPostsFts,
+} from "@/modules/community";
 import { requireMember, requireUser } from "@/modules/identity";
 import { createMediaUploadIntent } from "@/modules/media";
 import { createTestD1, type TestD1Context } from "@/test/sqlite-d1";
@@ -173,6 +181,70 @@ describe("moderation module", () => {
       expect(report.status).toBe("open");
       expect(alertSent).toBe(false);
     });
+
+    it("resolves report when target post was already deleted (NOT_FOUND)", async () => {
+      const adminActor = { userId: "admin-1", role: "admin" as const };
+      const topic = await createTopic(db, adminActor, {
+        slug: "geral",
+        name: "Geral",
+      });
+      const post = await createPost(db, "alice", {
+        topicId: topic.id,
+        body: "Post que o autor apaga antes da moderacao",
+      });
+
+      const { report } = await createReport(db, "bob", {
+        targetType: "post",
+        targetId: post.id,
+        reasonCategory: "spam",
+      });
+
+      await deletePost(db, { userId: "alice", role: "member" }, post.id);
+
+      const resolved = await resolveReport(db, adminActor, report.id, {
+        resolution: "resolved_removed",
+      });
+      expect(resolved.status).toBe("resolved_removed");
+    });
+
+    it("propagates transient DB errors during content removal without marking report resolved", async () => {
+      const adminActor = { userId: "admin-1", role: "admin" as const };
+      const topic = await createTopic(db, adminActor, {
+        slug: "geral",
+        name: "Geral",
+      });
+      const post = await createPost(db, "alice", {
+        topicId: topic.id,
+        body: "Post com falha transitoria no delete",
+      });
+
+      const { report } = await createReport(db, "bob", {
+        targetType: "post",
+        targetId: post.id,
+        reasonCategory: "spam",
+      });
+
+      // Forca erro transitorio na atualizacao do post via trigger temporario.
+      ctx.sqlite.exec(`
+        CREATE TRIGGER trg_fail_post_soft_delete
+        BEFORE UPDATE OF deleted_at ON posts
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated_transient_d1_error');
+        END;
+      `);
+
+      await expect(
+        resolveReport(db, adminActor, report.id, {
+          resolution: "resolved_removed",
+        })
+      ).rejects.toThrow();
+
+      ctx.sqlite.exec("DROP TRIGGER trg_fail_post_soft_delete;");
+
+      const openQueue = await listOpenReports(db, adminActor);
+      expect(openQueue).toHaveLength(1);
+      expect(openQueue[0]?.id).toBe(report.id);
+    });
   });
 
   describe("suspensions", () => {
@@ -282,6 +354,54 @@ describe("moderation module", () => {
         "moderation.user.suspended",
         "moderation.user.unsuspended",
       ]);
+    });
+
+    it("hides suspended member posts from feed, counts, search, and detail until suspension is revoked", async () => {
+      const adminActor = { userId: "admin-1", role: "admin" as const };
+      const topic = await createTopic(db, adminActor, {
+        slug: "geral",
+        name: "Geral",
+      });
+      const beforePost = new Date("2026-12-23T10:00:00.000Z");
+      const postTime = new Date("2026-12-23T10:05:00.000Z");
+
+      const post = await createPost(
+        db,
+        "alice",
+        {
+          topicId: topic.id,
+          body: "Estrategia exclusiva de reels para creators",
+        },
+        { now: postTime }
+      );
+
+      expect((await listFeedPosts(db, {}, "bob")).items).toHaveLength(1);
+      expect(await countNewPostsSince(db, beforePost)).toBe(1);
+      expect(
+        await searchPostsFts(db, { query: "reels" }, "bob")
+      ).toHaveLength(1);
+      expect(await getPostById(db, post.id, "bob")).not.toBeNull();
+
+      await suspendUser(db, adminActor, {
+        targetUserId: "alice",
+        reason: "Violação temporária das diretrizes",
+      });
+
+      expect((await listFeedPosts(db, {}, "bob")).items).toHaveLength(0);
+      expect(await countNewPostsSince(db, beforePost)).toBe(0);
+      expect(
+        await searchPostsFts(db, { query: "reels" }, "bob")
+      ).toHaveLength(0);
+      expect(await getPostById(db, post.id, "bob")).toBeNull();
+
+      await revokeUserSuspension(db, adminActor, "alice");
+
+      expect((await listFeedPosts(db, {}, "bob")).items).toHaveLength(1);
+      expect(await countNewPostsSince(db, beforePost)).toBe(1);
+      expect(
+        await searchPostsFts(db, { query: "reels" }, "bob")
+      ).toHaveLength(1);
+      expect(await getPostById(db, post.id, "bob")).not.toBeNull();
     });
   });
 });

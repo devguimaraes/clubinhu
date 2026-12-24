@@ -236,6 +236,13 @@ function decodeFeedCursor(raw: string): {
   }
 }
 
+const AUTHOR_NOT_SUSPENDED_SQL = sql`NOT EXISTS (
+  SELECT 1
+  FROM suspensions s
+  WHERE s.user_id = ${posts.authorId}
+    AND s.active = 1
+)`;
+
 async function hydratePosts(
   db: Database,
   postIds: readonly string[],
@@ -268,7 +275,13 @@ async function hydratePosts(
         .from(posts)
         .innerJoin(topics, eq(topics.id, posts.topicId))
         .leftJoin(profiles, eq(profiles.userId, posts.authorId))
-        .where(and(inArray(posts.id, idList), isNull(posts.deletedAt))),
+        .where(
+          and(
+            inArray(posts.id, idList),
+            isNull(posts.deletedAt),
+            AUTHOR_NOT_SUSPENDED_SQL
+          )
+        ),
       db
         .select({
           id: mediaAssets.id,
@@ -798,7 +811,7 @@ export async function listFeedPosts(
   }
 
   const { topicSlug, limit, cursor } = parsed.data;
-  const conditions = [isNull(posts.deletedAt)];
+  const conditions = [isNull(posts.deletedAt), AUTHOR_NOT_SUSPENDED_SQL];
 
   if (topicSlug) {
     const [topicRow] = await db
@@ -881,7 +894,11 @@ export async function countNewPostsSince(
   since: Date,
   topicSlug?: string
 ): Promise<number> {
-  const conditions = [isNull(posts.deletedAt), gt(posts.createdAt, since)];
+  const conditions = [
+    isNull(posts.deletedAt),
+    AUTHOR_NOT_SUSPENDED_SQL,
+    gt(posts.createdAt, since),
+  ];
 
   if (topicSlug) {
     const [topicRow] = await db
@@ -933,6 +950,12 @@ export async function searchPostsFts(
         AND p.deleted_at IS NULL
         AND t.archived_at IS NULL
         AND t.slug = ${parsed.data.topicSlug}
+        AND NOT EXISTS (
+          SELECT 1
+          FROM suspensions s
+          WHERE s.user_id = p.author_id
+            AND s.active = 1
+        )
       ORDER BY bm25(posts_fts), p.created_at DESC, p.id DESC
       LIMIT ${parsed.data.limit}
       OFFSET ${parsed.data.offset}
@@ -944,6 +967,12 @@ export async function searchPostsFts(
       INNER JOIN posts p ON p.id = posts_fts.post_id
       WHERE posts_fts MATCH ${ftsQuery}
         AND p.deleted_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1
+          FROM suspensions s
+          WHERE s.user_id = p.author_id
+            AND s.active = 1
+        )
       ORDER BY bm25(posts_fts), p.created_at DESC, p.id DESC
       LIMIT ${parsed.data.limit}
       OFFSET ${parsed.data.offset}

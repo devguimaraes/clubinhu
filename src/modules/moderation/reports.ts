@@ -12,6 +12,7 @@ import { comments, posts, reports } from "@/db/schema";
 import type { EmailSender } from "@/lib/seams/email-sender";
 import {
   type CommunityActor,
+  CommunityError,
   deleteComment,
   deletePost,
 } from "@/modules/community";
@@ -352,9 +353,27 @@ export async function resolveReport(
         );
       }
       contentRemoved = true;
-    } catch {
-      // Conteudo pode ja ter sido removido pelo autor ou por outra denuncia.
-      contentRemoved = false;
+    } catch (error) {
+      if (error instanceof CommunityError && error.code === "NOT_FOUND") {
+        // Conteudo ja havia sido removido pelo autor ou por outra denuncia.
+        contentRemoved = false;
+      } else {
+        // Erro transitorio: reabre a denuncia para nao mascarar falha na remocao.
+        await db
+          .update(reports)
+          .set({
+            status: "open",
+            resolvedByAdminId: null,
+            resolvedAt: null,
+          })
+          .where(
+            and(
+              eq(reports.id, reportId),
+              eq(reports.status, parsed.data.resolution)
+            )
+          );
+        throw error;
+      }
     }
   }
 

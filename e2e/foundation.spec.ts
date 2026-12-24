@@ -22,15 +22,26 @@ test.describe("Clubinhu foundation & public flows", () => {
     expect(healthResponse.headers()["referrer-policy"]).toBe(
       "strict-origin-when-cross-origin"
     );
-    expect(healthResponse.headers()["content-security-policy"]).toContain(
-      "frame-ancestors 'none'"
-    );
+    const csp = healthResponse.headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
 
     const healthPayload: unknown = await healthResponse.json();
     expect(healthPayload).toEqual({ status: "ok", accessMode: "invite_only" });
 
     const exportResponse = await request.get("/api/account/export");
     expect(exportResponse.status()).toBe(401);
+
+    const redirectResponse = await request.get("/feed", { maxRedirects: 0 });
+    expect(redirectResponse.status()).toBe(307);
+    expect(redirectResponse.headers()["x-content-type-options"]).toBe(
+      "nosniff"
+    );
+    expect(redirectResponse.headers()["x-frame-options"]).toBe("DENY");
+    expect(redirectResponse.headers()["content-security-policy"]).toContain(
+      "frame-ancestors 'none'"
+    );
   });
 
   test("public pages render cleanly with no console or page errors", async ({

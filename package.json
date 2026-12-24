@@ -21,7 +21,9 @@
     "db:migrate:local": "wrangler d1 migrations apply clubinhu-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply clubinhu-db --remote",
     "db:seed:local": "wrangler d1 execute clubinhu-db --local --file=./drizzle/seeds/seed.sql",
-    "db:seed:remote": "wrangler d1 execute clubinhu-db --remote --file=./drizzle/seeds/seed.sql"
+    "db:seed:remote": "wrangler d1 execute clubinhu-db --remote --file=./drizzle/seeds/seed.sql",
+    "admin:invite": "node scripts/bootstrap-admin.mjs invite",
+    "admin:promote": "node scripts/bootstrap-admin.mjs promote"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

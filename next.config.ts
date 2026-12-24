@@ -7,22 +7,8 @@ if (process.env.NODE_ENV === "development") {
 
 const isProduction = process.env.NODE_ENV === "production";
 
-const cspDirectives = [
-  "default-src 'self'",
-  isProduction
-    ? "script-src 'self' 'unsafe-inline'"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.giphy.com https://lh3.googleusercontent.com",
-  "font-src 'self' data:",
-  "connect-src 'self' https://*.r2.cloudflarestorage.com",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(isProduction ? ["upgrade-insecure-requests"] : []),
-];
-
+// CSP dinamico com nonce e aplicado por request em src/proxy.ts.
+// Headers abaixo atuam como rede de seguranca para rotas fora do matcher do proxy.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -31,7 +17,6 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",
   },
-  { key: "Content-Security-Policy", value: cspDirectives.join("; ") },
   ...(isProduction
     ? [
         {

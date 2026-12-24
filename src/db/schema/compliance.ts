@@ -23,3 +23,14 @@ export const accessLogs = sqliteTable(
     ),
   ]
 );
+
+// Buckets de rate limiting distribuido entre isolates do Cloudflare Worker.
+export const rateLimits = sqliteTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    resetAt: integer("reset_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("idx_rate_limits_reset_at").on(table.resetAt)]
+);

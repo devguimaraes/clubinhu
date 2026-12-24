@@ -61,7 +61,10 @@ export interface RateLimitDecision {
 }
 
 export interface GiphyRateLimiter {
-  check(userId: string, now?: Date): RateLimitDecision;
+  check(
+    userId: string,
+    now?: Date
+  ): RateLimitDecision | Promise<RateLimitDecision>;
 }
 
 // Fabrica sem estado mutavel em nivel de modulo (compatibilidade com Workers).
@@ -196,7 +199,7 @@ export async function searchGiphyGifs(
   const { apiKey, userId, query, limit, offset } = parsedInput.data;
 
   if (params.rateLimiter) {
-    const decision = params.rateLimiter.check(userId, params.now);
+    const decision = await params.rateLimiter.check(userId, params.now);
     if (!decision.allowed) {
       throw new MediaError(
         "RATE_LIMITED",

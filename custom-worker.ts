@@ -1,5 +1,6 @@
 import openNextWorker from "./.open-next/worker.js";
 import { createDb } from "@/db";
+import { purgeExpiredRateLimits } from "@/lib/rate-limit";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 import { purgeExpiredAccessLogs } from "@/modules/compliance";
 import { cleanupPendingMedia } from "@/modules/media";
@@ -38,10 +39,12 @@ const worker: ExportedHandler<CloudflareEnv> = {
     const db = createDb(env.DB);
     const mediaStorage = createCronBucketDeleteAdapter(env.MEDIA_BUCKET);
 
-    const [accessLogsResult, mediaResult] = await Promise.allSettled([
-      purgeExpiredAccessLogs(db, now),
-      cleanupPendingMedia(db, mediaStorage, { now, batchSize: 100 }),
-    ]);
+    const [accessLogsResult, mediaResult, rateLimitsResult] =
+      await Promise.allSettled([
+        purgeExpiredAccessLogs(db, now),
+        cleanupPendingMedia(db, mediaStorage, { now, batchSize: 100 }),
+        purgeExpiredRateLimits(db, now),
+      ]);
 
     const logPayload: Record<string, unknown> = {
       event: "scheduled_job_completed",
@@ -65,9 +68,16 @@ const worker: ExportedHandler<CloudflareEnv> = {
       logPayload.mediaError = summarizeError(mediaResult.reason);
     }
 
+    if (rateLimitsResult.status === "fulfilled") {
+      logPayload.rateLimitsDeletedCount = rateLimitsResult.value.deletedCount;
+    } else {
+      logPayload.rateLimitsError = summarizeError(rateLimitsResult.reason);
+    }
+
     const hasError =
       accessLogsResult.status === "rejected" ||
-      mediaResult.status === "rejected";
+      mediaResult.status === "rejected" ||
+      rateLimitsResult.status === "rejected";
 
     if (hasError) {
       console.error(JSON.stringify(logPayload));

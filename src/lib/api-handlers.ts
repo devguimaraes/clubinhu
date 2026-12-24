@@ -6,6 +6,7 @@ import {
   privateNoStoreHeaders,
 } from "@/lib/api-response";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
+import { createD1RateLimiter } from "@/lib/rate-limit";
 import type { RuntimeContext } from "@/lib/runtime";
 import { countNewPostsSince, topicSlugSchema } from "@/modules/community";
 import { exportUserData } from "@/modules/compliance";
@@ -161,13 +162,19 @@ export async function handleGifsSearchGet(
       );
     }
 
-    // Sem rate limiter global em nivel de modulo para compatibilidade com Cloudflare Workers.
+    const rateLimiter = createD1RateLimiter(runtime.db, {
+      prefix: "giphy_search",
+      maxRequests: 30,
+      windowMs: 60_000,
+    });
+
     const result = await searchGiphyGifs({
       apiKey: runtime.giphyApiKey,
       userId: member.user.id,
       query: parsed.data.q,
       limit: parsed.data.limit,
       offset: parsed.data.offset,
+      rateLimiter,
       fetchImpl: options?.fetchImpl,
     });
 

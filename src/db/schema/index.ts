@@ -7,6 +7,6 @@ export {
   posts,
   topics,
 } from "./community";
-export { accessLogs } from "./compliance";
+export { accessLogs, rateLimits } from "./compliance";
 export { invitations, profiles, suspensions } from "./identity";
 export { reports } from "./moderation";

@@ -183,16 +183,18 @@ erDiagram
   - `reports`: `id`, `reporterUserId`, `targetType` (`'post' | 'comment'`), `targetId`, `reasonCategory` (`'spam' | 'harassment' | 'inappropriate' | 'image_rights' | 'other'`), `details`, `status` (`'open' | 'resolved_removed' | 'resolved_dismissed'`), `resolvedByAdminId`, `resolvedAt`, `createdAt`.
 - **`compliance.ts`:**
   - `access_logs`: `id`, `userId` (sem FK cascata para sobreviver à exclusão durante 6 meses), `actorHash`, `action`, `ipAddress`, `userAgent`, `metadata` (JSON text), `occurredAt` (indexado para expurgo de 6 meses).
+  - `rate_limits`: `key` (PK), `count`, `resetAt` (indexado para expurgo diário). Suporta rate limiting distribuído entre isolates do Worker (ex.: `/api/gifs/search`, 30 req/min por usuário).
 
 ---
 
 ## 6. Contratos principais e mapa de rotas
 
-### Plataforma (`src/lib/`, `wrangler.jsonc`)
-- `wrangler.jsonc`: configuração unificada de Workers, binding D1 (`DB`), binding R2 (`MEDIA_BUCKET`) e Cron Trigger diário.
+### Plataforma (`src/lib/`, `wrangler.jsonc`, `scripts/`)
+- `wrangler.jsonc`: configuração unificada de Workers (`preview_urls: false`, `keep_names: false`), binding D1 (`DB`), binding R2 (`MEDIA_BUCKET`), observabilidade e Cron Trigger diário (`0 3 * * *`).
 - `src/lib/env.ts`: validação Zod de variáveis de ambiente (`ACCESS_MODE`, chaves Google OAuth, R2, `GIPHY_API_KEY` e Resend).
 - `src/lib/auth.ts` e `src/lib/auth-client.ts`: Better Auth + `drizzleAdapter(db, { provider: "sqlite", schema })` + Google OAuth + e-mail/senha via Resend + `session.cookieCache` + `nextCookies()`.
-- `src/proxy.ts`: checagem rápida de presença de cookie para rotas protegidas.
+- `src/proxy.ts`: CSP dinâmico com nonce CSPRNG por requisição (`script-src 'self' 'nonce-...' 'strict-dynamic'`), headers de segurança (incluindo nos redirects `307`) e checagem leve de presença de cookie para rotas protegidas.
+- `scripts/bootstrap-admin.mjs`: CLI seguro para geração de `Invitation` inicial e promoção de `Admin` (`--local` padrão, `--remote` explícito).
 
 ### Mapa de rotas Next.js App Router (`src/app/`)
 
@@ -201,8 +203,8 @@ erDiagram
 | `(public)` | `/`, `/entrar`, `/convite/[code]`, `/cadastro`, `/verificar-email` | Público | Apresentação do Clubinhu, login, resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`) |
 | `(club)` | `/onboarding`, `/feed`, `/posts/[id]`, `/membros`, `/membros/[handle]`, `/busca`, `/conta/privacidade`, `/conta/suspensa`, `/lives` | `requireMember()` (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, tópicos, diretório, busca FTS5, exportação/exclusão LGPD e placeholder de lives para Fase 2) |
 | `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, gestão de `Topic`s e `Suspension` |
-| `api` | `api/auth/[...all]`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/account/export` | Específico por rota | Better Auth, upload presigned R2, proxy de busca GIPHY, polling leve do feed e download JSON LGPD |
-| `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses e limpeza de `media_assets` pendentes no R2 |
+| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed e download JSON LGPD |
+| `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses, limpeza de `media_assets` pendentes no R2 e expurgo de `rate_limits` vencidos |
 
 ---
 

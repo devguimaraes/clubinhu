@@ -60,7 +60,7 @@ export default async function SignupPage() {
           </CardTitle>
           <CardDescription>
             {canRegister
-              ? "Preencha seus dados para começar no Clubinhu."
+              ? "Preencha seus dados para começar no Grupinho."
               : "No momento, novos cadastros exigem um link de convite válido."}
           </CardDescription>
         </CardHeader>

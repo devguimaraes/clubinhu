@@ -76,6 +76,11 @@ export interface EyePairProps {
   /** Cor do aro. */
   rimColor?: string;
   animated?: boolean;
+  /**
+   * Piscam de vez em quando e seguem `--look-x` e `--look-y` (-1 a 1), que o
+   * elemento pai define. Use no maximo um par por tela.
+   */
+  alive?: boolean;
 }
 
 /** Desenha os dois olhos dentro de um `<svg>` existente. */
@@ -87,6 +92,7 @@ export function EyePair({
   rim = 0.22,
   rimColor = "currentColor",
   animated = false,
+  alive = false,
 }: EyePairProps) {
   const id = useId();
   const inner = r * (1 - rim);
@@ -128,10 +134,13 @@ export function EyePair({
               cy={inner * look[1]}
               r={inner * pupil}
               fill="var(--brand-ink)"
-              className={animated ? "eyes-search" : undefined}
+              className={cn(animated && "eyes-search", alive && "eyes-look")}
               style={
-                animated
-                  ? { ["--eyes-travel" as string]: `${-2 * inner * look[0]}px` }
+                animated || alive
+                  ? {
+                      ["--eyes-travel" as string]: `${-2 * inner * look[0]}px`,
+                      ["--eyes-reach" as string]: `${inner * 0.2}px`,
+                    }
                   : undefined
               }
             />
@@ -142,6 +151,12 @@ export function EyePair({
                 width={3.2 * inner}
                 height={inner + 2 * inner * (1 - open)}
                 fill="var(--brand-tomato)"
+                className={alive ? "eyes-blink" : undefined}
+                style={
+                  alive
+                    ? { ["--eyes-drop" as string]: `${2 * inner * open}px` }
+                    : undefined
+                }
                 transform={tilt === 0 ? undefined : `rotate(${tilt})`}
               />
             ) : null}

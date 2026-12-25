@@ -17,6 +17,7 @@ import {
   type AllowedImageMimeType,
   type MediaSource,
   type MediaStatus,
+  type ProfileNiche,
   UPLOAD_LIMITS,
 } from "@/db/constants";
 import {
@@ -88,10 +89,18 @@ export const feedCursorSchema = z.object({
   p: z.boolean(),
   t: z.number().int().nonnegative(),
   i: z.string().min(1).max(128),
+  /** Total de comentarios, so na ordem `commented`. */
+  c: z.number().int().nonnegative().optional(),
 });
+
+type FeedCursor = z.infer<typeof feedCursorSchema>;
+
+export const FEED_SORTS = ["recent", "commented"] as const;
+export type FeedSort = (typeof FEED_SORTS)[number];
 
 export const listFeedParamsSchema = z.object({
   topicSlug: z.string().trim().min(1).max(60).optional(),
+  sort: z.enum(FEED_SORTS).default("recent"),
   limit: z.number().int().min(1).max(50).default(20),
   cursor: z.string().trim().min(1).max(512).optional(),
 });
@@ -139,6 +148,7 @@ export interface PostView {
     handle: string | null;
     displayName: string | null;
     avatarMediaId: string | null;
+    niche: ProfileNiche | null;
   };
   topic: {
     id: string;
@@ -201,11 +211,7 @@ export function sanitizeFtsQuery(raw: string): string | null {
   return tokens.length > 0 ? tokens.join(" ") : null;
 }
 
-function encodeFeedCursor(payload: {
-  p: boolean;
-  t: number;
-  i: string;
-}): string {
+function encodeFeedCursor(payload: FeedCursor): string {
   const json = JSON.stringify(payload);
   return btoa(json)
     .replaceAll("+", "-")
@@ -213,11 +219,7 @@ function encodeFeedCursor(payload: {
     .replace(/=+$/, "");
 }
 
-function decodeFeedCursor(raw: string): {
-  p: boolean;
-  t: number;
-  i: string;
-} {
+function decodeFeedCursor(raw: string): FeedCursor {
   try {
     const base64 = raw.replaceAll("-", "+").replaceAll("_", "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
@@ -243,6 +245,14 @@ const AUTHOR_NOT_SUSPENDED_SQL = sql`NOT EXISTS (
     AND s.active = 1
 )`;
 
+// Nome completo: na consulta de uma tabela so, o Drizzle escreve a coluna sem a tabela.
+const COMMENT_COUNT_SQL = sql<number>`(
+  SELECT count(*)
+  FROM comments c
+  WHERE c.post_id = "posts"."id"
+    AND c.deleted_at IS NULL
+)`;
+
 async function hydratePosts(
   db: Database,
   postIds: readonly string[],
@@ -263,6 +273,7 @@ async function hydratePosts(
           authorHandle: profiles.handle,
           authorDisplayName: profiles.displayName,
           authorAvatarMediaId: profiles.avatarMediaId,
+          authorNiche: profiles.niche,
           topicId: topics.id,
           topicSlug: topics.slug,
           topicName: topics.name,
@@ -402,6 +413,7 @@ async function hydratePosts(
         handle: row.authorHandle,
         displayName: row.authorDisplayName,
         avatarMediaId: row.authorAvatarMediaId,
+        niche: row.authorNiche,
       },
       topic: {
         id: row.topicId,
@@ -810,7 +822,7 @@ export async function listFeedPosts(
     );
   }
 
-  const { topicSlug, limit, cursor } = parsed.data;
+  const { topicSlug, sort, limit, cursor } = parsed.data;
   const conditions = [isNull(posts.deletedAt), AUTHOR_NOT_SUSPENDED_SQL];
 
   if (topicSlug) {
@@ -828,7 +840,28 @@ export async function listFeedPosts(
   if (cursor) {
     const decoded = decodeFeedCursor(cursor);
     const cursorDate = new Date(decoded.t);
-    if (decoded.p) {
+    if ((sort === "commented") !== (decoded.c !== undefined)) {
+      throw new CommunityError(
+        "VALIDATION_ERROR",
+        400,
+        "Cursor de paginação inválido."
+      );
+    }
+    if (decoded.c !== undefined) {
+      const afterCommented = or(
+        lt(COMMENT_COUNT_SQL, decoded.c),
+        and(
+          eq(COMMENT_COUNT_SQL, decoded.c),
+          or(
+            lt(posts.createdAt, cursorDate),
+            and(eq(posts.createdAt, cursorDate), lt(posts.id, decoded.i))
+          )
+        )
+      );
+      if (afterCommented) {
+        conditions.push(afterCommented);
+      }
+    } else if (decoded.p) {
       const afterPinned = or(
         isNull(posts.pinnedAt),
         lt(posts.createdAt, cursorDate),
@@ -856,11 +889,15 @@ export async function listFeedPosts(
       id: posts.id,
       pinnedAt: posts.pinnedAt,
       createdAt: posts.createdAt,
+      commentCount: COMMENT_COUNT_SQL,
     })
     .from(posts)
     .where(and(...conditions))
     .orderBy(
-      sql`CASE WHEN ${posts.pinnedAt} IS NOT NULL THEN 0 ELSE 1 END ASC`,
+      // Post fixado so fica no topo da ordem padrao.
+      sort === "commented"
+        ? desc(COMMENT_COUNT_SQL)
+        : sql`CASE WHEN ${posts.pinnedAt} IS NOT NULL THEN 0 ELSE 1 END ASC`,
       desc(posts.createdAt),
       desc(posts.id)
     )
@@ -882,6 +919,7 @@ export async function listFeedPosts(
         p: last.pinnedAt !== null,
         t: last.createdAt.getTime(),
         i: last.id,
+        ...(sort === "commented" ? { c: Number(last.commentCount) } : {}),
       });
     }
   }

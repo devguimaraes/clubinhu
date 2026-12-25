@@ -89,7 +89,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(page).toHaveURL(/\/feed/);
 
     // 4. Criar Post no /feed e verificar renderizacao
-    await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Timeline" })).toBeAttached();
+    await page
+      .getByRole("button", { name: "Conta pra gente. Fica entre nós." })
+      .click();
 
     // Regressao: GifPicker dentro do PostComposer nao pode causar reload ao buscar/pressionar Enter,
     // e deve exibir resultados em tempo real com preview antes de publicar.
@@ -129,10 +132,11 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.unroute("**/api/gifs/search*");
 
     await page
-      .getByPlaceholder(/Compartilhe uma dúvida/i)
+      .getByRole("textbox", { name: "Texto do post" })
       .fill(postBody);
     await page.getByRole("button", { name: "Publicar" }).click();
 
+    await expect(page.getByText("Publicado. Agora é com eles.")).toBeVisible();
     await expect(page.getByText(postBody)).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-feed.png"),
@@ -140,24 +144,69 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
 
     // 5. Abrir detalhe do Post, curtir e criar arvore de comentarios
-    const postCard = page.locator("div.rounded-xl, [data-slot='card']", {
-      hasText: postBody,
-    }).first();
-    await postCard.locator("a[href^='/posts/']").first().click();
+    await page.getByRole("link", { name: postBody }).click();
 
     await expect(page).toHaveURL(/\/posts\/.+/);
     await expect(page.getByText(postBody)).toBeVisible();
 
     // Curtir post
-    const likeBtn = page.locator("button[aria-pressed]").first();
+    const likeBtn = page.getByRole("button", {
+      name: /^Curtir post de/,
+    });
     await likeBtn.click();
     await expect(likeBtn).toHaveAttribute("aria-pressed", "true");
 
     // Comentario raiz
     const rootCommentText = `Excelente ponto sobre ${uniqueKeyword}!`;
-    await page.getByPlaceholder("Escreva um comentário...").fill(rootCommentText);
-    await page.getByRole("button", { name: "Responder" }).first().click();
-    await expect(page.getByText(rootCommentText)).toBeVisible();
+    const composer = page.getByPlaceholder("Dá o seu pitaco");
+    const send = page.getByRole("button", { name: "Comentar", exact: true });
+    await composer.fill(rootCommentText);
+    await send.click();
+    const thread = page.locator("#comentarios li");
+    const rootComment = thread.getByText(rootCommentText).first();
+    await expect(rootComment).toBeVisible();
+
+    // Respostas em cadeia: cada uma entra embaixo da anterior.
+    const replies = Array.from({ length: 5 }, (_, i) => `Resposta nível ${i + 1}`);
+    for (const text of replies) {
+      await page.getByRole("button", { name: /^Responder / }).last().click();
+      await expect(page.getByText(/^Respondendo/)).toBeVisible();
+      await composer.fill(text);
+      await send.click();
+      await expect(thread.getByText(text).first()).toBeVisible();
+    }
+
+    // A resposta funda abriu a conversa a partir do pai; volta para a arvore toda.
+    await page.getByRole("link", { name: "Ver a conversa toda" }).click();
+    await expect(rootComment).toBeVisible();
+    await expect(thread.getByText("Resposta nível 5")).toBeHidden();
+    await page
+      .getByRole("link", { name: /^Ver mais \d+ respostas?$/ })
+      .filter({ visible: true })
+      .click();
+    await expect(rootComment).toBeHidden();
+    await page.getByRole("link", { name: "Ver a conversa toda" }).click();
+
+    // Recolher e mostrar
+    await page
+      .getByRole("button", { name: /^Recolher 5 respostas/ })
+      .click();
+    await expect(thread.getByText("Resposta nível 1").first()).toBeHidden();
+    await page.getByRole("button", { name: "5 respostas", exact: true }).click();
+    await expect(thread.getByText("Resposta nível 1").first()).toBeVisible();
+
+    // Apagar pede confirmacao e devolve o foco ao menu
+    const optionsButton = page
+      .getByRole("button", { name: /^Mais opções do comentário/ })
+      .first();
+    await optionsButton.click();
+    await page.getByRole("menuitem", { name: "Apagar" }).click();
+    await expect(
+      page.getByRole("alertdialog", { name: "Tem certeza?" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Deixa lá" }).click();
+    await expect(optionsButton).toBeFocused();
+    await expect(rootComment).toBeVisible();
 
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-post-detail.png"),
@@ -176,7 +225,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.goto("/membros");
     await expect(page.getByText(`@${handle}`)).toBeVisible();
     await page.goto(`/membros/${handle}`);
-    await expect(page.getByText("Marina Strategist")).toBeVisible();
+    await expect(page.getByRole("main").getByText("Marina Strategist")).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-perfil.png"),
       fullPage: true,

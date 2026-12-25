@@ -1,8 +1,11 @@
 import { cn } from "@/lib/utils";
 import { EyePair } from "./eyes";
 
-/** Nome publico da marca. O nome interno do projeto continua sendo Clubinhu. */
+/** Nome publico da marca. Repositorio, codigo e banco continuam como Clubinhu. */
 export const BRAND_NAME = "O Grupinho";
+
+export const BRAND_DESCRIPTION =
+  "Comunidade fechada para social media, creators, agências e gente de marca trocar referência, bastidor e oportunidade.";
 
 /** Letras "grupinh"; os dois "o" sao os olhos. */
 const LETTERS =
@@ -11,10 +14,12 @@ const LETTERS =
 export interface LogoProps {
   /** Largura via classe, por exemplo `w-40`. Minimo de 110 px. */
   className?: string;
+  /** Olhos que piscam e acompanham o ponteiro. So na landing. */
+  alive?: boolean;
 }
 
 /** Logo horizontal. Letras e aros seguem a cor do texto. */
-export function Logo({ className }: LogoProps) {
+export function Logo({ className, alive }: LogoProps) {
   return (
     <svg
       viewBox="-1 -56 931 211"
@@ -23,7 +28,7 @@ export function Logo({ className }: LogoProps) {
       className={cn("block h-auto w-40 shrink-0", className)}
     >
       <path d={LETTERS} fill="currentColor" fillRule="evenodd" />
-      <EyePair cx={[60, 869]} cy={46} r={60} rim={0.24} />
+      <EyePair cx={[60, 869]} cy={46} r={60} rim={0.24} alive={alive} />
     </svg>
   );
 }

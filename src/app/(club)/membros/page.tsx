@@ -66,7 +66,7 @@ export default async function MembersPage({
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Membros</h1>
           <p className="text-sm text-muted-foreground">
-            Conheça os profissionais ativos no Clubinhu e filtre por área de
+            Conheça os profissionais ativos no Grupinho e filtre por área de
             atuação.
           </p>
         </div>

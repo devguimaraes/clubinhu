@@ -270,7 +270,7 @@ export async function handleAccountExportGet(
       status: 200,
       headers: privateNoStoreHeaders({
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="clubinhu-dados.json"',
+        "Content-Disposition": 'attachment; filename="grupinho-dados.json"',
       }),
     });
   } catch (error) {

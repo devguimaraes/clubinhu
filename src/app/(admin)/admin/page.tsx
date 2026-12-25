@@ -60,7 +60,7 @@ export default async function AdminOverviewPage() {
     {
       title: "Membros cadastrados",
       value: Number(membersRow?.count ?? 0),
-      description: "Contas registradas no Clubinhu",
+      description: "Contas registradas no Grupinho",
       href: "/admin/membros",
       icon: Users,
     },
@@ -92,7 +92,7 @@ export default async function AdminOverviewPage() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Visão geral</h1>
         <p className="text-sm text-muted-foreground">
-          Acompanhe convites, membros, denúncias e tópicos do Clubinhu.
+          Acompanhe convites, membros, denúncias e tópicos do Grupinho.
         </p>
       </div>
 

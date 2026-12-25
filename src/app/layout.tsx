@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Caveat, Gabarito, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
+import { BRAND_DESCRIPTION, BRAND_NAME } from "@/components/brand";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -28,11 +29,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Clubinhu",
-    template: "%s | Clubinhu",
+    default: BRAND_NAME,
+    template: `%s | ${BRAND_NAME}`,
   },
-  description:
-    "Comunidade fechada para profissionais de social media, creators e agências.",
+  description: BRAND_DESCRIPTION,
 };
 
 export default async function RootLayout({

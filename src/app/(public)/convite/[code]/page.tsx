@@ -127,7 +127,7 @@ export default async function InvitationPage({
             Você recebeu um convite
           </CardTitle>
           <CardDescription>
-            Crie sua conta para entrar no Clubinhu.
+            Crie sua conta para entrar no Grupinho.
             {validation.expiresAt
               ? ` Válido até ${formatExpirationDate(validation.expiresAt)}.`
               : ""}

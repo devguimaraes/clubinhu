@@ -89,7 +89,7 @@ export default async function SearchPage({
         <div className="rounded-lg border border-dashed px-6 py-12 text-center">
           <p className="text-sm font-medium">Digite um termo para começar</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            A busca indexa o texto das publicações ativas no Clubinhu.
+            A busca indexa o texto das publicações ativas no Grupinho.
           </p>
         </div>
       ) : serializedResults.length === 0 ? (
@@ -100,8 +100,8 @@ export default async function SearchPage({
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <p className="text-xs text-muted-foreground">
+        <div>
+          <p className="border-b pb-3 text-sm text-muted-foreground">
             {serializedResults.length}{" "}
             {serializedResults.length === 1
               ? "resultado encontrado"

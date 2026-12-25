@@ -1,5 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { AllowedImageMimeType, MediaSource } from "@/db/constants";
+import type {
+  AllowedImageMimeType,
+  MediaSource,
+  ProfileNiche,
+} from "@/db/constants";
 import { mediaAssets } from "@/db/schema";
 import type { RuntimeContext } from "@/lib/runtime";
 import {
@@ -32,7 +36,7 @@ export interface ClientAuthorSummary {
 export interface ClientPostView {
   id: string;
   authorId: string;
-  author: ClientAuthorSummary;
+  author: ClientAuthorSummary & { niche: ProfileNiche | null };
   topic: {
     id: string;
     slug: string;
@@ -271,6 +275,7 @@ export async function serializePostsForClient(
       author: {
         handle: post.author.handle,
         displayName: post.author.displayName,
+        niche: post.author.niche,
         avatarUrl: post.author.avatarMediaId
           ? (avatarUrlMap.get(post.author.avatarMediaId) ?? null)
           : null,

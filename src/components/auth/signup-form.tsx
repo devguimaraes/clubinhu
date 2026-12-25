@@ -249,7 +249,7 @@ export function SignupForm({
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        Já faz parte do Clubinhu?{" "}
+        Já faz parte do Grupinho?{" "}
         <Link
           href="/entrar"
           className="font-medium text-foreground underline underline-offset-4 hover:text-primary"

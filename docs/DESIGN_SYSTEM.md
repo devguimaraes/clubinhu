@@ -2,7 +2,7 @@
 
 Identidade visual aplicada ao código. Para ver as peças funcionando, entre como `Admin` e abra `/admin/design-system`.
 
-O nome público da marca é **O Grupinho**. Repositório, código, banco e infraestrutura continuam como Clubinhu. O nome novo ainda não aparece para `Visitor` nem `Member`: isso depende da checagem de marca.
+O nome público da marca é **O Grupinho**. É o nome que `Visitor` e `Member` veem no site, no app e nos e-mails. Repositório, código, banco e infraestrutura continuam como Clubinhu.
 
 ## Onde fica cada coisa
 
@@ -11,7 +11,9 @@ O nome público da marca é **O Grupinho**. Repositório, código, banco e infra
 | Cores, cantos e fontes | `src/app/globals.css` |
 | Componentes base (`shadcn/ui`) | `src/components/ui/` |
 | Logo, olhos, mascotes, carteirinha e avatar padrão | `src/components/brand/` |
+| Landing | `src/app/(landing)/` |
 | Logos de terceiros | `public/logos/` |
+| Imagem de compartilhamento do site | `public/og.png` |
 
 ## Cores
 
@@ -46,6 +48,26 @@ Os dois "o" do logo são os olhos do Pauta. Cada expressão tem um significado n
 | `angry` | Só em figurinhas e redes sociais |
 
 Os olhos reforçam o estado, não o substituem: sempre há um texto junto. O movimento para quando a pessoa pede menos animação no sistema.
+
+## Microinterações
+
+As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por menos movimento.
+
+| Momento | O que acontece | Duração |
+| --- | --- | --- |
+| Curtir | O coração estoura, o número rola e os olhos de quem escreveu viram corações | 550 ms, olhos 1,1 s |
+| Dois toques na imagem | Olhos apaixonados sobre a imagem. Só curte, nunca descurte | 950 ms |
+| Novo comentário | Entra na posição e fica destacado | 2,4 s |
+| Recolher respostas | O trilho fecha com a altura do conteúdo | 260 ms |
+
+A curtida responde antes do servidor e volta atrás se ele recusar.
+
+## Árvore de comentários
+
+- 3 níveis no celular e 5 a partir de `md`. Depois disso, "Ver mais N respostas" abre a conversa a partir daquele comentário, com endereço próprio (`?conversa=`).
+- O trilho recolhe com um toque; o botão de mais e menos faz o mesmo pelo teclado.
+- Um único campo de comentar, preso ao rodapé.
+- Área de toque de pelo menos 44 px.
 
 ## Mascotes
 

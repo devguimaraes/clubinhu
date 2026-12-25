@@ -27,6 +27,8 @@ export function pickEyesAvatar(seed: string) {
 export interface EyesAvatarProps {
   /** Identificador estavel do Member, como o `@handle`. */
   seed: string;
+  /** Expressao temporaria, por exemplo `love` logo depois de uma curtida. */
+  mood?: EyeMood;
   className?: string;
 }
 
@@ -34,19 +36,19 @@ export interface EyesAvatarProps {
  * Avatar de quem nao tem foto. Preenche o elemento pai, entao pode ir dentro
  * de `AvatarFallback`. O nome do Member deve aparecer em texto ao lado.
  */
-export function EyesAvatar({ seed, className }: EyesAvatarProps) {
-  const { background, mood } = pickEyesAvatar(seed);
+export function EyesAvatar({ seed, mood, className }: EyesAvatarProps) {
+  const picked = pickEyesAvatar(seed);
 
   return (
     <span
       aria-hidden="true"
       className={cn(
         "flex size-full items-center justify-center rounded-full text-white",
-        background,
+        picked.background,
         className
       )}
     >
-      <Eyes mood={mood} className="w-[76%]" />
+      <Eyes mood={mood ?? picked.mood} className="w-[76%]" />
     </span>
   );
 }

@@ -394,6 +394,31 @@ describe("community module", () => {
       expect(page2.items.map((p) => p.id)).toEqual([p2.id]);
       expect(page2.nextCursor).toBeNull();
 
+      // Mais comentados: ignora fixado e comentario apagado; empate vai para o mais novo.
+      for (const body of ["um", "dois"]) {
+        await createComment(db, "bob", { postId: p2.id, body });
+      }
+      const removed = await createComment(db, "bob", {
+        postId: p1.id,
+        body: "some",
+      });
+      await deleteComment(
+        db,
+        { userId: "bob", role: "member" },
+        removed.id
+      );
+      const commented = await listFeedPosts(db, { sort: "commented", limit: 1 });
+      expect(commented.items.map((p) => p.id)).toEqual([p2.id]);
+      const commentedPage2 = await listFeedPosts(db, {
+        sort: "commented",
+        limit: 5,
+        cursor: commented.nextCursor!,
+      });
+      expect(commentedPage2.items.map((p) => p.id)).toEqual([p3.id, p1.id]);
+      await expect(
+        listFeedPosts(db, { cursor: commented.nextCursor! })
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
       expect(
         await countNewPostsSince(db, new Date(base.getTime() + 1_500), "estrategia")
       ).toBe(2);

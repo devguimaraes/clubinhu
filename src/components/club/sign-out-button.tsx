@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
 export interface SignOutButtonProps {
   className?: string;
@@ -38,7 +39,7 @@ export function SignOutButton({ className }: SignOutButtonProps) {
       ) : (
         <LogOut aria-hidden="true" />
       )}
-      <span className="hidden sm:inline">Sair</span>
+      <span className={cn(!className && "max-sm:sr-only")}>Sair</span>
     </Button>
   );
 }

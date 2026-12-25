@@ -79,7 +79,7 @@ export default async function LoginPage({
       <Card className="shadow-none">
         <CardHeader className="space-y-1.5">
           <CardTitle className="text-xl tracking-tight">
-            Entrar no Clubinhu
+            Entrar no Grupinho
           </CardTitle>
           <CardDescription>
             Use sua conta para acessar a timeline e o diretório de membros.

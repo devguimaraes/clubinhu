@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BRAND_NAME } from "@/components/brand";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { getRuntimeAccessMode } from "@/lib/runtime";
@@ -39,7 +40,7 @@ export default async function PublicLayout({
 
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-1 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>Clubinhu</span>
+          <span>{BRAND_NAME}</span>
           <span className="font-mono">
             {isInviteOnly
               ? "Acesso mediante convite de administrador"

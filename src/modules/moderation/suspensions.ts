@@ -162,18 +162,18 @@ export async function suspendUser(
     try {
       await options.emailSender.send({
         to: targetUser.email,
-        subject: "Aviso sobre sua conta no Clubinhu",
+        subject: "Aviso sobre sua conta no Grupinho",
         text: [
           `Olá, ${targetUser.name}.`,
           "",
-          "Sua conta no Clubinhu foi suspensa temporariamente pela moderação.",
+          "Sua conta no Grupinho foi suspensa temporariamente pela moderação.",
           `Motivo informado: ${reason}`,
           "",
           "Enquanto a suspensão estiver ativa, você ainda pode acessar suas opções de privacidade e exportação de dados em /conta/privacidade.",
         ].join("\n"),
         html: [
           `<p>Olá, ${escapeHtml(targetUser.name)}.</p>`,
-          "<p>Sua conta no Clubinhu foi suspensa temporariamente pela moderação.</p>",
+          "<p>Sua conta no Grupinho foi suspensa temporariamente pela moderação.</p>",
           `<p><strong>Motivo informado:</strong> ${escapeHtml(reason)}</p>`,
           "<p>Enquanto a suspensão estiver ativa, você ainda pode acessar suas opções de privacidade e exportação de dados em /conta/privacidade.</p>",
         ].join(""),

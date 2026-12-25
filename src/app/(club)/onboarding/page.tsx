@@ -34,7 +34,7 @@ export default async function OnboardingPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           Essas informações aparecem na timeline e no diretório de membros do
-          Clubinhu.
+          Grupinho.
         </p>
       </div>
 

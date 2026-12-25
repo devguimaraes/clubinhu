@@ -29,6 +29,7 @@
   --destructive-hover: #740d2c;
   --destructive-foreground: #ffffff;
   --border: #e6e4ee;
+  --rail: #cfcbdd;
   --input: #8a8599;
   --ring: #33449a;
 
@@ -63,6 +64,7 @@
   --destructive-hover: #ffb5c5;
   --destructive-foreground: #1c1830;
   --border: #2c2740;
+  --rail: #453e61;
   --input: #7a7393;
   --ring: #86a0ee;
 }
@@ -89,6 +91,7 @@
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-rail: var(--rail);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand-tomato: var(--brand-tomato);
@@ -101,6 +104,8 @@
   --font-heading: var(--font-gabarito), var(--font-schibsted), sans-serif;
   --font-handwriting: var(--font-caveat), cursive;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-exit: cubic-bezier(0.16, 1, 0.3, 1);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -142,8 +147,288 @@
   animation: eyes-search 1.8s ease-in-out infinite;
 }
 
+.eyes-look {
+  transform: translate(
+    calc(var(--look-x, 0) * var(--eyes-reach)),
+    calc(var(--look-y, 0) * var(--eyes-reach))
+  );
+  transition: transform 0.12s;
+}
+
+@keyframes eyes-blink {
+  0%,
+  95%,
+  100% {
+    transform: translateY(0);
+  }
+  97%,
+  98% {
+    transform: translateY(var(--eyes-drop));
+  }
+}
+
+.eyes-blink {
+  animation: eyes-blink 5s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .eyes-search {
+  .eyes-search,
+  .eyes-blink {
     animation: none;
+  }
+
+  .eyes-look {
+    transform: none;
+  }
+}
+
+/* Microinteracoes do clube. Tempos e uso em docs/DESIGN_SYSTEM.md. */
+@layer components {
+  .like-ring,
+  .like-spark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 9999px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .like-ring {
+    width: 46px;
+    height: 46px;
+    margin: -23px;
+    border: 0 solid var(--brand-tomato);
+  }
+
+  .like-spark {
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+  }
+
+  .like-burst .like-heart {
+    animation: like-heart 0.55s var(--ease-spring);
+  }
+
+  .like-burst .like-ring {
+    animation: like-ring 0.5s var(--ease-exit);
+  }
+
+  .like-burst .like-spark {
+    animation: like-spark 0.7s 0.08s var(--ease-exit);
+  }
+
+  .count-up {
+    animation: count-roll 0.35s var(--ease-spring);
+    --count-from: 100%;
+  }
+
+  .count-down {
+    animation: count-roll 0.35s var(--ease-spring);
+    --count-from: -100%;
+  }
+
+  .avatar-loving {
+    animation: avatar-loving 0.5s var(--ease-spring);
+  }
+
+  .love-overlay {
+    animation: love-overlay 0.95s var(--ease-exit) both;
+  }
+
+  .drop-in {
+    animation: drop-in 0.6s var(--ease-exit);
+  }
+
+  .comment-highlight {
+    animation: comment-highlight 2.4s ease-out;
+  }
+
+  .collapse-rows {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 0.26s var(--ease-exit),
+      opacity 0.2s,
+      visibility 0s;
+  }
+
+  .collapse-rows[data-collapsed="true"] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.26s var(--ease-exit),
+      opacity 0.2s,
+      visibility 0s 0.26s;
+  }
+
+  /* Corta o conteudo so durante a abertura; depois as particulas podem sair. */
+  .collapse-rows > * {
+    min-height: 0;
+    animation: collapse-clip 0.26s;
+  }
+
+  .collapse-rows[data-collapsed="true"] > * {
+    overflow: hidden;
+    animation: none;
+  }
+
+  .overlay-fade[data-state="open"] {
+    animation: overlay-in 0.2s ease-out;
+  }
+
+  .overlay-fade[data-state="closed"] {
+    animation: overlay-in 0.16s ease-in reverse;
+  }
+
+  .sheet-rise[data-state="open"] {
+    animation: sheet-in 0.32s var(--ease-exit);
+  }
+
+  .sheet-rise[data-state="closed"] {
+    animation: sheet-in 0.18s ease-in reverse;
+  }
+}
+
+@keyframes like-heart {
+  0% {
+    transform: scale(0);
+  }
+  55% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes like-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.1);
+    border-width: 22px;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.9);
+    border-width: 3px;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+    border-width: 0;
+  }
+}
+
+@keyframes like-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--spark-angle)) translateY(-8px);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--spark-angle)) translateY(-32px) scale(0.3);
+  }
+}
+
+@keyframes count-roll {
+  from {
+    transform: translateY(var(--count-from));
+  }
+}
+
+@keyframes avatar-loving {
+  35% {
+    transform: scale(1.18) rotate(-6deg);
+  }
+}
+
+@keyframes love-overlay {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-10deg);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  40%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1) translateY(-30px);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-32px);
+  }
+}
+
+@keyframes comment-highlight {
+  0%,
+  40% {
+    background-color: var(--accent);
+  }
+}
+
+@keyframes collapse-clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .like-burst .like-heart,
+  .like-burst .like-ring,
+  .like-burst .like-spark,
+  .count-up,
+  .count-down,
+  .avatar-loving,
+  .drop-in,
+  .overlay-fade,
+  .sheet-rise {
+    animation: none !important;
+  }
+
+  .collapse-rows,
+  .collapse-rows[data-collapsed="true"] {
+    transition: none;
+  }
+
+  /* Sem movimento, mas o retorno visual da curtida na imagem continua. */
+  .love-overlay {
+    animation-name: love-overlay-still;
+  }
+}
+
+@keyframes love-overlay-still {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

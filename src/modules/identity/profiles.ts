@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import { PROFILE_NICHES, type ProfileNiche } from "@/db/constants";
@@ -90,6 +90,7 @@ export type ProfileInput = z.input<typeof profileInputSchema>;
 export const directorySearchSchema = z.object({
   query: z.string().trim().max(100).optional(),
   niche: z.enum(PROFILE_NICHES).optional(),
+  sort: z.enum(["name", "newest"]).default("name"),
   limit: z.number().int().min(1).max(50).default(20),
   offset: z.number().int().min(0).default(0),
 });
@@ -362,7 +363,7 @@ export async function searchDirectory(
     );
   }
 
-  const { query, niche, limit, offset } = parsed.data;
+  const { query, niche, sort, limit, offset } = parsed.data;
 
   const conditions = [
     notExists(
@@ -414,7 +415,11 @@ export async function searchDirectory(
     })
     .from(profiles)
     .where(and(...conditions))
-    .orderBy(asc(profiles.displayName), asc(profiles.handle))
+    .orderBy(
+      ...(sort === "newest" ? [desc(profiles.createdAt)] : []),
+      asc(profiles.displayName),
+      asc(profiles.handle)
+    )
     .limit(limit)
     .offset(offset);
 }

@@ -54,7 +54,7 @@ export function PrivacyControls() {
         </CardHeader>
         <CardContent>
           <Button variant="outline" asChild>
-            <a href="/api/account/export" download="clubinhu-dados.json">
+            <a href="/api/account/export" download="grupinho-dados.json">
               <Download aria-hidden="true" />
               Baixar dados em JSON
             </a>

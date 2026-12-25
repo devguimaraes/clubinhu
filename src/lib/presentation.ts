@@ -14,6 +14,7 @@ import {
   type PostView,
 } from "@/modules/community";
 import { IdentityError, type PublicProfile } from "@/modules/identity";
+import { LiveError } from "@/modules/lives";
 import { getSignedMediaReadUrls, MediaError } from "@/modules/media";
 import { ModerationError } from "@/modules/moderation";
 
@@ -53,6 +54,7 @@ export interface ClientPostView {
   likeCount: number;
   commentCount: number;
   likedByViewer: boolean;
+  savedByViewer: boolean;
 }
 
 export interface ClientCommentNode {
@@ -104,6 +106,7 @@ export function getActionErrorMessage(
   if (
     error instanceof IdentityError ||
     error instanceof CommunityError ||
+    error instanceof LiveError ||
     error instanceof MediaError ||
     error instanceof ModerationError
   ) {
@@ -148,7 +151,7 @@ export function formatDateTime(date: Date | string): string {
   }).format(value);
 }
 
-async function resolveAvatarUrls(
+export async function resolveAvatarUrls(
   runtime: Pick<RuntimeContext, "db" | "mediaStorage">,
   avatarMediaIds: readonly (string | null | undefined)[]
 ): Promise<Map<string, string>> {
@@ -295,6 +298,7 @@ export async function serializePostsForClient(
       likeCount: post.likeCount,
       commentCount: post.commentCount,
       likedByViewer: post.likedByViewer,
+      savedByViewer: post.savedByViewer,
     };
   });
 }

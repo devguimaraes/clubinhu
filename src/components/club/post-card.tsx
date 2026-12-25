@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Bookmark,
   Ellipsis,
   ExternalLink,
   Flag,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import {
   deletePostAction,
+  setPostSavedAction,
   togglePostPinAction,
   updatePostAction,
 } from "@/app/(club)/actions";
@@ -89,6 +91,9 @@ export function PostCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(post.savedByViewer);
+  const [savePopping, setSavePopping] = useState(false);
+  const savePendingRef = useRef(false);
 
   const isOwn = post.authorId === viewerUserId;
   // Estavel entre renders: a folha recalcula os cards quando ele muda.
@@ -162,6 +167,27 @@ export function PostCard({
     );
     if (updated) {
       router.refresh();
+    }
+  }
+
+  // Otimista, como a curtida.
+  async function handleToggleSaved() {
+    if (savePendingRef.current) {
+      return;
+    }
+    savePendingRef.current = true;
+    const next = !saved;
+    setSaved(next);
+    setSavePopping(next);
+    const updated = await run(
+      () => setPostSavedAction({ postId: post.id, saved: next }),
+      "Não foi possível salvar agora."
+    );
+    savePendingRef.current = false;
+    if (updated) {
+      showToast(next ? "Salvo no seu perfil." : "Saiu dos seus salvos.");
+    } else {
+      setSaved(!next);
     }
   }
 
@@ -247,6 +273,16 @@ export function PostCard({
               <Ellipsis className="size-5" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent>
+              <DropdownMenuItem
+                className="md:hidden"
+                onSelect={() => void handleToggleSaved()}
+              >
+                <Bookmark
+                  className={cn(saved && "fill-current")}
+                  aria-hidden="true"
+                />
+                {saved ? "Tirar dos salvos" : "Salvar"}
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleCopyLink()}>
                 <LinkIcon aria-hidden="true" />
                 Copiar link
@@ -419,6 +455,19 @@ export function PostCard({
             <Share className="size-[1.125rem]" aria-hidden="true" />
             Compartilhar
           </ShareButton>
+          <button
+            type="button"
+            aria-pressed={saved}
+            aria-label={`Salvar post de ${authorLabel}`}
+            onClick={() => void handleToggleSaved()}
+            className="ml-auto hidden size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring md:flex"
+          >
+            <Bookmark
+              key={String(saved)}
+              className={cn("size-5", saved && "fill-current", savePopping && "save-pop")}
+              aria-hidden="true"
+            />
+          </button>
         </div>
 
         {showReport ? (

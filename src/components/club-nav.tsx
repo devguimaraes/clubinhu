@@ -1,31 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
+  Bell,
   House,
   type LucideIcon,
-  Pencil,
   Plus,
   Radio,
   Search,
   Shield,
-  ShieldCheck,
   UserRound,
-  Users,
 } from "lucide-react";
 import { useCompose } from "@/components/club/compose-provider";
 import { MemberAvatar } from "@/components/club/member-avatar";
+import { NoticeBadge } from "@/components/club/notices-provider";
 import { SignOutButton } from "@/components/club/sign-out-button";
+import { TopicIcon, topicHref } from "@/components/club/topic-icon";
 import { SiteBrand } from "@/components/site-brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import type { ClientAuthorSummary } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 
@@ -38,12 +32,7 @@ interface NavItem {
 const TIMELINE: NavItem = { href: "/feed", label: "Timeline", icon: House };
 const SEARCH: NavItem = { href: "/busca", label: "Explorar", icon: Search };
 const LIVES: NavItem = { href: "/lives", label: "Lives", icon: Radio };
-const MEMBERS: NavItem = { href: "/membros", label: "Membros", icon: Users };
-const PRIVACY: NavItem = {
-  href: "/conta/privacidade",
-  label: "Privacidade",
-  icon: ShieldCheck,
-};
+const NOTICES: NavItem = { href: "/avisos", label: "Avisos", icon: Bell };
 const ADMIN: NavItem = { href: "/admin", label: "Admin", icon: Shield };
 
 export interface ClubViewer {
@@ -52,94 +41,115 @@ export interface ClubViewer {
   author: ClientAuthorSummary;
 }
 
-function isActiveRoute(pathname: string, href: string): boolean {
-  if (href === "/feed") {
-    return pathname === "/feed" || pathname.startsWith("/posts/");
+/** Sem carteirinha ainda, "Você" leva para o cadastro dela. */
+export function ownProfileHref(author: ClientAuthorSummary): string {
+  return author.handle ? `/membros/${author.handle}` : "/onboarding";
+}
+
+function isActiveRoute(
+  pathname: string,
+  href: string,
+  ownHref: string
+): boolean {
+  if (href === TIMELINE.href) {
+    return pathname === href || pathname.startsWith("/posts/");
+  }
+  if (href === SEARCH.href) {
+    return (
+      pathname === href ||
+      (pathname.startsWith("/membros/") && pathname !== ownHref)
+    );
+  }
+  if (href === ownHref) {
+    return pathname === href || pathname.startsWith("/conta/");
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Paginas da propria conta, reunidas em "Você" no celular. */
-function accountItems({ author, isAdmin }: ClubViewer): NavItem[] {
-  return [
-    ...(author.handle
-      ? [
-          {
-            href: `/membros/${author.handle}`,
-            label: "Meu perfil",
-            icon: UserRound,
-          },
-        ]
-      : []),
-    {
-      href: "/onboarding",
-      label: author.handle ? "Editar perfil" : "Completar perfil",
-      icon: Pencil,
-    },
-    PRIVACY,
-    ...(isAdmin ? [ADMIN] : []),
-  ];
-}
-
-function MenuLink({ item, active }: { item: NavItem; active: boolean }) {
-  const Icon = item.icon;
-  return (
-    <Link
-      href={item.href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex min-h-11 items-center gap-3.5 rounded-xl px-3 font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring",
-        active && "bg-accent font-bold text-accent-foreground"
-      )}
-    >
-      <Icon className="size-5" aria-hidden="true" />
-      {item.label}
-    </Link>
-  );
-}
+const LINK_CLASSES =
+  "flex min-h-11 items-center gap-3.5 rounded-xl px-3 font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:bg-accent aria-[current]:font-bold aria-[current]:text-accent-foreground";
 
 /** Coluna fixa a partir de `md`. */
-export function ClubSidebar({ viewer }: { viewer: ClubViewer }) {
+export function ClubSidebar({
+  viewer,
+  topics,
+}: {
+  viewer: ClubViewer;
+  topics: readonly { id: string; slug: string; name: string }[];
+}) {
   const pathname = usePathname();
+  const selectedTopic = useSearchParams().get("topico");
   const openCompose = useCompose();
-  const profileHref = `/membros/${viewer.author.handle}`;
+  const ownHref = ownProfileHref(viewer.author);
+  const items = [
+    TIMELINE,
+    SEARCH,
+    LIVES,
+    NOTICES,
+    { href: ownHref, label: "Você", icon: UserRound },
+  ];
+  const onTopic = pathname === "/feed" && selectedTopic !== null;
+
+  const link = (item: NavItem) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      aria-current={
+        isActiveRoute(pathname, item.href, ownHref) &&
+        !(item === TIMELINE && onTopic)
+          ? "page"
+          : undefined
+      }
+      className={LINK_CLASSES}
+    >
+      <item.icon className="size-5 shrink-0" aria-hidden="true" />
+      {item.label}
+      {item === NOTICES ? <NoticeBadge /> : null}
+    </Link>
+  );
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r py-5 pr-4 md:flex">
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r py-5 pr-4 md:flex">
       <div className="px-3">
         <SiteBrand href="/feed" />
       </div>
 
-      <nav aria-label="Navegação da comunidade" className="space-y-1">
-        {[TIMELINE, SEARCH, LIVES, MEMBERS].map((item) => (
-          <MenuLink
-            key={item.href}
-            item={item}
-            active={
-              isActiveRoute(pathname, item.href) &&
-              !(item === MEMBERS && pathname === profileHref)
-            }
-          />
-        ))}
+      <nav aria-label="Navegação da comunidade" className="space-y-0.5">
+        {items.map(link)}
       </nav>
 
-      <Button size="lg" onClick={openCompose}>
+      <Button size="lg" onClick={openCompose} className="shrink-0">
         <Plus className="size-5" aria-hidden="true" />
         Novo post
       </Button>
 
-      <nav aria-label="Sua conta" className="mt-auto space-y-1">
-        {accountItems(viewer).map((item) => (
-          <MenuLink
-            key={item.href}
-            item={item}
-            active={isActiveRoute(pathname, item.href)}
-          />
+      <nav aria-labelledby="sidebar-topics">
+        <h2 id="sidebar-topics" className="px-3 pb-1 text-[0.9375rem] font-bold">
+          Tópicos
+        </h2>
+        {topics.map((topic) => (
+          <Link
+            key={topic.id}
+            href={topicHref(topic.slug)}
+            aria-current={
+              pathname === "/feed" && selectedTopic === topic.slug
+                ? "page"
+                : undefined
+            }
+            className={cn(LINK_CLASSES, "text-[0.9375rem]")}
+          >
+            <TopicIcon slug={topic.slug} className="size-[1.1875rem] shrink-0" />
+            <span className="truncate">{topic.name}</span>
+          </Link>
         ))}
       </nav>
-      <div className="flex items-center justify-between border-t pt-3">
-        <SignOutButton className="h-11" />
-        <ThemeToggle />
+
+      <div className="mt-auto space-y-1">
+        {viewer.isAdmin ? link(ADMIN) : null}
+        <div className="flex items-center justify-between">
+          <SignOutButton className="h-11" />
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   );
@@ -148,28 +158,28 @@ export function ClubSidebar({ viewer }: { viewer: ClubViewer }) {
 const TAB_CLASSES =
   "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset aria-[current]:font-bold aria-[current]:text-foreground [&_svg]:transition-transform active:[&_svg]:scale-90";
 
-/** Barra do rodape no celular. Na pagina do Post, o campo de comentar a troca. */
+/** Barra do rodape no celular. No Post e na sala da live, o campo de texto a troca. */
 export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
   const pathname = usePathname();
   const openCompose = useCompose();
+  const ownHref = ownProfileHref(viewer.author);
 
-  if (pathname.startsWith("/posts/")) {
+  if (pathname.startsWith("/posts/") || pathname.startsWith("/lives/")) {
     return null;
   }
 
-  const tab = (item: NavItem) => {
-    const Icon = item.icon;
-    return (
-      <Link
-        href={item.href}
-        aria-current={isActiveRoute(pathname, item.href) ? "page" : undefined}
-        className={TAB_CLASSES}
-      >
-        <Icon className="size-[1.375rem]" aria-hidden="true" />
-        {item.label}
-      </Link>
-    );
-  };
+  const current = (href: string) =>
+    isActiveRoute(pathname, href, ownHref) ? ("page" as const) : undefined;
+  const tab = (item: NavItem) => (
+    <Link
+      href={item.href}
+      aria-current={current(item.href)}
+      className={TAB_CLASSES}
+    >
+      <item.icon className="size-[1.375rem]" aria-hidden="true" />
+      {item.label}
+    </Link>
+  );
 
   return (
     <nav
@@ -190,36 +200,18 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
           </span>
         </button>
         {tab(LIVES)}
-        <Sheet>
-          <SheetTrigger className={TAB_CLASSES}>
-            <MemberAvatar
-              author={viewer.author}
-              fallbackSeed={viewer.id}
-              className="size-[1.375rem]"
-            />
-            Você
-          </SheetTrigger>
-          <SheetContent title={viewer.author.displayName ?? "Você"}>
-            <ul className="space-y-1">
-              {[...accountItems(viewer), MEMBERS].map((item) => (
-                <li key={item.href}>
-                  <SheetClose asChild>
-                    <Link
-                      href={item.href}
-                      className="flex min-h-12 items-center gap-3.5 rounded-xl px-2 font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
-                    >
-                      <item.icon className="size-5" aria-hidden="true" />
-                      {item.label}
-                    </Link>
-                  </SheetClose>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-3 border-t pt-3">
-              <SignOutButton className="h-11" />
-            </div>
-          </SheetContent>
-        </Sheet>
+        <Link
+          href={ownHref}
+          aria-current={current(ownHref)}
+          className={TAB_CLASSES}
+        >
+          <MemberAvatar
+            author={viewer.author}
+            fallbackSeed={viewer.id}
+            className="size-[1.375rem]"
+          />
+          Você
+        </Link>
       </div>
     </nav>
   );

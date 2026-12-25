@@ -25,45 +25,41 @@ import type { ClientProfileView } from "@/lib/presentation";
 import { uploadImageToR2 } from "./media-upload-helper";
 
 export interface ProfileFormProps {
-  initialProfile: ClientProfileView | null;
-  defaultDisplayName: string;
-  redirectTo?: string;
+  initialProfile: ClientProfileView;
 }
 
 export function ProfileForm({
   initialProfile,
-  defaultDisplayName,
-  redirectTo,
 }: ProfileFormProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [displayName, setDisplayName] = useState(
-    initialProfile?.displayName ?? defaultDisplayName
+    initialProfile.displayName
   );
-  const [handle, setHandle] = useState(initialProfile?.handle ?? "");
-  const [bio, setBio] = useState(initialProfile?.bio ?? "");
+  const [handle, setHandle] = useState(initialProfile.handle);
+  const [bio, setBio] = useState(initialProfile.bio ?? "");
   const [niche, setNiche] = useState<ProfileNiche>(
-    initialProfile?.niche ?? "social_media"
+    initialProfile.niche
   );
   const [avatarMediaId, setAvatarMediaId] = useState<string | null>(
-    initialProfile?.avatarMediaId ?? null
+    initialProfile.avatarMediaId
   );
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(
-    initialProfile?.avatarUrl ?? null
+    initialProfile.avatarUrl
   );
   const [instagramUrl, setInstagramUrl] = useState(
-    initialProfile?.instagramUrl ?? ""
+    initialProfile.instagramUrl ?? ""
   );
-  const [tiktokUrl, setTiktokUrl] = useState(initialProfile?.tiktokUrl ?? "");
+  const [tiktokUrl, setTiktokUrl] = useState(initialProfile.tiktokUrl ?? "");
   const [youtubeUrl, setYoutubeUrl] = useState(
-    initialProfile?.youtubeUrl ?? ""
+    initialProfile.youtubeUrl ?? ""
   );
   const [linkedinUrl, setLinkedinUrl] = useState(
-    initialProfile?.linkedinUrl ?? ""
+    initialProfile.linkedinUrl ?? ""
   );
   const [websiteUrl, setWebsiteUrl] = useState(
-    initialProfile?.websiteUrl ?? ""
+    initialProfile.websiteUrl ?? ""
   );
 
   const [isUploading, setIsUploading] = useState(false);
@@ -122,13 +118,7 @@ export function ProfileForm({
         return;
       }
 
-      if (redirectTo) {
-        router.push(redirectTo);
-        router.refresh();
-        return;
-      }
-
-      setSavedMessage("Perfil atualizado com sucesso.");
+      setSavedMessage("Perfil atualizado.");
       router.refresh();
     } finally {
       setIsSubmitting(false);
@@ -326,7 +316,7 @@ export function ProfileForm({
           {isSubmitting ? (
             <Loader2 className="animate-spin" aria-hidden="true" />
           ) : null}
-          {initialProfile ? "Salvar alterações" : "Concluir perfil e entrar"}
+          Salvar alterações
         </Button>
       </div>
     </form>

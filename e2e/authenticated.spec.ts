@@ -5,6 +5,7 @@ import {
   createLocalInvitation,
   promoteLocalUserToAdmin,
   seedLocalOpenReport,
+  seedLocalReply,
   verifyLocalUserEmail,
 } from "./helpers/d1-local";
 
@@ -22,7 +23,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     page,
     browser,
   }, testInfo) => {
-    test.setTimeout(90_000);
+    test.setTimeout(150_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
 
@@ -59,43 +60,45 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
 
     await page.goto(`/convite/${invite.code}`);
-    await expect(page.getByText("Convite válido")).toBeVisible();
-    await page.getByLabel("Nome completo").fill("Marina E2E");
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "convite.png"),
+    });
+    await page.getByRole("button", { name: "Criar conta com e-mail" }).click();
+    await expect(page).toHaveURL(/\/cadastro/);
     await page.getByLabel("E-mail").fill(email);
-    await page.getByLabel("Senha").fill(password);
+    await page.getByLabel("Senha", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Criar conta" }).click();
 
     await expect(page).toHaveURL(/\/verificar-email/);
-    await expect(page.getByText("Confirme seu e-mail")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Foi um e-mail pra você" })
+    ).toBeVisible();
 
     // 2. Simula confirmacao do link de e-mail no D1 local e faz login pela UI
     verifyLocalUserEmail(email);
 
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(email);
-    await page.getByLabel("Senha").fill(password);
-    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.getByLabel("Senha", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
 
     await expect(page).toHaveURL(/\/(onboarding|feed)/);
     if (!page.url().includes("/onboarding")) {
       await page.goto("/onboarding");
     }
 
-    // 3. Onboarding (cria Profile)
-    await expect(
-      page.getByRole("heading", { name: /Complete seu perfil|Seu perfil/i })
-    ).toBeVisible();
+    // 3. Nome, area e carteirinha (cria Profile)
+    await page.getByLabel("Nome", { exact: true }).fill("Marina Strategist");
+    await page.getByLabel("Arroba").fill(handle);
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-onboarding.png"),
       fullPage: true,
     });
-
-    await page.getByLabel(/Nome de exibição/i).fill("Marina Strategist");
-    await page.getByLabel(/Handle|@/i).first().fill(handle);
-    await page.getByLabel(/Bio/i).fill("Estrategista de conteúdo e social media.");
-    await page
-      .getByRole("button", { name: /Salvar perfil|Concluir|Continuar/i })
-      .click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "Social Media" }).click();
+    await page.getByRole("button", { name: "Carimbar carteirinha" }).click();
+    await expect(page.getByText("Carimbado. Pode entrar.")).toBeVisible();
+    await page.getByRole("link", { name: "Entrar no grupinho" }).click();
 
     await expect(page).toHaveURL(/\/feed/);
 
@@ -286,9 +289,12 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
 
     // 7. Diretorio de membros e pagina de perfil
     await page.goto("/membros");
+    await expect(page).toHaveURL(/\/busca\?ver=pessoas/);
     await expect(page.getByText(`@${handle}`)).toBeVisible();
     await page.goto(`/membros/${handle}`);
-    await expect(page.getByRole("main").getByText("Marina Strategist")).toBeVisible();
+    await expect(
+      page.getByRole("definition").filter({ hasText: "Marina Strategist" })
+    ).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-perfil.png"),
       fullPage: true,
@@ -301,6 +307,44 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
         .getByRole("button", { name: "O Pauta segura a carteirinha" })
     ).toBeVisible();
     await page.keyboard.press("Escape");
+
+    // Salvar um post: pelo botao no desktop, pelo menu no celular
+    const profileCard = page.getByRole("article").filter({ hasText: postBody });
+    const saveButton = profileCard.getByRole("button", { name: /^Salvar post/ });
+    if (await saveButton.isVisible()) {
+      await saveButton.click();
+    } else {
+      await profileCard.getByRole("button", { name: /^Mais opções/ }).click();
+      await page.getByRole("menuitem", { name: "Salvar" }).click();
+    }
+    await expect(page.getByText("Salvo no seu perfil.")).toBeVisible();
+    await page.getByRole("link", { name: "Salvos" }).click();
+    await expect(page).toHaveURL(/aba=salvos/);
+    await expect(page.getByText(postBody)).toBeVisible();
+
+    // Aviso de resposta, que deixa de ser novo depois de visto
+    seedLocalReply({ postBodySnippet: uniqueKeyword, body: "Vou roubar essa." });
+    let seenRequests = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().includes("/avisos")) {
+        seenRequests += 1;
+      }
+    });
+    await page.goto("/avisos");
+    await expect(page.getByRole("heading", { name: "Novos" })).toBeVisible();
+    await expect(page.getByText(/comentou no seu post: “Vou roubar essa.”/)).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-avisos.png"),
+      fullPage: true,
+    });
+    await expect(async () => {
+      const response = await page.request.get("/api/avisos");
+      expect(await response.json()).toEqual({ count: 0 });
+    }).toPass();
+    // Marcar como lido nao redesenha a pagina: o destaque fica e o envio e um so
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { name: "Novos" })).toBeVisible();
+    expect(seenRequests).toBe(1);
 
     // 8. Exportacao LGPD via /api/account/export (autenticado)
     const exportResponse = await page.request.get("/api/account/export");
@@ -385,6 +429,42 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
     await page.getByRole("button", { name: "Arquivar denúncia" }).first().click();
     await expect(page.getByText("Revisão de teste E2E")).toBeHidden();
+
+    // Live: marcar, abrir, conversar e encerrar
+    await page.route("https://www.youtube-nocookie.com/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<title>video</title>" })
+    );
+    const liveTitle = `Live ${uniqueSuffix}`;
+    await page.goto("/admin/lives");
+    await page.getByRole("button", { name: "Marcar live" }).click();
+    const liveForm = page.getByRole("dialog", { name: "Marcar live" });
+    await liveForm.getByLabel("Título").fill(liveTitle);
+    await liveForm.getByLabel("Quem fala", { exact: true }).fill("Helena Prado");
+    await liveForm.getByLabel(/Dia e hora/).fill("2030-01-10T20:00");
+    await liveForm.getByLabel("Link do YouTube").fill("https://youtu.be/dQw4w9WgXcQ");
+    await liveForm.getByRole("button", { name: "Marcar live" }).click();
+    const liveRow = page.getByRole("listitem").filter({ hasText: liveTitle });
+    await liveRow.getByRole("button", { name: "Abrir sala" }).click();
+    await liveRow.getByRole("link", { name: "Entrar na sala" }).click();
+    await expect(page.getByRole("heading", { name: liveTitle })).toBeVisible();
+    await page.getByLabel("Mensagem", { exact: true }).fill("Chegou todo mundo?");
+    await page.getByLabel("Mensagem", { exact: true }).press("Enter");
+    await expect(
+      page.getByRole("log").getByText("Chegou todo mundo?")
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Reagir com coração" }).click();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-sala.png"),
+    });
+    await page.goto("/admin/lives");
+    await liveRow.getByRole("button", { name: "Encerrar" }).click();
+    await expect(liveRow.getByText("Encerrada")).toBeVisible();
+    await page.goto("/lives");
+    await expect(page.getByText(liveTitle)).toBeVisible();
+    await page.goto("/admin/lives");
+    await liveRow.getByRole("button", { name: "Apagar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Apagar live" }).click();
+    await expect(liveRow).toHaveCount(0);
 
     // 10. Privacidade e exclusao definitiva LGPD
     await page.goto("/conta/privacidade");

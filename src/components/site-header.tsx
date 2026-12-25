@@ -7,12 +7,14 @@ export interface SiteHeaderProps {
   homeHref?: string;
   badgeText?: string;
   actions?: ReactNode;
+  showThemeToggle?: boolean;
 }
 
 export function SiteHeader({
   homeHref = "/",
   badgeText,
   actions,
+  showThemeToggle = true,
 }: SiteHeaderProps) {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
@@ -28,7 +30,7 @@ export function SiteHeader({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {actions}
-          <ThemeToggle />
+          {showThemeToggle ? <ThemeToggle /> : null}
         </div>
       </div>
     </header>

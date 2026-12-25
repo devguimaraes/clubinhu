@@ -24,6 +24,8 @@ O nome público da marca é **O Grupinho**. É o nome que `Visitor` e `Member` v
 - `brand-*` são cores fixas, iguais nos dois temas. Use em ilustração e em telas de marca, como o convite.
 - `src/app/globals.test.ts` reprova pares de texto abaixo de 4.5:1 e de controle abaixo de 3:1.
 
+Os tópicos do Explorar usam um fundo por posição (`topicTint`): céu, amarelo, coral, menta, lilás e papel, sempre com texto em tinta. `--success-text` marca confirmação em texto, como o arroba livre.
+
 ## Tipografia
 
 - `font-heading` (Gabarito): títulos. `h1`, `h2`, `h3` e `CardTitle` já usam.
@@ -59,9 +61,13 @@ As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por me
 | Dois toques na imagem | Olhos apaixonados sobre a imagem. Só curte, nunca descurte | 950 ms |
 | Novo comentário | Entra na posição e fica destacado | 2,4 s |
 | Compartilhar | Card animado de 6 s em 9:16; só o card escolhido se mexe | loop |
+| Salvar post | O marcador dá um pulo e preenche. Aviso "Salvo no seu perfil." | 450 ms |
+| Reagir na live | Olhos felizes ou apaixonados sobem ao lado do chat, para todo mundo na sala | 1,8 s |
+| Carteirinha no convite | Cai na tela e assenta torta | 750 ms |
+| Carimbo | Desce grande e bate na carteirinha | 450 ms |
 | Recolher respostas | O trilho fecha com a altura do conteúdo | 260 ms |
 
-A curtida responde antes do servidor e volta atrás se ele recusar.
+A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 
 ## Árvore de comentários
 
@@ -94,6 +100,17 @@ O código fica em `src/components/share/`. A prévia e o vídeo usam o mesmo des
 - **Pitaco**, o opinativo: comentários e figurinhas.
 
 Um mascote por tela. Eles provocam, mas não cobram presença, não fazem chantagem e não dão lição de moral.
+
+## Estados de tela
+
+| Estado | Componente | Regra |
+| --- | --- | --- |
+| Carregando | `(club)/loading.tsx` | Olhos procurando e o esqueleto da lista |
+| Erro | `ErrorScreen` | Prazo cansado, "Tentar de novo". Dentro do clube, avisa que o rascunho ficou guardado |
+| Vazio | `EmptyState` | Um mascote, uma frase seca e, se houver, uma ação |
+| Não encontrado | `not-found.tsx` | Pauta em dúvida e um caminho de volta |
+
+O texto de posts e comentários fica em rascunho no aparelho (`useDraft`) e some ao publicar, ao sair e ao excluir a conta.
 
 ## Voz
 

@@ -1,48 +1,17 @@
 import { BRAND_NAME } from "@/components/brand/logo";
+import { composeEmail, type EmailRecipient } from "@/lib/compose-email";
 import type { EmailMessage } from "@/lib/seams/email-sender";
-import { escapeHtml } from "@/modules/moderation/html";
-
-interface Recipient {
-  name: string;
-  email: string;
-}
-
-function compose(
-  to: Recipient,
-  subject: string,
-  paragraphs: readonly string[],
-  link: { label: string; url: string },
-  footer?: { label: string; url: string }
-): EmailMessage {
-  const body = [`Olá, ${to.name}.`, ...paragraphs];
-  return {
-    to: to.email,
-    subject,
-    html: [
-      ...body.map((text) => `<p>${escapeHtml(text)}</p>`),
-      `<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a></p>`,
-      footer
-        ? `<p><a href="${escapeHtml(footer.url)}">${escapeHtml(footer.label)}</a></p>`
-        : "",
-    ].join(""),
-    text: [
-      ...body,
-      `${link.label}: ${link.url}`,
-      ...(footer ? [`${footer.label}: ${footer.url}`] : []),
-    ].join("\n\n"),
-  };
-}
 
 export function leaveWaitlistUrl(origin: string, entryId: string): string {
   return `${origin}/lista/sair?id=${encodeURIComponent(entryId)}`;
 }
 
 export function waitlistJoinedEmail(
-  to: Recipient,
+  to: EmailRecipient,
   origin: string,
   entryId: string
 ): EmailMessage {
-  return compose(
+  return composeEmail(
     to,
     `Você está na lista do Grupinho`,
     [
@@ -54,7 +23,7 @@ export function waitlistJoinedEmail(
 }
 
 export function waitlistInviteEmail(
-  to: Recipient,
+  to: EmailRecipient,
   origin: string,
   entryId: string,
   code: string,
@@ -64,7 +33,7 @@ export function waitlistInviteEmail(
     dateStyle: "long",
     timeZone: "America/Sao_Paulo",
   }).format(expiresAt);
-  return compose(
+  return composeEmail(
     to,
     `Seu convite para ${BRAND_NAME}`,
     [`Chegou a sua vez. O convite vale para uma pessoa, até ${until}.`],

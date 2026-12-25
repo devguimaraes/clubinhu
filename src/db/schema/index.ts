@@ -5,6 +5,7 @@ export {
   mediaAssets,
   postLinkPreviews,
   posts,
+  savedPosts,
   topics,
 } from "./community";
 export { accessLogs, rateLimits } from "./compliance";
@@ -14,4 +15,5 @@ export {
   suspensions,
   waitlistEntries,
 } from "./identity";
+export { liveChatMessages, liveReminders, liveSessions } from "./lives";
 export { reports } from "./moderation";

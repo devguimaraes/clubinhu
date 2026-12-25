@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/membros",
   "/busca",
   "/lives",
+  "/avisos",
   "/conta",
   "/admin",
 ] as const;
@@ -38,6 +39,7 @@ function buildCspHeader(nonce: string, isProduction: boolean): string {
     "img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.giphy.com https://lh3.googleusercontent.com",
     "font-src 'self' data:",
     "connect-src 'self' https://*.r2.cloudflarestorage.com https://*.giphy.com",
+    "frame-src https://www.youtube-nocookie.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

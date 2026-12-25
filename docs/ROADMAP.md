@@ -123,7 +123,9 @@ flowchart LR
 - **Agenda e sala de `LiveSession`:** 1 live por vez, gerenciada pelo `Admin` com título, descrição, data/hora e status (`scheduled`, `live`, `ended`), acessível apenas para `Member`s.
 - **Player desacoplado:** começar com **YouTube Live (Unlisted)** via iframe ou **Cloudflare Stream Live** (signed URLs e gravação automática no mesmo ecossistema Cloudflare).
 - **Replay:** após encerrar, a página da `LiveSession` exibe a gravação quando disponível.
-- **Chat da live (`LiveChatMessage`):** WebSocket nativo com **Cloudflare Durable Objects** (uma sala por `LiveSession`), com mensagens persistidas no D1 para consulta no replay e moderação pelo `Admin`.
+- **Chat da live (`LiveChatMessage`):** mensagens persistidas no D1 para consulta no replay e moderação pelo `Admin`. A primeira versão lê o D1 a cada 4 segundos ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)). WebSocket com **Cloudflare Durable Objects** entra quando o uso pedir.
+
+**Estado:** agenda, sala, chat por polling, reações, lembrete por e-mail e replay estão no código, com YouTube como player.
 
 ### Fase 3: Cadastro aberto e extras incrementais
 
@@ -131,7 +133,7 @@ flowchart LR
 | --- | --- | --- |
 | 1 | **Cadastro aberto (`open`)** | Ativar `ACCESS_MODE=open` permitindo cadastro direto sem `Invitation`, mantendo verificação de e-mail e moderação |
 | 2 | **Vitrine / Ranking** | Membros publicam projetos, serviços ou portfólios com status e voto único por `Member` |
-| 3 | **Notificações** | Sino in-app com não lidas e e-mail configurável (menções, respostas e live começando) |
+| 3 | **Notificações** | Avisos no app e e-mail de live começando já existem. Faltam menções e e-mail configurável |
 | 4 | **Moderação avançada** | Papel `Moderator` separado de `Admin` e trilha de auditoria das remoções e suspensões |
 | 5 | **Eventos e Analytics** | Agenda de encontros com RSVP e painel interno de métricas direto do D1 |
 | 6 | **Monetização (opcional)** | Caso o clube passe a cobrar no futuro, reativar o desenho de billing desacoplado ([ADR-0003](./adr/0003-decoupled-payment-gateway-abacatepay.md)) |

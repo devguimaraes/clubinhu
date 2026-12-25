@@ -4,6 +4,7 @@ import {
   isHttpsRequest,
   jsonNoStore,
   privateNoStoreHeaders,
+  withPrivateNoStore,
 } from "@/lib/api-response";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
 import { createD1RateLimiter } from "@/lib/rate-limit";
@@ -17,11 +18,13 @@ import {
   type SessionResolver,
   validatePublicInvitation,
 } from "@/modules/identity";
+import { getLive, listLiveMessages } from "@/modules/lives";
 import {
   createMediaUploadIntent,
   presignUploadInputSchema,
   searchGiphyGifs,
 } from "@/modules/media";
+import { countNewNotices, markNoticesSeen } from "@/modules/notices";
 
 const MAX_TIMESTAMP_MS = 8_640_000_000_000_000;
 const INVITE_COOKIE_MAX_AGE_SECONDS = 15 * 60;
@@ -44,6 +47,10 @@ const gifSearchQuerySchema = z.object({
     .min(0, "O offset não pode ser negativo.")
     .max(500, "O offset máximo é 500.")
     .default(0),
+});
+
+const noticesSeenSchema = z.object({
+  until: z.number().int().positive().max(MAX_TIMESTAMP_MS),
 });
 
 const feedUpdatesQuerySchema = z.object({
@@ -237,6 +244,89 @@ export async function handleFeedUpdatesGet(
     return jsonNoStore({
       count,
       checkedAt: Date.now(),
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleNoticeCountGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver }
+): Promise<Response> {
+  try {
+    const { user } = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    return jsonNoStore({ count: await countNewNotices(runtime.db, user.id) });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/**
+ * Marca como lido ate a hora em que a pagina foi montada: o que chegou depois
+ * segue novo. Nao e server action porque a resposta dela redesenha a pagina,
+ * que tiraria o destaque dos avisos novos e marcaria tudo de novo.
+ */
+export async function handleNoticesSeenPost(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver }
+): Promise<Response> {
+  try {
+    const { user } = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = noticesSeenSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonNoStore(
+        { error: "INVALID_INPUT", message: "Dados inválidos." },
+        { status: 400 }
+      );
+    }
+    await markNoticesSeen(
+      runtime.db,
+      user.id,
+      new Date(Math.min(parsed.data.until, Date.now()))
+    );
+    return withPrivateNoStore(new Response(null, { status: 204 }));
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** Estado da sala, lido de tempos em tempos por quem esta nela (ADR-0011). */
+export async function handleLiveRoomGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver },
+  liveId: string
+): Promise<Response> {
+  try {
+    await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    const [live, messages] = await Promise.all([
+      getLive(runtime.db, liveId),
+      listLiveMessages(runtime.db, liveId),
+    ]);
+    if (!live) {
+      return jsonNoStore(
+        { error: "NOT_FOUND", message: "Live não encontrada." },
+        { status: 404 }
+      );
+    }
+    return jsonNoStore({
+      status: live.status,
+      laughCount: live.laughCount,
+      heartCount: live.heartCount,
+      messages,
     });
   } catch (error) {
     return handleApiError(error);

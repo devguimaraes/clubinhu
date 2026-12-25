@@ -10,6 +10,7 @@ const ADMIN_ITEMS = [
   { href: "/admin/lista", label: "Lista de espera" },
   { href: "/admin/membros", label: "Membros" },
   { href: "/admin/denuncias", label: "Denúncias" },
+  { href: "/admin/lives", label: "Lives" },
   { href: "/admin/topicos", label: "Tópicos" },
   { href: "/admin/design-system", label: "Design system" },
 ] as const;

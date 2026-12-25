@@ -2,7 +2,7 @@ import { and, asc, desc, eq, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import { PROFILE_NICHES, type ProfileNiche } from "@/db/constants";
-import { mediaAssets, profiles, suspensions } from "@/db/schema";
+import { mediaAssets, profiles, suspensions, users } from "@/db/schema";
 import { IdentityError } from "./errors";
 
 export const handleSchema = z
@@ -227,6 +227,11 @@ export async function upsertProfile(
         createdAt: now,
         updatedAt: now,
       });
+      // Quem se cadastra por e-mail so diz o nome aqui.
+      await db
+        .update(users)
+        .set({ name: data.displayName, updatedAt: now })
+        .where(eq(users.id, userId));
     }
 
     if (
@@ -274,6 +279,23 @@ export async function upsertProfile(
     throw new Error("Failed to load saved profile");
   }
   return saved;
+}
+
+export async function isHandleAvailable(
+  db: Database,
+  userId: string,
+  rawHandle: string
+): Promise<boolean> {
+  const parsed = handleSchema.safeParse(rawHandle);
+  if (!parsed.success) {
+    return false;
+  }
+  const rows = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .where(and(eq(profiles.handle, parsed.data), ne(profiles.userId, userId)))
+    .limit(1);
+  return rows.length === 0;
 }
 
 export async function getProfileByUserId(

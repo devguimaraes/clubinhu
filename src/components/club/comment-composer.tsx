@@ -21,6 +21,7 @@ import { createCommentAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { GifPicker } from "./gif-picker";
 import {
@@ -54,7 +55,7 @@ export function CommentComposer({
 }: CommentComposerProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useDraft(`comentario:${postId}`);
   const [attachment, setAttachment] = useState<ComposerAttachment | null>(null);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [isUploading, setIsUploading] = useState(false);

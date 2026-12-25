@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { AlertCircle, Download, Loader2, Trash2 } from "lucide-react";
 import { deleteAccountLgpdAction } from "@/app/(club)/actions";
+import { clearDrafts } from "@/lib/draft";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +29,7 @@ export function PrivacyControls() {
     setIsDeleting(true);
 
     try {
+      clearDrafts();
       const result = await deleteAccountLgpdAction({ confirmation });
       if (result && !result.ok) {
         setErrorMessage(

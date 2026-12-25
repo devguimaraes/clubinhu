@@ -48,6 +48,8 @@ const TEXT_PAIRS = [
   ["muted-foreground", "muted"],
   ["destructive-foreground", "destructive"],
   ["destructive-foreground", "destructive-hover"],
+  ["success-text", "background"],
+  ["success-text", "card"],
   ["destructive", "background"],
   ["destructive", "card"],
 ] as const;

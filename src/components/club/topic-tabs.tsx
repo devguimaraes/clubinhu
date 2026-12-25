@@ -2,17 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import {
-  BriefcaseBusiness,
-  Clapperboard,
-  ClipboardList,
-  Hash,
-  LayoutGrid,
-  type LucideIcon,
-  MessagesSquare,
-  TrendingUp,
-  Wrench,
-} from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import {
   Sheet,
   SheetClose,
@@ -20,32 +10,13 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { TopicIcon, topicHref, topicTint } from "./topic-icon";
 
 export interface TopicTabItem {
   id: string;
   slug: string;
   name: string;
   description: string | null;
-}
-
-/** Topicos criados pelo Admin sem icone proprio usam `Hash`. */
-const TOPIC_ICONS: Record<string, LucideIcon> = {
-  geral: MessagesSquare,
-  estrategia: TrendingUp,
-  conteudo: Clapperboard,
-  ferramentas: Wrench,
-  bastidores: ClipboardList,
-  oportunidades: BriefcaseBusiness,
-};
-const TINTS = [
-  "bg-brand-sky",
-  "bg-brand-yellow",
-  "bg-brand-blue",
-  "bg-brand-paper",
-] as const;
-
-function topicHref(slug: string): string {
-  return `/feed?topico=${encodeURIComponent(slug)}`;
 }
 
 export interface TopicTabsProps {
@@ -107,7 +78,6 @@ export function TopicTabs({ topics, selectedSlug }: TopicTabsProps) {
         <SheetContent title="Tópicos">
           <ul className="space-y-0.5">
             {topics.map((topic, index) => {
-              const Icon = TOPIC_ICONS[topic.slug] ?? Hash;
               const active = topic.slug === selectedSlug;
               return (
                 <li key={topic.id}>
@@ -123,10 +93,10 @@ export function TopicTabs({ topics, selectedSlug }: TopicTabsProps) {
                       <span
                         className={cn(
                           "flex size-11 shrink-0 items-center justify-center rounded-xl text-brand-ink",
-                          TINTS[index % TINTS.length]
+                          topicTint(index)
                         )}
                       >
-                        <Icon className="size-5" aria-hidden="true" />
+                        <TopicIcon slug={topic.slug} className="size-5" />
                       </span>
                       <span className="min-w-0">
                         <span className="block leading-tight font-bold">

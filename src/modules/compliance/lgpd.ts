@@ -5,10 +5,13 @@ import {
   accounts,
   comments,
   likes,
+  liveChatMessages,
+  liveReminders,
   mediaAssets,
   posts,
   profiles,
   reports,
+  savedPosts,
   sessions,
   users,
   waitlistEntries,
@@ -60,6 +63,9 @@ export interface UserDataExport {
   likes: (typeof likes.$inferSelect)[];
   reports: (typeof reports.$inferSelect)[];
   mediaAssets: ExportedMediaAssetMetadata[];
+  savedPosts: (typeof savedPosts.$inferSelect)[];
+  liveReminders: (typeof liveReminders.$inferSelect)[];
+  liveChatMessages: (typeof liveChatMessages.$inferSelect)[];
   waitlistEntry: { name: string; email: string; createdAt: Date } | null;
 }
 
@@ -106,6 +112,9 @@ export async function exportUserData(
     reportRows,
     mediaRows,
     waitlistRows,
+    savedRows,
+    reminderRows,
+    chatRows,
   ] = await Promise.all([
       db
         .select()
@@ -144,6 +153,12 @@ export async function exportUserData(
         .from(waitlistEntries)
         .where(eq(waitlistEntries.email, userRow.email.toLowerCase()))
         .limit(1),
+      db.select().from(savedPosts).where(eq(savedPosts.userId, userId)),
+      db.select().from(liveReminders).where(eq(liveReminders.userId, userId)),
+      db
+        .select()
+        .from(liveChatMessages)
+        .where(eq(liveChatMessages.authorId, userId)),
     ]);
 
   return {
@@ -155,6 +170,9 @@ export async function exportUserData(
     likes: likeRows,
     reports: reportRows,
     mediaAssets: mediaRows,
+    savedPosts: savedRows,
+    liveReminders: reminderRows,
+    liveChatMessages: chatRows,
     waitlistEntry: waitlistRows[0] ?? null,
   };
 }
@@ -440,6 +458,7 @@ export async function deleteUserAccountLgpd(
   batchStatements.push(db.delete(posts).where(eq(posts.authorId, userId)));
   batchStatements.push(db.delete(sessions).where(eq(sessions.userId, userId)));
   batchStatements.push(db.delete(accounts).where(eq(accounts.userId, userId)));
+  // Salvos, lembretes e mensagens de live saem em cascata com o User.
   // Nao toca em access_logs (retencao legal de 6 meses).
   batchStatements.push(db.delete(users).where(eq(users.id, userId)));
 

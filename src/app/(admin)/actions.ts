@@ -8,6 +8,7 @@ import {
   getRuntimeSiteOrigin,
   requireServerAdmin,
 } from "@/lib/runtime";
+import { sendLiveReminders } from "@/lib/live-reminders";
 import { waitlistInviteEmail } from "@/lib/waitlist-emails";
 import {
   archiveTopic,
@@ -22,6 +23,14 @@ import {
   removeFromWaitlist,
   revokeInvitation,
 } from "@/modules/identity";
+import {
+  createLive,
+  deleteLive,
+  endLive,
+  type LiveInput,
+  openLive,
+  updateLive,
+} from "@/modules/lives";
 import {
   resolveReport,
   resolveReportInputSchema,
@@ -232,7 +241,7 @@ export async function suspendUserAction(
 
     revalidatePath("/admin/membros");
     revalidatePath("/admin");
-    revalidatePath("/membros");
+    revalidatePath("/busca");
 
     return { ok: true };
   } catch (error) {
@@ -266,7 +275,7 @@ export async function revokeSuspensionAction(
 
     revalidatePath("/admin/membros");
     revalidatePath("/admin");
-    revalidatePath("/membros");
+    revalidatePath("/busca");
 
     return { ok: true };
   } catch (error) {
@@ -422,4 +431,71 @@ export async function archiveTopicAction(
       ),
     };
   }
+}
+
+const liveIdSchema = z.object({ liveId: z.string().trim().min(1) });
+
+async function withAdmin<T>(
+  fallback: string,
+  run: (
+    runtime: Awaited<ReturnType<typeof getRuntimeContext>>,
+    actor: { userId: string; role: "member" | "admin" }
+  ) => Promise<T>
+): Promise<AdminActionResult<T>> {
+  try {
+    const runtime = await getRuntimeContext();
+    const { user } = await requireServerAdmin({ runtime });
+    const data = await run(runtime, { userId: user.id, role: user.role });
+    for (const path of ["/admin/lives", "/lives", "/feed"]) {
+      revalidatePath(path);
+    }
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: getActionErrorMessage(error, fallback) };
+  }
+}
+
+export async function saveLiveAction(
+  liveId: string | null,
+  input: LiveInput
+): Promise<AdminActionResult<{ id: string }>> {
+  return withAdmin("Não foi possível salvar a live.", async (runtime, actor) => {
+    const live = liveId
+      ? await updateLive(runtime.db, actor, liveId, input)
+      : await createLive(runtime.db, actor, input);
+    return { id: live.id };
+  });
+}
+
+export async function openLiveAction(
+  rawInput: unknown
+): Promise<AdminActionResult<{ sent: number; failed: number }>> {
+  return withAdmin("Não foi possível abrir a sala.", async (runtime, actor) => {
+    const { liveId } = liveIdSchema.parse(rawInput);
+    const live = await openLive(runtime.db, actor, liveId);
+    return sendLiveReminders(
+      runtime.db,
+      runtime.emailSender,
+      live,
+      await getRuntimeSiteOrigin()
+    );
+  });
+}
+
+export async function endLiveAction(
+  rawInput: unknown
+): Promise<AdminActionResult<void>> {
+  return withAdmin("Não foi possível encerrar.", async (runtime, actor) => {
+    const { liveId } = liveIdSchema.parse(rawInput);
+    await endLive(runtime.db, actor, liveId);
+  });
+}
+
+export async function deleteLiveAction(
+  rawInput: unknown
+): Promise<AdminActionResult<void>> {
+  return withAdmin("Não foi possível apagar a live.", async (runtime, actor) => {
+    const { liveId } = liveIdSchema.parse(rawInput);
+    await deleteLive(runtime.db, actor, liveId);
+  });
 }

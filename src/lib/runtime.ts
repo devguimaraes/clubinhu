@@ -128,6 +128,12 @@ class UnconfiguredEmailSender implements EmailSender {
     );
     return { id: "local_unconfigured" };
   }
+
+  async sendBatch(messages: readonly EmailMessage[]): Promise<void> {
+    for (const message of messages) {
+      await this.send(message);
+    }
+  }
 }
 
 function readOptionalString(

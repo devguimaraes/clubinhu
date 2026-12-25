@@ -25,6 +25,7 @@
   --muted-foreground: #625d74;
   --accent: #dde5ff;
   --accent-foreground: #1c1830;
+  --success-text: #0f7354;
   --destructive: #8e1238;
   --destructive-hover: #740d2c;
   --destructive-foreground: #ffffff;
@@ -40,6 +41,9 @@
   --brand-ink: #1c1830;
   --brand-paper: #fff3d9;
   --brand-yellow: #ffc145;
+  --brand-coral: #ffd9cf;
+  --brand-mint: #c9f0e4;
+  --brand-lilac: #e4d7fa;
 }
 
 .dark {
@@ -60,6 +64,7 @@
   --muted-foreground: #a8a2bd;
   --accent: #2b2a55;
   --accent-foreground: #f2f0fa;
+  --success-text: #5fd9b3;
   --destructive: #ff9ab0;
   --destructive-hover: #ffb5c5;
   --destructive-foreground: #1c1830;
@@ -87,6 +92,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-success-text: var(--success-text);
   --color-destructive: var(--destructive);
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -100,6 +106,9 @@
   --color-brand-ink: var(--brand-ink);
   --color-brand-paper: var(--brand-paper);
   --color-brand-yellow: var(--brand-yellow);
+  --color-brand-coral: var(--brand-coral);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-lilac: var(--brand-lilac);
   --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-gabarito), var(--font-schibsted), sans-serif;
   --font-handwriting: var(--font-caveat), cursive;
@@ -275,6 +284,22 @@
     animation: none;
   }
 
+  .card-fall {
+    animation: card-fall 0.75s var(--ease-exit) both;
+  }
+
+  .stamp-thump {
+    animation: stamp-thump 0.45s 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .save-pop {
+    animation: save-pop 0.45s var(--ease-spring);
+  }
+
+  .reaction-float {
+    animation: reaction-float 1.8s var(--ease-exit) both;
+  }
+
   .overlay-fade[data-state="open"] {
     animation: overlay-in 0.2s ease-out;
   }
@@ -386,6 +411,49 @@
   }
 }
 
+@keyframes card-fall {
+  0% {
+    transform: translateY(-120%) rotate(-16deg);
+  }
+  65% {
+    transform: translateY(3%) rotate(1deg);
+  }
+}
+
+@keyframes stamp-thump {
+  0% {
+    opacity: 0;
+    transform: rotate(-20deg) scale(2.6);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(2deg) scale(0.92);
+  }
+}
+
+@keyframes save-pop {
+  0% {
+    transform: translateY(-8px) scaleY(1.2);
+  }
+  50% {
+    transform: translateY(2px) scaleY(0.85);
+  }
+}
+
+@keyframes reaction-float {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0), -180px) scale(1.1);
+  }
+}
+
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -407,6 +475,9 @@
   .count-down,
   .avatar-loving,
   .drop-in,
+  .card-fall,
+  .stamp-thump,
+  .save-pop,
   .overlay-fade,
   .sheet-rise {
     animation: none !important;
@@ -418,7 +489,8 @@
   }
 
   /* Sem movimento, mas o retorno visual da curtida na imagem continua. */
-  .love-overlay {
+  .love-overlay,
+  .reaction-float {
     animation-name: love-overlay-still;
   }
 }

@@ -34,6 +34,7 @@ export {
   createPostInputSchema,
   deletePost,
   getPostById,
+  hasPinnedPost,
   listFeedPosts,
   FEED_SORTS,
   listFeedParamsSchema,
@@ -57,6 +58,12 @@ export {
   type SearchPostsParams,
   type UpdatePostInput,
 } from "./posts";
+export {
+  listPostsByAuthor,
+  listSavedPosts,
+  setPostSaved,
+  type PostListPage,
+} from "./saved-posts";
 export {
   archiveTopic,
   createTopic,

@@ -74,6 +74,8 @@ export const profiles = sqliteTable(
     youtubeUrl: text("youtube_url"),
     linkedinUrl: text("linkedin_url"),
     websiteUrl: text("website_url"),
+    // Ultima vez que o Member abriu os avisos.
+    noticesSeenAt: integer("notices_seen_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

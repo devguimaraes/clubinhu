@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { clearDrafts } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 
 export interface SignOutButtonProps {
@@ -20,6 +21,7 @@ export function SignOutButton({ className }: SignOutButtonProps) {
     try {
       await authClient.signOut();
     } finally {
+      clearDrafts();
       router.push("/entrar");
       router.refresh();
     }

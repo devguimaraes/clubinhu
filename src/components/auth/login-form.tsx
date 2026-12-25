@@ -1,31 +1,22 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
+import { FormError } from "@/components/auth/form-error";
+import { GoogleButton, OrWithEmail } from "@/components/auth/google-button";
+import { PasswordField, usePasswordMood } from "@/components/auth/password-field";
+import { rememberPendingEmail } from "@/components/auth/pending-email";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { authClient } from "@/lib/auth-client";
 
 export interface LoginFormProps {
   nextPath: string;
   googleEnabled: boolean;
   isInviteOnly: boolean;
-}
-
-function mapLoginErrorMessage(code: string | undefined, status: number | undefined): string {
-  if (code === "EMAIL_NOT_VERIFIED" || status === 403) {
-    return "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada e spam.";
-  }
-  if (code === "INVALID_EMAIL_OR_PASSWORD" || status === 401) {
-    return "E-mail ou senha incorretos.";
-  }
-  return "Não foi possível entrar agora. Tente novamente em instantes.";
 }
 
 export function LoginForm({
@@ -37,91 +28,80 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGooglePending, setIsGooglePending] = useState(false);
+  const [pending, setPending] = useState<"google" | "email" | null>(null);
+  const passwordState = usePasswordMood();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
-    setIsSubmitting(true);
+    setPending("email");
 
     try {
-      const result = await authClient.signIn.email({
+      const { error } = await authClient.signIn.email({
         email: email.trim(),
         password,
         callbackURL: nextPath,
       });
-
-      if (result.error) {
+      if (error) {
+        if (error.code === "EMAIL_NOT_VERIFIED" || error.status === 403) {
+          rememberPendingEmail(email.trim());
+          router.push("/verificar-email");
+          return;
+        }
         setErrorMessage(
-          mapLoginErrorMessage(result.error.code, result.error.status)
+          error.code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401
+            ? "E-mail ou senha incorretos."
+            : "Não foi possível entrar agora. Tente novamente em instantes."
         );
         return;
       }
-
       router.push(nextPath);
       router.refresh();
     } catch {
       setErrorMessage("Falha de conexão. Tente novamente em instantes.");
     } finally {
-      setIsSubmitting(false);
+      setPending(null);
     }
   }
 
-  async function handleGoogleLogin() {
+  async function handleGoogle() {
     setErrorMessage(null);
-    setIsGooglePending(true);
-
+    setPending("google");
     try {
       const result = await authClient.signIn.social({
         provider: "google",
         callbackURL: nextPath,
       });
-
-      if (result?.error) {
-        setErrorMessage(
-          "Não foi possível iniciar o acesso com Google. Tente novamente."
-        );
-        setIsGooglePending(false);
+      if (!result?.error) {
+        return;
       }
     } catch {
-      setErrorMessage(
-        "Não foi possível conectar ao Google agora. Tente novamente."
-      );
-      setIsGooglePending(false);
+      // Cai no mesmo aviso abaixo.
     }
+    setErrorMessage(
+      "Não foi possível continuar com o Google agora. Tente de novo."
+    );
+    setPending(null);
   }
 
   return (
-    <div className="space-y-5">
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
+    <EntryScreen mood={passwordState.mood} stamped>
+      <EntryHeading
+        title="Entrar no Grupinho"
+        text="Mostra a carteirinha na entrada."
+        back={{ href: "/" }}
+      />
+      <FormError message={errorMessage} />
 
       {googleEnabled ? (
         <>
-          <Button
-            type="button"
+          <GoogleButton
             variant="outline"
-            className="w-full"
-            disabled={isSubmitting || isGooglePending}
-            onClick={handleGoogleLogin}
-          >
-            {isGooglePending ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Image src="/logos/google.svg" alt="" width={16} height={16} />
-            )}
-            Continuar com Google
-          </Button>
-          <div className="relative flex items-center gap-3 text-xs text-muted-foreground">
-            <Separator className="flex-1" />
-            <span>ou com e-mail</span>
-            <Separator className="flex-1" />
-          </div>
+            loading={pending === "google"}
+            disabled={pending !== null}
+            onClick={handleGoogle}
+          />
+          <OrWithEmail />
         </>
       ) : null}
 
@@ -134,53 +114,38 @@ export function LoginForm({
             type="email"
             autoComplete="email"
             placeholder="voce@exemplo.com"
+            className="h-12"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
           />
         </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="login-password">Senha</Label>
-          <Input
-            id="login-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Sua senha"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </div>
-
+        <PasswordField
+          id="login-password"
+          value={password}
+          onChange={setPassword}
+          state={passwordState}
+        />
         <Button
           type="submit"
+          size="lg"
           className="w-full"
-          disabled={isSubmitting || isGooglePending}
+          loading={pending === "email"}
+          disabled={pending !== null}
         >
-          {isSubmitting ? (
-            <Loader2 className="animate-spin" aria-hidden="true" />
-          ) : null}
           Entrar
         </Button>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        {isInviteOnly ? (
-          <>Ainda não tem conta? O acesso ao beta fechado depende de um convite.</>
-        ) : (
-          <>
-            Ainda não tem conta?{" "}
-            <Link
-              href="/cadastro"
-              className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-            >
-              Criar conta
-            </Link>
-          </>
-        )}
+        Ainda não tem conta?{" "}
+        <Link
+          href={isInviteOnly ? "/#lista" : "/cadastro"}
+          className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"
+        >
+          {isInviteOnly ? "Pedir um convite" : "Criar conta"}
+        </Link>
       </p>
-    </div>
+    </EntryScreen>
   );
 }

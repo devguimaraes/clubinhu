@@ -97,7 +97,7 @@ test.describe("Clubinhu foundation & public flows", () => {
     });
 
     await page.goto("/verificar-email");
-    await expect(page.getByText("Confirme seu e-mail")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Foi um e-mail pra você" })).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "verificar-email.png"),
       fullPage: true,

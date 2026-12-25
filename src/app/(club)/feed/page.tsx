@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mascot } from "@/components/brand";
+import { ComposeButton } from "@/components/club/compose-button";
 import { ComposePrompt } from "@/components/club/compose-prompt";
+import { EmptyState } from "@/components/club/empty-state";
 import { FeedUpdatesBanner } from "@/components/club/feed-updates-banner";
+import { LiveBar } from "@/components/club/live-bar";
 import { PostCard } from "@/components/club/post-card";
 import { TopicTabs } from "@/components/club/topic-tabs";
 import { Button } from "@/components/ui/button";
+import { toLiveSummaries } from "@/lib/live-view";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { type FeedSort, listActiveTopics, listFeedPosts } from "@/modules/community";
 import { getProfileByUserId } from "@/modules/identity";
+import { getCurrentLive } from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +65,7 @@ export default async function FeedPage({
     readSingleParam(params.ordem) === COMMENTED_PARAM ? "commented" : "recent";
   const cursor = readSingleParam(params.cursor);
 
-  const [topics, feedPage, ownProfile] = await Promise.all([
+  const [topics, feedPage, ownProfile, currentLive] = await Promise.all([
     listActiveTopics(runtime.db),
     listFeedPosts(
       runtime.db,
@@ -74,12 +78,14 @@ export default async function FeedPage({
       session.user.id
     ),
     getProfileByUserId(runtime.db, session.user.id),
+    getCurrentLive(runtime.db),
   ]);
 
-  const serializedPosts = await serializePostsForClient(
-    runtime,
-    feedPage.items
-  );
+  const [serializedPosts, [live]] = await Promise.all([
+    serializePostsForClient(runtime, feedPage.items),
+    toLiveSummaries(runtime, currentLive ? [currentLive] : []),
+  ]);
+  const selectedTopic = topics.find((topic) => topic.slug === selectedTopicSlug);
 
   const newestTimestampMs = serializedPosts.reduce((max, post) => {
     const ts = new Date(post.createdAt).getTime();
@@ -97,8 +103,6 @@ export default async function FeedPage({
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-      <h1 className="sr-only">Timeline</h1>
-
       <div className="-mt-4 md:-mt-6">
         <TopicTabs topics={topics} selectedSlug={selectedTopicSlug} />
       </div>
@@ -110,6 +114,19 @@ export default async function FeedPage({
       />
 
       <div className="space-y-3 pt-4">
+        {selectedTopic ? (
+          <div>
+            <h1 className="text-2xl font-extrabold">{selectedTopic.name}</h1>
+            {selectedTopic.description ? (
+              <p className="text-muted-foreground">
+                {selectedTopic.description}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <h1 className="sr-only">Timeline</h1>
+        )}
+        {live ? <LiveBar live={live} className="xl:hidden" /> : null}
         {!ownProfile ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent p-4 text-accent-foreground">
             <p className="font-semibold">Falta dizer quem é você.</p>
@@ -137,17 +154,17 @@ export default async function FeedPage({
       </div>
 
       {serializedPosts.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
-          <Mascot name="prazo" className="w-36" decorative />
-          <h2 className="mt-5 text-2xl font-extrabold">
-            Silêncio. O Prazo agradece.
-          </h2>
-          <p className="mt-1 text-muted-foreground">
-            {selectedTopicSlug
-              ? "Ninguém postou neste tópico ainda."
-              : "Ninguém postou ainda."}
-          </p>
-        </div>
+        <EmptyState
+          title="Silêncio. O Prazo agradece."
+          item="coffee"
+          text={
+            selectedTopicSlug === "oportunidades"
+              ? "Ninguém postou aqui ainda. Tem vaga, freela ou parceria? Pode acordar."
+              : "Ninguém postou aqui ainda. Tem alguma coisa para contar? Pode acordar."
+          }
+        >
+          <ComposeButton>Escrever o primeiro post</ComposeButton>
+        </EmptyState>
       ) : (
         <div className="border-t">
           {serializedPosts.map((post) => (

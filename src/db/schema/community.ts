@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -141,6 +142,26 @@ export const likes = sqliteTable(
       table.targetId
     ),
     index("idx_likes_target").on(table.targetType, table.targetId),
+  ]
+);
+
+export const savedPosts = sqliteTable(
+  "saved_posts",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: text("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.postId] }),
+    index("idx_saved_posts_user_created").on(
+      table.userId,
+      desc(table.createdAt)
+    ),
   ]
 );
 

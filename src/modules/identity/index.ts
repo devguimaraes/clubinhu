@@ -29,6 +29,7 @@ export {
   directorySearchSchema,
   getProfileByHandle,
   getProfileByUserId,
+  isHandleAvailable,
   handleSchema,
   profileInputSchema,
   safeProfileUrlSchema,

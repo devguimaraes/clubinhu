@@ -18,12 +18,17 @@ import {
   deletePost,
   setPostExternalShare,
   setPostPinned,
+  setPostSaved,
   toggleLike,
   updateComment,
   updatePost,
 } from "@/modules/community";
 import { deleteUserAccountLgpd } from "@/modules/compliance";
-import { profileInputSchema, upsertProfile } from "@/modules/identity";
+import {
+  isHandleAvailable,
+  profileInputSchema,
+  upsertProfile,
+} from "@/modules/identity";
 import {
   isAllowedGiphyUrl,
   registerGiphyAsset,
@@ -92,6 +97,11 @@ const togglePinSchema = z.object({
   pinned: z.boolean(),
 });
 
+const savePostSchema = z.object({
+  postId: z.string().trim().min(1, "Publicação inválida."),
+  saved: z.boolean(),
+});
+
 const toggleLikeActionSchema = z.object({
   targetType: z.enum(["post", "comment"]),
   targetId: z.string().trim().min(1, "Alvo inválido."),
@@ -153,7 +163,8 @@ export async function upsertProfileAction(
     );
 
     revalidatePath("/onboarding");
-    revalidatePath("/membros");
+    revalidatePath("/conta/perfil");
+    revalidatePath("/busca");
     revalidatePath(`/membros/${profile.handle}`);
     revalidatePath("/feed");
 
@@ -165,6 +176,50 @@ export async function upsertProfileAction(
         error,
         "Não foi possível salvar seu perfil agora."
       ),
+    };
+  }
+}
+
+export async function checkHandleAction(
+  rawHandle: unknown
+): Promise<ActionResult<{ available: boolean }>> {
+  try {
+    const runtime = await getRuntimeContext();
+    const session = await requireServerMember({ runtime });
+    return {
+      ok: true,
+      data: {
+        available:
+          typeof rawHandle === "string" &&
+          (await isHandleAvailable(runtime.db, session.user.id, rawHandle)),
+      },
+    };
+  } catch (error) {
+    return { ok: false, error: getActionErrorMessage(error) };
+  }
+}
+
+export async function setPostSavedAction(
+  rawInput: unknown
+): Promise<ActionResult> {
+  try {
+    const runtime = await getRuntimeContext();
+    const session = await requireServerMember({ runtime });
+    const parsed = savePostSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Publicação inválida." };
+    }
+    await setPostSaved(
+      runtime.db,
+      session.user.id,
+      parsed.data.postId,
+      parsed.data.saved
+    );
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(error, "Não foi possível salvar agora."),
     };
   }
 }

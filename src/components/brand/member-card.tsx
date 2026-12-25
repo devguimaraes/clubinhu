@@ -76,6 +76,10 @@ export interface MemberCardProps {
   name?: string;
   handle?: string;
   photoUrl?: string;
+  /** Sem carimbo enquanto a pessoa ainda preenche. */
+  stamped?: boolean;
+  /** Anima a batida do carimbo. */
+  stamping?: boolean;
   className?: string;
 }
 
@@ -87,6 +91,8 @@ export function MemberCard({
   name = "seu nome aqui",
   handle = "seuarroba",
   photoUrl,
+  stamped = true,
+  stamping = false,
   className,
 }: MemberCardProps) {
   return (
@@ -161,12 +167,14 @@ export function MemberCard({
           <Field label="Arroba" value={`@${handle}`} />
         </dl>
 
-        <div
-          className="absolute"
-          style={{ right: u(12), bottom: u(8), width: u(82), height: u(82) }}
-        >
-          <Stamp />
-        </div>
+        {stamped ? (
+          <div
+            className={cn("absolute", stamping && "stamp-thump")}
+            style={{ right: u(12), bottom: u(8), width: u(82), height: u(82) }}
+          >
+            <Stamp />
+          </div>
+        ) : null}
         <span
           className="absolute font-medium text-[#6b5d43]"
           style={{ left: u(16), bottom: u(11), fontSize: u(12) }}

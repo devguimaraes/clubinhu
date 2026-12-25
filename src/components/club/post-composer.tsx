@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { UPLOAD_LIMITS } from "@/db/constants";
+import { useDraft } from "@/lib/draft";
 import { GifPicker } from "./gif-picker";
 import {
   type ComposerAttachment,
@@ -45,7 +46,7 @@ export function PostComposer({
     topics.find((t) => t.slug === defaultTopicSlug)?.id ?? topics[0]?.id ?? "";
 
   const [topicId, setTopicId] = useState(initialTopic);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useDraft("post");
   const [allowExternalShare, setAllowExternalShare] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [showGifPicker, setShowGifPicker] = useState(false);

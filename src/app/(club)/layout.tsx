@@ -5,15 +5,22 @@ import {
   type ClubViewer,
 } from "@/components/club-nav";
 import { ComposeProvider } from "@/components/club/compose-provider";
-import { NewestMembers } from "@/components/club/newest-members";
+import { ClubRail } from "@/components/club/club-rail";
+import {
+  NoticeBell,
+  NoticesProvider,
+} from "@/components/club/notices-provider";
 import { SignOutButton } from "@/components/club/sign-out-button";
 import { ToastProvider } from "@/components/club/toast";
 import { SiteHeader } from "@/components/site-header";
+import { toLiveSummaries } from "@/lib/live-view";
 import { serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireUserOrRedirect } from "@/lib/server-guards";
 import { listActiveTopics } from "@/modules/community";
 import { getProfileByUserId, searchDirectory } from "@/modules/identity";
+import { getCurrentLive } from "@/modules/lives";
+import { countNewNotices } from "@/modules/notices";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +47,17 @@ export default async function ClubLayout({
     );
   }
 
-  const [topics, ownProfile, newest] = await Promise.all([
+  const [topics, ownProfile, newest, currentLive, noticeCount] = await Promise.all([
     listActiveTopics(runtime.db),
     getProfileByUserId(runtime.db, session.user.id),
-    searchDirectory(runtime.db, { sort: "newest", limit: 5 }),
+    searchDirectory(runtime.db, { sort: "newest", limit: 3 }),
+    getCurrentLive(runtime.db),
+    countNewNotices(runtime.db, session.user.id),
   ]);
-  const [newestMembers, [ownMember]] = await Promise.all([
+  const [newestMembers, [ownMember], [live]] = await Promise.all([
     serializeProfilesForClient(runtime, newest),
     serializeProfilesForClient(runtime, ownProfile ? [ownProfile] : []),
+    toLiveSummaries(runtime, currentLive ? [currentLive] : []),
   ]);
 
   const viewer: ClubViewer = {
@@ -62,23 +72,37 @@ export default async function ClubLayout({
 
   return (
     <ToastProvider>
-      <ComposeProvider
-        topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
-      >
-        <div className="mx-auto flex min-h-dvh w-full max-w-7xl md:px-4">
-          <ClubSidebar viewer={viewer} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="sticky top-0 z-40 md:hidden">
-              <SiteHeader homeHref="/feed" />
+      <NoticesProvider initialCount={noticeCount}>
+        <ComposeProvider
+          topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
+        >
+          <div className="mx-auto flex min-h-dvh w-full max-w-7xl md:px-4">
+            <ClubSidebar viewer={viewer} topics={topics} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="sticky top-0 z-40 md:hidden">
+                <SiteHeader
+                  homeHref="/feed"
+                  actions={<NoticeBell />}
+                  showThemeToggle={false}
+                />
+              </div>
+              <main className="flex w-full flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
+                {children}
+              </main>
+              <ClubTabBar viewer={viewer} />
             </div>
-            <main className="flex w-full flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
-              {children}
-            </main>
-            <ClubTabBar viewer={viewer} />
+            <ClubRail
+              live={live ?? null}
+              newest={newestMembers}
+              own={
+                ownMember
+                  ? { name: ownMember.displayName, handle: ownMember.handle }
+                  : null
+              }
+            />
           </div>
-          <NewestMembers members={newestMembers} />
-        </div>
-      </ComposeProvider>
+        </ComposeProvider>
+      </NoticesProvider>
     </ToastProvider>
   );
 }

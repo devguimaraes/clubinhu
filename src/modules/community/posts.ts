@@ -5,6 +5,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   isNull,
   lt,
   or,
@@ -27,6 +28,7 @@ import {
   postLinkPreviews,
   posts,
   profiles,
+  savedPosts,
   topics,
 } from "@/db/schema";
 import type { MediaStorage } from "@/lib/seams/media-storage";
@@ -168,6 +170,7 @@ export interface PostView {
   likeCount: number;
   commentCount: number;
   likedByViewer: boolean;
+  savedByViewer: boolean;
 }
 
 export interface FeedPage {
@@ -241,7 +244,7 @@ function decodeFeedCursor(raw: string): FeedCursor {
   }
 }
 
-const AUTHOR_NOT_SUSPENDED_SQL = sql`NOT EXISTS (
+export const AUTHOR_NOT_SUSPENDED_SQL = sql`NOT EXISTS (
   SELECT 1
   FROM suspensions s
   WHERE s.user_id = ${posts.authorId}
@@ -256,7 +259,7 @@ const COMMENT_COUNT_SQL = sql<number>`(
     AND c.deleted_at IS NULL
 )`;
 
-async function hydratePosts(
+export async function hydratePosts(
   db: Database,
   postIds: readonly string[],
   viewerUserId?: string
@@ -267,7 +270,7 @@ async function hydratePosts(
 
   const idList = [...postIds];
 
-  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows] =
+  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows, viewerSavedRows] =
     await Promise.all([
       db
         .select({
@@ -353,6 +356,17 @@ async function hydratePosts(
               )
             )
         : Promise.resolve([]),
+      viewerUserId
+        ? db
+            .select({ postId: savedPosts.postId })
+            .from(savedPosts)
+            .where(
+              and(
+                eq(savedPosts.userId, viewerUserId),
+                inArray(savedPosts.postId, idList)
+              )
+            )
+        : Promise.resolve([]),
     ]);
 
   const mediaByPost = new Map<string, PostMediaItem[]>();
@@ -402,6 +416,7 @@ async function hydratePosts(
   }
 
   const viewerLikedSet = new Set(viewerLikeRows.map((row) => row.targetId));
+  const viewerSavedSet = new Set(viewerSavedRows.map((row) => row.postId));
   const rowById = new Map(baseRows.map((row) => [row.id, row]));
 
   const ordered: PostView[] = [];
@@ -435,6 +450,7 @@ async function hydratePosts(
       likeCount: likeCounts.get(row.id) ?? 0,
       commentCount: commentCounts.get(row.id) ?? 0,
       likedByViewer: viewerLikedSet.has(row.id),
+      savedByViewer: viewerSavedSet.has(row.id),
     });
   }
 
@@ -1090,4 +1106,13 @@ export async function searchPostsFts(
     matchedRows.map((row) => row.id),
     viewerUserId
   );
+}
+
+export async function hasPinnedPost(db: Database): Promise<boolean> {
+  const rows = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(isNotNull(posts.pinnedAt), isNull(posts.deletedAt)))
+    .limit(1);
+  return rows.length > 0;
 }

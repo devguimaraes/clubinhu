@@ -11,7 +11,6 @@ import {
   Ellipsis,
   Flag,
   MessageCircle,
-  Minus,
   Pencil,
   Plus,
   Trash2,
@@ -31,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { countReplies, findComment } from "@/lib/comment-tree";
 import type { ClientCommentNode } from "@/lib/presentation";
+import { softScroll } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { CommentComposer, type ReplyTarget } from "./comment-composer";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -113,10 +113,9 @@ function CommentNode({
     if (!isNew) {
       return;
     }
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     rowRef.current?.scrollIntoView({
       block: "center",
-      behavior: still ? "auto" : "smooth",
+      behavior: softScroll(),
     });
   }, [isNew]);
 
@@ -231,11 +230,10 @@ function CommentNode({
                 aria-label={`${collapsed ? "Mostrar" : "Recolher"} ${repliesLabel(replyCount)} de ${authorLabel}`}
                 className="relative flex size-5 items-center justify-center rounded-full border-2 border-rail bg-background outline-none before:absolute before:-inset-3 hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
               >
-                {collapsed ? (
-                  <Plus className="size-3" aria-hidden="true" />
-                ) : (
-                  <Minus className="size-3" aria-hidden="true" />
-                )}
+                <Plus
+                  className={cn("fold-icon size-3", !collapsed && "is-open")}
+                  aria-hidden="true"
+                />
               </button>
               <span
                 aria-hidden="true"

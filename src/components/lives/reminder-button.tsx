@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { setLiveReminderAction } from "@/app/(club)/lives/actions";
 import { useToast } from "@/components/club/toast";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function ReminderButton({
   liveId,
@@ -46,7 +47,13 @@ export function ReminderButton({
       className="bg-white text-brand-ink hover:bg-white/90 focus-visible:ring-white"
     >
       {isPending ? null : (
-        <Icon className="size-[1.1875rem]" aria-hidden="true" />
+        <Icon
+          className={cn(
+            "size-[1.1875rem]",
+            reminded && !initialReminded && "check-draw"
+          )}
+          aria-hidden="true"
+        />
       )}
       {reminded ? "Lembrete ligado" : "Me lembra"}
     </Button>

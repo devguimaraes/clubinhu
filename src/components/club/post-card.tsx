@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "@/components/link";
+import { LinkPending } from "@/components/link-pending";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Bookmark,
@@ -34,8 +35,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
+import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
+import { useJustPublished } from "./compose-provider";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LikeButton, pillClasses } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
@@ -77,7 +80,9 @@ export function PostCard({
 }: PostCardProps) {
   const router = useRouter();
   const showToast = useToast();
+  const articleRef = useRef<HTMLElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const isLanding = useJustPublished(post.id);
   const lastTapRef = useRef(0);
   const like = useLike({
     targetType: "post",
@@ -85,6 +90,16 @@ export function PostCard({
     initialLiked: post.likedByViewer,
     initialCount: post.likeCount,
   });
+
+  // Com post fixado no topo, o novo pode nascer fora da tela.
+  useEffect(() => {
+    if (isLanding) {
+      articleRef.current?.scrollIntoView({
+        block: "center",
+        behavior: softScroll(),
+      });
+    }
+  }, [isLanding]);
 
   const [loveOverlayKey, setLoveOverlayKey] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
@@ -220,8 +235,12 @@ export function PostCard({
 
   return (
     <article
+      ref={articleRef}
       aria-label={`Post de ${authorLabel}`}
-      className="flex gap-3 border-b py-4"
+      className={cn(
+        "post-row flex gap-3 border-b py-4",
+        isLanding && "post-landed"
+      )}
     >
       <MemberAvatar
         author={post.author}
@@ -368,7 +387,9 @@ export function PostCard({
                 href={postHref}
                 aria-label={`Abrir post de ${authorLabel}`}
                 className="absolute inset-0 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-              />
+              >
+                <LinkPending />
+              </Link>
               <p className="pointer-events-none relative leading-normal break-words whitespace-pre-wrap">
                 <MentionText text={post.body} mentions={post.mentions} />
               </p>
@@ -379,6 +400,7 @@ export function PostCard({
               className="mt-1.5 block rounded-sm leading-normal break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               {post.body}
+              <LinkPending />
             </Link>
           )
         ) : null}
@@ -460,6 +482,7 @@ export function PostCard({
           >
             <MessageCircle className="size-[1.125rem]" aria-hidden="true" />
             <span className="tabular-nums">{post.commentCount}</span>
+            <LinkPending />
           </Link>
           <ShareButton
             subject={shareSubject}
@@ -473,8 +496,9 @@ export function PostCard({
             type="button"
             aria-pressed={saved}
             aria-label={`Salvar post de ${authorLabel}`}
+            data-tip={saved ? "Salvo" : "Salvar"}
             onClick={() => void handleToggleSaved()}
-            className="ml-auto hidden size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring md:flex"
+            className="tip ml-auto hidden size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring md:flex"
           >
             <Bookmark
               key={String(saved)}

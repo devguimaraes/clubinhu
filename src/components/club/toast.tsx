@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  type PointerEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -10,8 +11,13 @@ import {
   useState,
 } from "react";
 import { Eyes, type EyeMood } from "@/components/brand";
+import { useDragAway } from "@/components/ui/use-drag-away";
 
 const TOAST_MS = 4_000;
+/** Tempo que sobra depois que a pessoa solta o aviso. */
+const RESUME_MS = 2_000;
+const LEAVE_MS = 200;
+const SWIPE_PX = 32;
 
 type ShowToast = (message: string, mood?: EyeMood) => void;
 
@@ -22,21 +28,91 @@ export function useToast(): ShowToast {
   return useContext(ToastContext);
 }
 
+/** Segurar ou parar o mouse em cima espera a leitura; puxar para baixo tira. */
+function ToastCard({
+  message,
+  mood,
+  onGone,
+}: {
+  message: string;
+  mood: EyeMood;
+  onGone: () => void;
+}) {
+  const cardRef = useRef<HTMLParagraphElement | null>(null);
+  const [held, setHeld] = useState(false);
+  const [wasHeld, setWasHeld] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const drag = useDragAway({
+    targetRef: cardRef,
+    distance: SWIPE_PX,
+    onAway: () => setLeaving(true),
+  });
+
+  useEffect(() => {
+    if (leaving) {
+      const timer = window.setTimeout(onGone, LEAVE_MS);
+      return () => window.clearTimeout(timer);
+    }
+    if (held) {
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setLeaving(true),
+      wasHeld ? RESUME_MS : TOAST_MS
+    );
+    return () => window.clearTimeout(timer);
+  }, [held, leaving, onGone, wasHeld]);
+
+  function hold() {
+    setHeld(true);
+    setWasHeld(true);
+  }
+
+  function letGo(event: PointerEvent<HTMLElement>) {
+    // O mouse continua em cima depois de soltar o botao.
+    if (event.pointerType !== "mouse" || event.type === "pointerleave") {
+      setHeld(false);
+    }
+  }
+
+  return (
+    <p
+      ref={cardRef}
+      data-leaving={leaving}
+      onPointerEnter={hold}
+      onPointerLeave={letGo}
+      onPointerDown={drag.onPointerDown}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={(event) => {
+        drag.onPointerUp(event);
+        letGo(event);
+      }}
+      onPointerCancel={(event) => {
+        drag.onPointerCancel(event);
+        letGo(event);
+      }}
+      className="toast-card drag-away pointer-events-auto flex touch-none items-center gap-3 rounded-2xl bg-foreground py-3 pr-5 pl-4 text-sm font-semibold text-background shadow-lg select-none"
+    >
+      <Eyes
+        mood={held ? "awake" : mood}
+        className="w-9 text-brand-blue"
+      />
+      {message}
+    </p>
+  );
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{
     id: number;
     message: string;
     mood: EyeMood;
   } | null>(null);
-  const timerRef = useRef<number | undefined>(undefined);
 
   const show = useCallback<ShowToast>((message, mood = "happy") => {
-    window.clearTimeout(timerRef.current);
     setToast((previous) => ({ id: (previous?.id ?? 0) + 1, message, mood }));
-    timerRef.current = window.setTimeout(() => setToast(null), TOAST_MS);
   }, []);
-
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  const clear = useCallback(() => setToast(null), []);
 
   return (
     <ToastContext.Provider value={show}>
@@ -46,13 +122,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-4 bottom-24 z-[60] flex justify-center"
       >
         {toast ? (
-          <p
+          <ToastCard
             key={toast.id}
-            className="drop-in flex items-center gap-3 rounded-2xl bg-foreground py-3 pr-5 pl-4 text-sm font-semibold text-background shadow-lg"
-          >
-            <Eyes mood={toast.mood} className="w-9 text-brand-blue" />
-            {toast.message}
-          </p>
+            message={toast.message}
+            mood={toast.mood}
+            onGone={clear}
+          />
         ) : null}
       </div>
     </ToastContext.Provider>

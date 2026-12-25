@@ -88,6 +88,11 @@ O que ainda não está no ar leva etiqueta ("Em breve") no painel. Ao lançar, t
 
 As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por menos movimento.
 
+Duas regras valem para qualquer interação nova:
+
+- **Só responde a quem tocou.** Nada no clube se mexe sozinho para chamar atenção. A exceção é a chegada de algo novo.
+- **Responde na hora.** Os links não fazem prefetch, então a página pode demorar um instante. Dentro de um link de navegação, use `LinkPending` ou `TabLabel` (`src/components/link-pending.tsx`): o item tocado assume antes de a página chegar.
+
 | Momento | O que acontece | Duração |
 | --- | --- | --- |
 | Curtir | O coração estoura, o número rola e os olhos de quem escreveu viram corações | 550 ms, olhos 1,1 s |
@@ -101,6 +106,18 @@ As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por me
 | Selo | Desce grande e bate na carteirinha | 450 ms |
 | Carteirinha | Segue o ponteiro, o dedo ou, no Android, a mão. Um toque vira para o verso | enquanto toca |
 | Botão | Afunda um pouco ao apertar | 150 ms |
+| Trocar de aba ou de seção | A marca escorrega até o item tocado e estica no caminho. No celular, o ícone sobe enquanto a página não chega | 260 a 500 ms |
+| Abrir um post | O fundo do post acende até a página chegar | 150 ms |
+| Enviar | O avião decola e outro pousa no lugar. Se demorar, aparece o indicador de espera | 400 ms |
+| Post publicado | Entra na lista aceso, e a tela vai até ele | 2,4 s |
+| Fechar a folha no celular | O topo acompanha o dedo. Passou de 96 px ou foi um puxão rápido, fecha; senão, volta | 300 ms |
+| Aviso na tela | Segurar ou parar o mouse em cima espera a leitura, e os olhos arregalam. Puxar para baixo tira | 4 s |
+| Perto do limite de texto | Nos últimos 10%, um anel mostra quantos caracteres cabem. Nos últimos 50, fica tomate | enquanto escreve |
+| Interruptor | O botão estica enquanto apertado | 300 ms |
+| Copiado, lembrete ligado | O visto se desenha | 320 ms |
+| Tirar a curtida | O coração murcha e volta | 300 ms |
+| Menu | Abre a partir do botão que chamou | 180 ms |
+| Botão só com ícone | Com mouse ou teclado, mostra o nome (classe `tip` e `data-tip`) | 350 ms de espera |
 | Recolher respostas | O trilho fecha com a altura do conteúdo | 260 ms |
 
 A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.

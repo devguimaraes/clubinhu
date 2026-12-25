@@ -16,13 +16,18 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { UPLOAD_LIMITS } from "@/db/constants";
 import { useDraft } from "@/lib/draft";
+import { cn } from "@/lib/utils";
 import { GifPicker } from "./gif-picker";
 import {
   type ComposerAttachment,
   type SelectedGiphyGif,
   uploadImageToR2,
 } from "./media-upload-helper";
+import { LimitRing } from "./limit-ring";
 import { MentionTextarea } from "./mention-textarea";
+import { SendPlane } from "./send-plane";
+
+const POST_MAX = 5_000;
 
 export interface ComposerTopicOption {
   id: string;
@@ -33,7 +38,7 @@ export interface ComposerTopicOption {
 export interface PostComposerProps {
   topics: readonly ComposerTopicOption[];
   defaultTopicSlug?: string;
-  onPublished: () => void;
+  onPublished: (postId: string) => void;
 }
 
 export function PostComposer({
@@ -144,7 +149,7 @@ export function PostComposer({
         allowExternalShare,
       });
 
-      if (!result.ok) {
+      if (!result.ok || !result.data) {
         setErrorMessage(
           result.error ?? "Não foi possível publicar agora."
         );
@@ -159,7 +164,7 @@ export function PostComposer({
       setBody("");
       setAttachments([]);
       setShowGifPicker(false);
-      onPublished();
+      onPublished(result.data.postId);
     } catch {
       setErrorMessage("Sem conexão. O post não saiu, mas o texto está aqui.");
     } finally {
@@ -181,7 +186,7 @@ export function PostComposer({
         placeholder="Conta pra gente. Fica entre nós."
         value={body}
         onValueChange={setBody}
-        maxLength={5000}
+        maxLength={POST_MAX}
         rows={4}
         autoFocus
         className="max-h-[45dvh] min-h-32 md:text-base"
@@ -192,7 +197,7 @@ export function PostComposer({
           {attachments.map((item, index) => (
             <div
               key={`${item.kind}-${index}-${item.previewUrl}`}
-              className="relative aspect-video overflow-hidden rounded-md border bg-muted"
+              className="pop-in relative aspect-video overflow-hidden rounded-md border bg-muted"
             >
               <Image
                 src={item.previewUrl}
@@ -293,6 +298,7 @@ export function PostComposer({
         </div>
 
         <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-end">
+          <LimitRing length={body.length} max={POST_MAX} />
           {attachments.length > 0 ? (
             <span className="font-mono text-[11px] text-muted-foreground">
               {attachments.length}/{maxFiles}
@@ -300,7 +306,10 @@ export function PostComposer({
           ) : null}
           <Button
             type="submit"
-            className="h-11 max-sm:flex-1"
+            className={cn(
+              "h-11 overflow-clip max-sm:flex-1",
+              isSubmitting && "disabled:opacity-100"
+            )}
             disabled={
               isSubmitting ||
               isUploading ||
@@ -308,11 +317,7 @@ export function PostComposer({
               (body.trim().length === 0 && attachments.length === 0)
             }
           >
-            {isSubmitting ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Send aria-hidden="true" />
-            )}
+            <SendPlane sending={isSubmitting} icon={Send} className="size-4" />
             Publicar
           </Button>
         </div>

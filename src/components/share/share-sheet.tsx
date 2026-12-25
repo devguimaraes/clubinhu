@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
+import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
 import { shareQuote } from "@/lib/share-quote";
 import { cn } from "@/lib/utils";
@@ -237,9 +238,7 @@ export function ShareSheet({
     if (rail && child) {
       rail.scrollTo({
         left: child.offsetLeft + child.offsetWidth / 2 - rail.clientWidth / 2,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
+        behavior: softScroll(),
       });
     }
   }
@@ -631,7 +630,7 @@ export function ShareSheet({
                 label={copied ? "Copiado" : "Copiar link"}
                 icon={
                   copied ? (
-                    <Check className="size-5" aria-hidden="true" />
+                    <Check className="check-draw size-5" aria-hidden="true" />
                   ) : (
                     <LinkIcon className="size-5" aria-hidden="true" />
                   )

@@ -390,6 +390,164 @@
     animation: reaction-float 1.8s var(--ease-exit) both;
   }
 
+  .like-off {
+    animation: like-off 0.3s ease-out;
+  }
+
+  .pop-in {
+    animation: pop-in 0.35s var(--ease-spring);
+  }
+
+  /* O visto se desenha na ordem em que a mao faria. */
+  .check-draw path {
+    stroke-dasharray: 23;
+    animation: check-draw 0.32s var(--ease-exit) backwards;
+  }
+
+  .plane-off {
+    animation: plane-off 0.4s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  }
+
+  .plane-in {
+    animation: plane-in 0.45s var(--ease-exit);
+  }
+
+  .plane-wait {
+    animation: overlay-in 0.2s 0.45s backwards;
+  }
+
+  .fold-icon path:last-child {
+    transform-origin: center;
+    transition: transform 0.26s var(--ease-exit);
+  }
+
+  .fold-icon.is-open path:last-child {
+    transform: scaleY(0);
+  }
+
+  .menu-pop {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+
+  .menu-pop[data-state="open"] {
+    animation: menu-pop 0.18s var(--ease-exit);
+  }
+
+  .menu-pop[data-state="closed"] {
+    animation: overlay-in 0.12s ease-in reverse;
+  }
+
+  .toast-card {
+    animation: toast-in 0.42s var(--ease-spring);
+  }
+
+  .toast-card[data-leaving="true"] {
+    opacity: 0;
+  }
+
+  /* Anda com o dedo por `--drag-y` e volta com folga. Ver `useDragAway`. */
+  .drag-away {
+    translate: 0 var(--drag-y, 0);
+    transition:
+      translate 0.3s var(--ease-exit),
+      opacity 0.18s;
+  }
+
+  .drag-away[data-dragging] {
+    transition: none;
+  }
+
+  /* Fundo do post: aceso enquanto abre e na chegada de um novo. */
+  .post-row:has([data-pending]),
+  .post-landed {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .post-row:has([data-pending])::before,
+  .post-landed::before {
+    content: "";
+    position: absolute;
+    inset: 0.25rem -0.75rem;
+    z-index: -1;
+    border-radius: 1rem;
+  }
+
+  .post-row:has([data-pending])::before {
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+    animation: overlay-in 0.15s;
+  }
+
+  .post-landed {
+    animation: drop-in 0.6s var(--ease-exit);
+  }
+
+  .post-landed::before {
+    animation: comment-highlight 2.4s ease-out;
+  }
+
+  .tab-label {
+    display: inline-grid;
+  }
+
+  .tab-label::after {
+    content: attr(data-label);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 700;
+  }
+
+  .tab-icon {
+    transition:
+      translate 0.35s var(--ease-spring),
+      scale 0.35s var(--ease-spring);
+  }
+
+  a:active > .tab-icon {
+    scale: 0.88;
+  }
+
+  a:has([data-pending]) > .tab-icon {
+    translate: 0 -3px;
+    scale: 1.14;
+  }
+
+  /* Nome do botao que so tem icone. O nome acessivel e o `aria-label`. */
+  @media (hover: hover) {
+    .tip {
+      position: relative;
+    }
+
+    .tip::after {
+      content: attr(data-tip) / "";
+      position: absolute;
+      bottom: calc(100% + 0.25rem);
+      left: 50%;
+      z-index: 10;
+      padding: 0.25rem 0.625rem;
+      border-radius: 0.5rem;
+      background: var(--foreground);
+      color: var(--background);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, 0.25rem) scale(0.9);
+      transition:
+        opacity 0.12s,
+        transform 0.2s var(--ease-spring);
+    }
+
+    .tip:hover::after,
+    .tip:focus-visible::after {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      transition-delay: 0.35s;
+    }
+  }
+
   .overlay-fade[data-state="open"] {
     animation: overlay-in 0.2s ease-out;
   }
@@ -555,6 +713,57 @@
   }
 }
 
+@keyframes like-off {
+  45% {
+    transform: scale(0.7);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: -23;
+  }
+}
+
+@keyframes plane-off {
+  30% {
+    opacity: 1;
+    transform: translate(-12%, 6%) rotate(-6deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(170%, -120%) rotate(-24deg);
+  }
+}
+
+@keyframes plane-in {
+  from {
+    opacity: 0;
+    transform: translate(-160%, 60%) rotate(-16deg);
+  }
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
+  }
+}
+
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -565,6 +774,84 @@
   from {
     opacity: 0;
     transform: translateY(24px);
+  }
+}
+
+/*
+ * Onde estou, na navegacao. O item tocado assume na hora (`LinkPending`) e o
+ * antigo apaga. Fora das camadas, para valer sobre as classes do Tailwind.
+ */
+.glide:has([data-pending]) [aria-current]:not(:has([data-pending])) {
+  background-color: transparent;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+/*
+ * A marca escorrega ate o item com ancoras de CSS: a borda da frente chega
+ * antes, e ela estica. Navegador sem ancoras fica com a marca de cada item.
+ */
+@supports (anchor-name: --here) {
+  .glide-line,
+  .glide-pill {
+    anchor-scope: --here;
+  }
+
+  .glide-line [aria-current],
+  .glide-pill [aria-current],
+  .glide-line a:has([data-pending]),
+  .glide-pill a:has([data-pending]) {
+    anchor-name: --here;
+  }
+
+  .glide:has([data-pending]) [aria-current]:not(:has([data-pending])) {
+    anchor-name: none;
+  }
+
+  .glide-line:has([aria-current], [data-pending])::after,
+  .glide-pill:has([aria-current], [data-pending])::before {
+    content: "";
+    position: absolute;
+    position-anchor: --here;
+    pointer-events: none;
+  }
+
+  .glide-line::after {
+    right: anchor(right);
+    bottom: 0;
+    left: anchor(left);
+    height: 3px;
+    border-radius: 9999px 9999px 0 0;
+    background: var(--primary);
+    transition:
+      left 0.26s var(--ease-exit),
+      right 0.5s var(--ease-exit);
+  }
+
+  .glide-line:has([aria-current] ~ a [data-pending])::after {
+    transition-duration: 0.5s, 0.26s;
+  }
+
+  .glide-line > a::after {
+    display: none;
+  }
+
+  .glide-pill::before {
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    z-index: -1;
+    border-radius: var(--radius-xl);
+    background: var(--accent);
+    transition:
+      top 0.34s var(--ease-exit),
+      bottom 0.34s var(--ease-exit);
+  }
+
+  .glide-pill a[aria-current],
+  .glide-pill a:has([data-pending]) {
+    background: none;
   }
 }
 
@@ -684,8 +971,30 @@
   .stamp-thump,
   .save-pop,
   .overlay-fade,
-  .sheet-rise {
+  .sheet-rise,
+  .like-off,
+  .pop-in,
+  .check-draw path,
+  .plane-off,
+  .plane-in,
+  .menu-pop,
+  .toast-card,
+  .post-landed {
     animation: none !important;
+  }
+
+  .drag-away,
+  .fold-icon path:last-child,
+  .tab-icon,
+  .tip::after,
+  .glide-line::after,
+  .glide-pill::before {
+    transition: none !important;
+  }
+
+  /* Sem o voo, o aviao some e fica so o indicador de espera. */
+  .plane-off {
+    opacity: 0;
   }
 
   .collapse-rows,

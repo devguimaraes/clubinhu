@@ -67,7 +67,8 @@ export function LikeButton({
           className={cn(
             "like-heart relative",
             size === "sm" ? "size-4" : "size-[1.125rem]",
-            liked && "fill-current"
+            liked && "fill-current",
+            !liked && direction === "down" && "like-off"
           )}
         />
       </span>

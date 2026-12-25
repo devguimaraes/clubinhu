@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Eyes, Mascot } from "@/components/brand";
 import { EmptyState } from "@/components/club/empty-state";
 import { PageTitle } from "@/components/club/page-title";

@@ -155,11 +155,7 @@ export async function requireUser(
   };
 }
 
-export async function requireMember(
-  input: GuardInput
-): Promise<AuthSessionContext> {
-  const ctx = await requireUser(input);
-
+export function assertMember(ctx: AuthSessionContext): AuthSessionContext {
   if (ctx.suspensionReason !== null) {
     throw new IdentityError(
       "SUSPENDED",
@@ -172,10 +168,8 @@ export async function requireMember(
   return ctx;
 }
 
-export async function requireAdmin(
-  input: GuardInput
-): Promise<AuthSessionContext> {
-  const ctx = await requireMember(input);
+export function assertAdmin(ctx: AuthSessionContext): AuthSessionContext {
+  assertMember(ctx);
 
   if (ctx.user.role !== "admin") {
     throw new IdentityError(
@@ -186,4 +180,16 @@ export async function requireAdmin(
   }
 
   return ctx;
+}
+
+export async function requireMember(
+  input: GuardInput
+): Promise<AuthSessionContext> {
+  return assertMember(await requireUser(input));
+}
+
+export async function requireAdmin(
+  input: GuardInput
+): Promise<AuthSessionContext> {
+  return assertAdmin(await requireUser(input));
 }

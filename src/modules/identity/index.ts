@@ -3,6 +3,8 @@ export {
   getActiveSuspension,
   hasActiveMembership,
   requireAdmin,
+  assertAdmin,
+  assertMember,
   requireMember,
   requireUser,
   type AuthenticatedSession,

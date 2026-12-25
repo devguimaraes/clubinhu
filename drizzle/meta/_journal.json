@@ -43,6 +43,13 @@
       "when": 1798174434278,
       "tag": "0005_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798175981602,
+      "tag": "0006_profiles_created_index",
+      "breakpoints": true
     }
   ]
 }

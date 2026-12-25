@@ -1,11 +1,11 @@
-import { and, asc, eq, lt, or } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, or } from "drizzle-orm";
 import type { Database } from "@/db";
 import { mediaAssets } from "@/db/schema";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 
 export const DEFAULT_ORPHAN_MEDIA_TTL_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_OUTBOX_BATCH_SIZE = 100;
-const MAX_OUTBOX_BATCH_SIZE = 500;
+/** O D1 aceita ate 100 parametros por consulta, e a lista de ids usa quase todos. */
+const MAX_OUTBOX_BATCH_SIZE = 90;
 
 export interface CleanupPendingMediaOptions {
   now?: Date;
@@ -32,7 +32,7 @@ export async function cleanupPendingMedia(
   const batchSize = Math.max(
     1,
     Math.min(
-      Math.floor(options.batchSize ?? DEFAULT_OUTBOX_BATCH_SIZE),
+      Math.floor(options.batchSize ?? MAX_OUTBOX_BATCH_SIZE),
       MAX_OUTBOX_BATCH_SIZE
     )
   );
@@ -58,83 +58,72 @@ export async function cleanupPendingMedia(
     .orderBy(asc(mediaAssets.createdAt))
     .limit(batchSize);
 
-  let orphansMarkedCount = 0;
-  let deletedR2Count = 0;
-  let deletedGiphyCount = 0;
-  let failedR2Count = 0;
-
-  for (const asset of candidates) {
-    // Promove orfaos 'pending' para 'pending_delete' de forma condicional antes de apagar no R2,
-    // evitando corrida com um request concorrente que acabou de anexar a midia.
-    if (asset.status === "pending") {
-      const marked = await db
-        .update(mediaAssets)
-        .set({
-          status: "pending_delete",
-          ownerUserId: null,
-          postId: null,
-          commentId: null,
-        })
-        .where(
-          and(
-            eq(mediaAssets.id, asset.id),
-            eq(mediaAssets.status, "pending"),
-            lt(mediaAssets.createdAt, orphanCutoff)
+  // Promove orfaos 'pending' para 'pending_delete' de forma condicional antes de apagar no R2,
+  // evitando corrida com um request concorrente que acabou de anexar a midia.
+  const orphanIds = candidates
+    .filter((asset) => asset.status === "pending")
+    .map((asset) => asset.id);
+  const marked =
+    orphanIds.length === 0
+      ? []
+      : await db
+          .update(mediaAssets)
+          .set({
+            status: "pending_delete",
+            ownerUserId: null,
+            postId: null,
+            commentId: null,
+          })
+          .where(
+            and(
+              inArray(mediaAssets.id, orphanIds),
+              eq(mediaAssets.status, "pending"),
+              lt(mediaAssets.createdAt, orphanCutoff)
+            )
           )
-        )
-        .returning({ id: mediaAssets.id });
+          .returning({ id: mediaAssets.id });
+  const markedIds = new Set(marked.map((row) => row.id));
 
-      if (marked.length === 0) {
+  let failedR2Count = 0;
+  const removableIds: string[] = [];
+  for (const asset of candidates) {
+    if (asset.status === "pending" && !markedIds.has(asset.id)) {
+      continue;
+    }
+    if (asset.source === "r2") {
+      if (!asset.storageKey) {
         continue;
       }
-      orphansMarkedCount += 1;
-    }
-
-    if (asset.source === "giphy") {
-      const removed = await db
-        .delete(mediaAssets)
-        .where(
-          and(
-            eq(mediaAssets.id, asset.id),
-            eq(mediaAssets.status, "pending_delete")
-          )
-        )
-        .returning({ id: mediaAssets.id });
-      if (removed.length > 0) {
-        deletedGiphyCount += 1;
+      try {
+        await mediaStorage.deleteObject(asset.storageKey);
+      } catch {
+        // Mantem status='pending_delete' para nova tentativa no proximo Cron (idempotente).
+        failedR2Count += 1;
+        continue;
       }
-      continue;
     }
-
-    if (!asset.storageKey) {
-      continue;
-    }
-
-    try {
-      await mediaStorage.deleteObject(asset.storageKey);
-      const removed = await db
-        .delete(mediaAssets)
-        .where(
-          and(
-            eq(mediaAssets.id, asset.id),
-            eq(mediaAssets.status, "pending_delete")
-          )
-        )
-        .returning({ id: mediaAssets.id });
-      if (removed.length > 0) {
-        deletedR2Count += 1;
-      }
-    } catch {
-      // Mantem status='pending_delete' para nova tentativa no proximo Cron (idempotente).
-      failedR2Count += 1;
-    }
+    removableIds.push(asset.id);
   }
+
+  const removed =
+    removableIds.length === 0
+      ? []
+      : await db
+          .delete(mediaAssets)
+          .where(
+            and(
+              inArray(mediaAssets.id, removableIds),
+              eq(mediaAssets.status, "pending_delete")
+            )
+          )
+          .returning({ source: mediaAssets.source });
+  const deletedR2Count = removed.filter((row) => row.source === "r2").length;
 
   return {
     scannedCount: candidates.length,
-    orphansMarkedCount,
+    orphansMarkedCount: marked.length,
     deletedR2Count,
-    deletedGiphyCount,
+    deletedGiphyCount: removed.length - deletedR2Count,
     failedR2Count,
   };
 }

@@ -184,7 +184,8 @@ export async function listNotices(
           JOIN posts p ON p.id = c.post_id AND p.deleted_at IS NULL
           WHERE c.author_id = ${userId} AND c.deleted_at IS NULL
         ) t
-        JOIN likes l ON l.target_type = t.target_type AND l.target_id = t.target_id
+        -- CROSS JOIN prende a ordem: sem ele o banco percorre todas as curtidas.
+        CROSS JOIN likes l ON l.target_type = t.target_type AND l.target_id = t.target_id
         WHERE l.user_id <> ${userId} AND ${notSuspended("l.user_id")}
       ) g
       LEFT JOIN profiles pr ON pr.user_id = g.user_id

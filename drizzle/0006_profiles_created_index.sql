@@ -1,0 +1,1 @@
+CREATE INDEX `idx_profiles_created` ON `profiles` (`created_at`);

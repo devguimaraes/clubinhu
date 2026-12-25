@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Mascot } from "@/components/brand";
 import { ShareButton } from "@/components/share/share-button";
 import type { LiveSummary } from "@/lib/live-view";

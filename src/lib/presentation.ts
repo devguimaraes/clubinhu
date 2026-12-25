@@ -6,6 +6,7 @@ import type {
 } from "@/db/constants";
 import { mediaAssets } from "@/db/schema";
 import type { MentionRef } from "@/lib/mentions";
+import { RateLimitError } from "@/lib/rate-limit";
 import type { RuntimeContext } from "@/lib/runtime";
 import {
   CommunityError,
@@ -111,7 +112,8 @@ export function getActionErrorMessage(
     error instanceof CommunityError ||
     error instanceof LiveError ||
     error instanceof MediaError ||
-    error instanceof ModerationError
+    error instanceof ModerationError ||
+    error instanceof RateLimitError
   ) {
     return error.message;
   }

@@ -396,6 +396,17 @@ describe("community module", () => {
       expect(page2.items.map((p) => p.id)).toEqual([p2.id]);
       expect(page2.nextCursor).toBeNull();
 
+      // Uma por vez: a virada do fixado para o resto nao pula nem repete.
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listFeedPosts(db, { limit: 1, cursor });
+        seen.push(...page.items.map((p) => p.id));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor && seen.length < 10);
+      expect(seen).toEqual([p1.id, p3.id, p2.id]);
+      expect(await countNewPostsSince(db, base)).toBe(3);
+
       // Mais comentados: ignora fixado e comentario apagado; empate vai para o mais novo.
       for (const body of ["um", "dois"]) {
         await createComment(db, "bob", { postId: p2.id, body });

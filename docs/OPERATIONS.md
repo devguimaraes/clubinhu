@@ -136,7 +136,8 @@ Secrets necessários no repositório GitHub (**Settings -> Secrets and variables
 
 - **CSP dinâmico com nonce:** gerado por request em [src/proxy.ts](../src/proxy.ts) (`script-src 'self' 'nonce-...' 'strict-dynamic'`), propagado ao `ThemeProvider` e aplicado também em redirects `307`.
 - **Headers de segurança:** `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
-- **Rate limiting distribuído:** tabela `rate_limits` no D1 com upsert atômico (30 req/min por usuário em `/api/gifs/search`), limpa diariamente pelo Cron Trigger.
+- **Rate limiting distribuído:** tabela `rate_limits` no D1 com upsert atômico e limpa diariamente pelo Cron Trigger. Login, cadastro e reenvio de confirmação contam por IP (só o hash fica guardado); os valores estão em `rateLimit`, em [src/lib/auth.ts](../src/lib/auth.ts). Upload, post, comentário, denúncia e convite estão em `USAGE_LIMITS`, em [src/lib/rate-limit.ts](../src/lib/rate-limit.ts).
+- **Tokens do Google:** cifrados no D1 (`encryptOAuthTokens`). Quem entrou antes disso passa a ter o token cifrado no próximo login.
 - **Autorização direta no D1:** guards `requireUser`, `requireMember` e `requireAdmin` consultam papel e `Suspension` direto no D1 (imunes ao `cookieCache`).
 - **Auditoria e LGPD:** `access_logs` append-only mantidos por 180 dias antes do expurgo automático; exclusão de conta remove conteúdo e agenda exclusão dos objetos no R2 via outbox.
 
@@ -148,3 +149,20 @@ Secrets necessários no repositório GitHub (**Settings -> Secrets and variables
 4. Use **Encerrar** ao terminar. A gravação e a conversa ficam em `/lives`.
 
 O vídeo não listado abre para qualquer pessoa que tenha o link do YouTube. A restrição a membros vale para a sala e para o chat.
+
+## 9. Consumo no plano gratuito da Cloudflare
+
+| Recurso | Limite gratuito | O que acontece ao passar |
+|---|---|---|
+| Chamadas ao Worker | 100 mil por dia | O site inteiro para até 00:00 UTC (21h em Brasília) |
+| CPU por chamada | 10 ms, com alguma tolerância | Erro 1102 naquela página |
+| Leituras no D1 | 5 milhões de linhas por dia | As consultas falham até 00:00 UTC |
+| Armazenamento no R2 | 10 GB por mês | **Cobra** o excedente |
+
+Regras que seguram o consumo:
+
+- Use `@/components/link`, nunca `next/link`: o prefetch transformava uma visita ao feed em mais de 30 chamadas. O lint barra.
+- Leituras periódicas só com a aba visível: avisos e posts novos a cada 60 s, sala da live a cada 8 s.
+- Consulta nova no feed, nos avisos ou no layout: confira o plano com `EXPLAIN QUERY PLAN`. `SCAN` em `posts`, `likes` ou `comments` cresce com o clube.
+
+Acompanhe em **Workers & Pages > clubinhu > Metrics** (chamadas, tempo de CPU e erros) e em **D1 > clubinhu-db > Metrics** (linhas lidas).

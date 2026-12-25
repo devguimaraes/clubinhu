@@ -491,6 +491,22 @@ describe("identity module", () => {
       expect(created?.invitedByInvitationId).toBeNull();
     });
 
+    it("shares the login attempt counter between Worker isolates", async () => {
+      const newIsolate = () =>
+        createAuth({
+          db,
+          env: TEST_ENV,
+          emailSender: new InMemoryEmailSender(),
+        }).options.rateLimit.customStorage;
+      const rule = { window: 60, max: 2 };
+
+      expect((await newIsolate().consume("ip|/x", rule)).allowed).toBe(true);
+      expect((await newIsolate().consume("ip|/x", rule)).allowed).toBe(true);
+      const blocked = await newIsolate().consume("ip|/x", rule);
+      expect(blocked.allowed).toBe(false);
+      expect(blocked.retryAfter).toBeGreaterThan(0);
+    });
+
     it("blocks OAuth user creation without invitation in invite_only mode", async () => {
       const emailSender = new InMemoryEmailSender();
       const auth = createAuth({ db, env: TEST_ENV, emailSender });

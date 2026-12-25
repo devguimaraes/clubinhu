@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import {
   type CSSProperties,
   type FormEvent,
@@ -22,7 +22,8 @@ import { useToast } from "@/components/club/toast";
 import { Input } from "@/components/ui/input";
 import type { LiveStatus } from "@/db/constants";
 
-const POLL_MS = 4_000;
+/** Cada leitura e uma chamada ao Worker por pessoa na sala (ADR-0011). */
+const POLL_MS = 8_000;
 const FLUSH_MS = 700;
 const FLOAT_MS = 1_800;
 const MAX_FLOATS = 6;

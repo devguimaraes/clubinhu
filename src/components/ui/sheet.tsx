@@ -29,6 +29,15 @@ function SheetContent({
             "sheet-rise pointer-events-auto max-h-[88dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-popover px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-popover-foreground outline-none sm:max-w-md sm:rounded-3xl",
             className
           )}
+          onEscapeKeyDown={(event) => {
+            // Esc fecha primeiro a lista de @, depois a folha.
+            if (
+              event.target instanceof HTMLElement &&
+              event.target.dataset.mentioning === "true"
+            ) {
+              event.preventDefault();
+            }
+          }}
           {...props}
         >
           <div className="mb-2 flex items-center justify-between">

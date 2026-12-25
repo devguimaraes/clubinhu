@@ -44,6 +44,7 @@ function noticeHref(notice: Notice): string {
   switch (notice.kind) {
     case "reply":
       return `/posts/${notice.postId}?conversa=${notice.commentId}`;
+    case "mention":
     case "like":
       return notice.commentId
         ? `/posts/${notice.postId}?conversa=${notice.commentId}`
@@ -63,6 +64,13 @@ function noticeText(notice: Notice): ReactNode {
           <strong>{notice.actor.name}</strong>{" "}
           {notice.toComment ? "respondeu você: " : "comentou no seu post: "}
           {excerpt(notice.excerpt, "mandou uma imagem.")}
+        </>
+      );
+    case "mention":
+      return (
+        <>
+          <strong>{notice.actor.name}</strong> mencionou você:{" "}
+          {excerpt(notice.excerpt, "em um post.")}
         </>
       );
     case "like":
@@ -125,7 +133,7 @@ function NoticeFace({
       </span>
     );
   }
-  const actor = notice.kind === "reply" ? notice.actor : notice.actors[0];
+  const actor = notice.kind === "like" ? notice.actors[0] : notice.actor;
   return (
     <MemberAvatar
       author={{
@@ -149,7 +157,7 @@ export default async function NoticesPage() {
   const avatars = await resolveAvatarUrls(
     runtime,
     notices.flatMap((notice) =>
-      notice.kind === "reply"
+      notice.kind === "reply" || notice.kind === "mention"
         ? [notice.actor.avatarMediaId]
         : notice.kind === "like"
           ? [notice.actors[0]?.avatarMediaId]
@@ -213,7 +221,7 @@ export default async function NoticesPage() {
         <EmptyState
           mascot="pauta"
           title="Nada por aqui."
-          text="Quando alguém responder você, o Pauta avisa."
+          text="Quando alguém responder ou mencionar você, o Pauta avisa."
         />
       ) : null}
     </div>

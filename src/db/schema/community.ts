@@ -145,6 +145,32 @@ export const likes = sqliteTable(
   ]
 );
 
+// O @ fica como foi escrito: se a pessoa troca de @, o link antigo segue nela.
+export const mentions = sqliteTable(
+  "mentions",
+  {
+    // `alvo:pessoa`, para nunca repetir a mesma mencao.
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: text("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    // Nulo quando a mencao esta no proprio Post.
+    commentId: text("comment_id").references(() => comments.id, {
+      onDelete: "cascade",
+    }),
+    handle: text("handle").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("idx_mentions_user_created").on(table.userId, desc(table.createdAt)),
+    index("idx_mentions_post").on(table.postId, table.commentId),
+    index("idx_mentions_comment").on(table.commentId),
+  ]
+);
+
 export const savedPosts = sqliteTable(
   "saved_posts",
   {

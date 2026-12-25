@@ -29,7 +29,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Textarea } from "@/components/ui/textarea";
 import { countReplies, findComment } from "@/lib/comment-tree";
 import type { ClientCommentNode } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
@@ -42,6 +41,8 @@ import {
   useLike,
 } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
+import { MentionText } from "./mention-text";
+import { MentionTextarea } from "./mention-textarea";
 import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
 import { useToast } from "./toast";
@@ -297,10 +298,10 @@ function CommentNode({
             </p>
           ) : isEditing ? (
             <form onSubmit={handleSaveEdit} className="space-y-2 py-2">
-              <Textarea
+              <MentionTextarea
                 aria-label="Editar comentário"
                 value={editBody}
-                onChange={(event) => setEditBody(event.target.value)}
+                onValueChange={setEditBody}
                 maxLength={3000}
                 rows={2}
                 required={node.media === null}
@@ -324,7 +325,7 @@ function CommentNode({
             <>
               {node.body ? (
                 <p className="mt-0.5 text-[0.9375rem] leading-normal break-words whitespace-pre-wrap">
-                  {node.body}
+                  <MentionText text={node.body} mentions={node.mentions} />
                 </p>
               ) : null}
               {node.media ? (

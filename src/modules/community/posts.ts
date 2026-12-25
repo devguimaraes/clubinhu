@@ -31,10 +31,12 @@ import {
   savedPosts,
   topics,
 } from "@/db/schema";
+import type { MentionRef } from "@/lib/mentions";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 import { MediaError } from "@/modules/media/errors";
 import { verifyUploadedR2Asset } from "@/modules/media/validation";
 import { CommunityError } from "./errors";
+import { loadPostMentions, mentionStatements } from "./mentions";
 import {
   extractFirstHttpUrl,
   type FetchLinkPreviewOptions,
@@ -159,6 +161,7 @@ export interface PostView {
     name: string;
   };
   body: string;
+  mentions: MentionRef[];
   /** O autor liberou o texto para fora do Club. */
   allowExternalShare: boolean;
   pinnedAt: Date | null;
@@ -270,7 +273,7 @@ export async function hydratePosts(
 
   const idList = [...postIds];
 
-  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows, viewerSavedRows] =
+  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows, viewerSavedRows, mentionsByPost] =
     await Promise.all([
       db
         .select({
@@ -367,6 +370,7 @@ export async function hydratePosts(
               )
             )
         : Promise.resolve([]),
+      loadPostMentions(db, idList),
     ]);
 
   const mediaByPost = new Map<string, PostMediaItem[]>();
@@ -440,6 +444,7 @@ export async function hydratePosts(
         name: row.topicName,
       },
       body: row.body,
+      mentions: mentionsByPost.get(row.id) ?? [],
       allowExternalShare: row.allowExternalShare,
       pinnedAt: row.pinnedAt,
       editedAt: row.editedAt,
@@ -580,6 +585,13 @@ export async function createPost(
     );
   });
 
+  // Por ultimo: a conferencia das midias usa a posicao no lote.
+  batchStatements.push(
+    ...(await mentionStatements(db, { postId, commentId: null }, body, now, {
+      isNew: true,
+    }))
+  );
+
   const [first, ...rest] = batchStatements;
   if (!first) {
     throw new Error("Failed to build post batch");
@@ -686,14 +698,22 @@ export async function updatePost(
     }
   }
 
-  await db
-    .update(posts)
-    .set({
-      body: parsed.data.body,
-      editedAt: now,
-      updatedAt: now,
-    })
-    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)));
+  await db.batch([
+    db
+      .update(posts)
+      .set({
+        body: parsed.data.body,
+        editedAt: now,
+        updatedAt: now,
+      })
+      .where(and(eq(posts.id, postId), isNull(posts.deletedAt))),
+    ...(await mentionStatements(
+      db,
+      { postId, commentId: null },
+      parsed.data.body,
+      now
+    )),
+  ]);
 
   const updated = await getPostById(db, postId, userId);
   if (!updated) {

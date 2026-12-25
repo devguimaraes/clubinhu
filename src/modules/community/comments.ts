@@ -2,11 +2,20 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 import type { Database } from "@/db";
-import { comments, likes, mediaAssets, posts, profiles } from "@/db/schema";
+import {
+  comments,
+  likes,
+  mediaAssets,
+  mentions,
+  posts,
+  profiles,
+} from "@/db/schema";
+import type { MentionRef } from "@/lib/mentions";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 import { MediaError } from "@/modules/media/errors";
 import { verifyUploadedR2Asset } from "@/modules/media/validation";
 import { CommunityError } from "./errors";
+import { loadCommentMentions, mentionStatements } from "./mentions";
 import type { PostMediaItem } from "./posts";
 import type { CommunityActor } from "./topics";
 
@@ -61,6 +70,7 @@ export interface CommentTreeNode {
   rootCommentId: string | null;
   depth: number;
   body: string;
+  mentions: MentionRef[];
   isDeleted: boolean;
   editedAt: Date | null;
   deletedAt: Date | null;
@@ -220,6 +230,13 @@ export async function createComment(
     );
   }
 
+  // Por ultimo: a conferencia da midia usa a posicao no lote.
+  statements.push(
+    ...(await mentionStatements(db, { postId, commentId }, body, now, {
+      isNew: true,
+    }))
+  );
+
   const [first, ...rest] = statements;
   if (!first) {
     throw new Error("Failed to build comment batch");
@@ -282,6 +299,7 @@ export async function createComment(
     rootCommentId,
     depth,
     body,
+    mentions: (await loadCommentMentions(db, postId)).get(commentId) ?? [],
     isDeleted: false,
     editedAt: null,
     deletedAt: null,
@@ -328,7 +346,7 @@ export async function listCommentTree(
 
   const commentIds = rows.map((row) => row.id);
 
-  const [mediaRows, likeCountRows, viewerLikeRows] = await Promise.all([
+  const [mediaRows, likeCountRows, viewerLikeRows, mentionsByComment] = await Promise.all([
     db
       .select({
         id: mediaAssets.id,
@@ -375,6 +393,7 @@ export async function listCommentTree(
             )
           )
       : Promise.resolve([]),
+    loadCommentMentions(db, postId),
   ]);
 
   const mediaByComment = new Map<string, PostMediaItem>();
@@ -420,6 +439,7 @@ export async function listCommentTree(
       rootCommentId: row.rootCommentId,
       depth: row.depth,
       body: isDeleted ? "" : row.body,
+      mentions: isDeleted ? [] : (mentionsByComment.get(row.id) ?? []),
       isDeleted,
       editedAt: isDeleted ? null : row.editedAt,
       deletedAt: row.deletedAt,
@@ -470,6 +490,7 @@ export async function updateComment(
   const [existing] = await db
     .select({
       id: comments.id,
+      postId: comments.postId,
       authorId: comments.authorId,
       deletedAt: comments.deletedAt,
     })
@@ -509,14 +530,22 @@ export async function updateComment(
     }
   }
 
-  await db
-    .update(comments)
-    .set({
-      body: parsed.data.body,
-      editedAt: now,
-      updatedAt: now,
-    })
-    .where(and(eq(comments.id, commentId), isNull(comments.deletedAt)));
+  await db.batch([
+    db
+      .update(comments)
+      .set({
+        body: parsed.data.body,
+        editedAt: now,
+        updatedAt: now,
+      })
+      .where(and(eq(comments.id, commentId), isNull(comments.deletedAt))),
+    ...(await mentionStatements(
+      db,
+      { postId: existing.postId, commentId },
+      parsed.data.body,
+      now
+    )),
+  ]);
 
   return { id: commentId, body: parsed.data.body, editedAt: now };
 }
@@ -585,7 +614,8 @@ export async function deleteComment(
       .delete(likes)
       .where(
         and(eq(likes.targetType, "comment"), eq(likes.targetId, commentId))
-      )
+      ),
+    db.delete(mentions).where(eq(mentions.commentId, commentId))
   );
 
   if (hasChildren) {

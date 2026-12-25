@@ -5,6 +5,7 @@ import {
   createLocalInvitation,
   promoteLocalUserToAdmin,
   seedLocalOpenReport,
+  seedLocalMember,
   seedLocalReply,
   verifyLocalUserEmail,
 } from "./helpers/d1-local";
@@ -322,8 +323,37 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(page).toHaveURL(/aba=salvos/);
     await expect(page.getByText(postBody)).toBeVisible();
 
+    // Mencao: sugestao pelo teclado e pelo toque, e link para o perfil
+    const mentioned = seedLocalMember("Lia Mota");
+    await page.goto(new URL(publicPath, page.url()).toString());
+    const commentField = page.getByRole("textbox", { name: "Comentário" });
+    await commentField.pressSequentially(`Chama a @${mentioned.slice(0, 6)}`);
+    const suggestion = page
+      .getByRole("listbox", { name: "Mencionar" })
+      .getByRole("option", { name: new RegExp(`@${mentioned}`) });
+    await expect(suggestion).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-mencao.png"),
+    });
+    await commentField.press("Escape");
+    await expect(suggestion).toBeHidden();
+    await commentField.fill("");
+    await commentField.pressSequentially(`Chama a @${mentioned.slice(0, 6)}`);
+    await suggestion.click();
+    await expect(commentField).toHaveValue(`Chama a @${mentioned} `);
+    await expect(commentField).toBeFocused();
+    await commentField.pressSequentially("pra conversa");
+    await page.getByRole("button", { name: "Comentar", exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: `@${mentioned}` })
+    ).toHaveAttribute("href", `/membros/${mentioned}`);
+
     // Aviso de resposta, que deixa de ser novo depois de visto
-    seedLocalReply({ postBodySnippet: uniqueKeyword, body: "Vou roubar essa." });
+    seedLocalReply({
+      postBodySnippet: uniqueKeyword,
+      body: "Vou roubar essa.",
+      mentionHandle: handle,
+    });
     let seenRequests = 0;
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().includes("/avisos")) {
@@ -333,6 +363,9 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.goto("/avisos");
     await expect(page.getByRole("heading", { name: "Novos" })).toBeVisible();
     await expect(page.getByText(/comentou no seu post: “Vou roubar essa.”/)).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /mencionou você: “Vem ver, @/ })
+    ).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-avisos.png"),
       fullPage: true,

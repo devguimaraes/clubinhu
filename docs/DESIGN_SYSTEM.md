@@ -62,6 +62,7 @@ As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por me
 | Novo comentário | Entra na posição e fica destacado | 2,4 s |
 | Compartilhar | Card animado de 6 s em 9:16; só o card escolhido se mexe | loop |
 | Salvar post | O marcador dá um pulo e preenche. Aviso "Salvo no seu perfil." | 450 ms |
+| Aviso novo | Com a aba aberta, o app confere a cada minuto e mostra "Você tem 1 aviso novo." | 4 s |
 | Reagir na live | Olhos felizes ou apaixonados sobem ao lado do chat, para todo mundo na sala | 1,8 s |
 | Carteirinha no convite | Cai na tela e assenta torta | 750 ms |
 | Carimbo | Desce grande e bate na carteirinha | 450 ms |

@@ -8,6 +8,7 @@ import {
   liveChatMessages,
   liveReminders,
   mediaAssets,
+  mentions,
   posts,
   profiles,
   reports,
@@ -66,6 +67,7 @@ export interface UserDataExport {
   savedPosts: (typeof savedPosts.$inferSelect)[];
   liveReminders: (typeof liveReminders.$inferSelect)[];
   liveChatMessages: (typeof liveChatMessages.$inferSelect)[];
+  mentions: (typeof mentions.$inferSelect)[];
   waitlistEntry: { name: string; email: string; createdAt: Date } | null;
 }
 
@@ -115,6 +117,7 @@ export async function exportUserData(
     savedRows,
     reminderRows,
     chatRows,
+    mentionRows,
   ] = await Promise.all([
       db
         .select()
@@ -159,6 +162,7 @@ export async function exportUserData(
         .select()
         .from(liveChatMessages)
         .where(eq(liveChatMessages.authorId, userId)),
+      db.select().from(mentions).where(eq(mentions.userId, userId)),
     ]);
 
   return {
@@ -173,6 +177,7 @@ export async function exportUserData(
     savedPosts: savedRows,
     liveReminders: reminderRows,
     liveChatMessages: chatRows,
+    mentions: mentionRows,
     waitlistEntry: waitlistRows[0] ?? null,
   };
 }
@@ -409,7 +414,8 @@ export async function deleteUserAccountLgpd(
           deletedAt: now,
           updatedAt: now,
         })
-        .where(inArray(comments.id, chunk))
+        .where(inArray(comments.id, chunk)),
+      db.delete(mentions).where(inArray(mentions.commentId, chunk))
     );
   }
 
@@ -458,7 +464,7 @@ export async function deleteUserAccountLgpd(
   batchStatements.push(db.delete(posts).where(eq(posts.authorId, userId)));
   batchStatements.push(db.delete(sessions).where(eq(sessions.userId, userId)));
   batchStatements.push(db.delete(accounts).where(eq(accounts.userId, userId)));
-  // Salvos, lembretes e mensagens de live saem em cascata com o User.
+  // Salvos, mencoes, lembretes e mensagens de live saem em cascata com o User.
   // Nao toca em access_logs (retencao legal de 6 meses).
   batchStatements.push(db.delete(users).where(eq(users.id, userId)));
 

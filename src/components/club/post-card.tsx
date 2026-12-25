@@ -33,13 +33,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Textarea } from "@/components/ui/textarea";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import type { ClientPostView } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LikeButton, pillClasses, useLike } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
+import { MentionText } from "./mention-text";
+import { MentionTextarea } from "./mention-textarea";
 import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
 import { useToast } from "./toast";
@@ -331,10 +332,10 @@ export function PostCard({
 
         {isEditing ? (
           <form onSubmit={handleSaveEdit} className="mt-2 space-y-2">
-            <Textarea
+            <MentionTextarea
               aria-label="Editar post"
               value={editBody}
-              onChange={(event) => setEditBody(event.target.value)}
+              onValueChange={setEditBody}
               maxLength={5000}
               rows={4}
               required={post.media.length === 0}
@@ -357,8 +358,20 @@ export function PostCard({
         ) : post.body ? (
           isDetailView ? (
             <p className="mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">
-              {post.body}
+              <MentionText text={post.body} mentions={post.mentions} />
             </p>
+          ) : post.mentions.length > 0 ? (
+            // Link nao pode ficar dentro de link: o do post vai por baixo.
+            <div className="relative mt-1.5">
+              <Link
+                href={postHref}
+                aria-label={`Abrir post de ${authorLabel}`}
+                className="absolute inset-0 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              />
+              <p className="pointer-events-none relative leading-normal break-words whitespace-pre-wrap">
+                <MentionText text={post.body} mentions={post.mentions} />
+              </p>
+            </div>
           ) : (
             <Link
               href={postHref}

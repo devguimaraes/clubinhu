@@ -37,13 +37,14 @@ import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import type { ClientPostView } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "./confirm-dialog";
-import { LikeButton, pillClasses, useLike } from "./like-button";
+import { LikeButton, pillClasses } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
 import { MentionText } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
 import { useToast } from "./toast";
+import { useLike } from "./use-like";
 
 const DOUBLE_TAP_MS = 320;
 

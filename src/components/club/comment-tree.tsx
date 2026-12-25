@@ -34,18 +34,14 @@ import type { ClientCommentNode } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 import { CommentComposer, type ReplyTarget } from "./comment-composer";
 import { ConfirmDialog } from "./confirm-dialog";
-import {
-  LikeButton,
-  pillClasses,
-  smallPillClasses,
-  useLike,
-} from "./like-button";
+import { LikeButton, pillClasses, smallPillClasses } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
 import { MentionText } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
 import { useToast } from "./toast";
+import { useLike } from "./use-like";
 
 /** Niveis visiveis antes de "Ver mais". O CSS usa `md` como divisa. */
 const MOBILE_LEVELS = 3;

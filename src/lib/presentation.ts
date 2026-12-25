@@ -1,5 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { AllowedImageMimeType, MediaSource } from "@/db/constants";
+import type {
+  AllowedImageMimeType,
+  MediaSource,
+  ProfileNiche,
+} from "@/db/constants";
 import { mediaAssets } from "@/db/schema";
 import type { RuntimeContext } from "@/lib/runtime";
 import {
@@ -10,6 +14,7 @@ import {
   type PostView,
 } from "@/modules/community";
 import { IdentityError, type PublicProfile } from "@/modules/identity";
+import { LiveError } from "@/modules/lives";
 import { getSignedMediaReadUrls, MediaError } from "@/modules/media";
 import { ModerationError } from "@/modules/moderation";
 
@@ -32,13 +37,14 @@ export interface ClientAuthorSummary {
 export interface ClientPostView {
   id: string;
   authorId: string;
-  author: ClientAuthorSummary;
+  author: ClientAuthorSummary & { niche: ProfileNiche | null };
   topic: {
     id: string;
     slug: string;
     name: string;
   };
   body: string;
+  allowExternalShare: boolean;
   pinnedAt: string | null;
   editedAt: string | null;
   createdAt: string;
@@ -48,6 +54,7 @@ export interface ClientPostView {
   likeCount: number;
   commentCount: number;
   likedByViewer: boolean;
+  savedByViewer: boolean;
 }
 
 export interface ClientCommentNode {
@@ -99,6 +106,7 @@ export function getActionErrorMessage(
   if (
     error instanceof IdentityError ||
     error instanceof CommunityError ||
+    error instanceof LiveError ||
     error instanceof MediaError ||
     error instanceof ModerationError
   ) {
@@ -143,7 +151,7 @@ export function formatDateTime(date: Date | string): string {
   }).format(value);
 }
 
-async function resolveAvatarUrls(
+export async function resolveAvatarUrls(
   runtime: Pick<RuntimeContext, "db" | "mediaStorage">,
   avatarMediaIds: readonly (string | null | undefined)[]
 ): Promise<Map<string, string>> {
@@ -271,12 +279,14 @@ export async function serializePostsForClient(
       author: {
         handle: post.author.handle,
         displayName: post.author.displayName,
+        niche: post.author.niche,
         avatarUrl: post.author.avatarMediaId
           ? (avatarUrlMap.get(post.author.avatarMediaId) ?? null)
           : null,
       },
       topic: post.topic,
       body: post.body,
+      allowExternalShare: post.allowExternalShare,
       pinnedAt: post.pinnedAt ? post.pinnedAt.toISOString() : null,
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
       createdAt: post.createdAt.toISOString(),
@@ -288,6 +298,7 @@ export async function serializePostsForClient(
       likeCount: post.likeCount,
       commentCount: post.commentCount,
       likedByViewer: post.likedByViewer,
+      savedByViewer: post.savedByViewer,
     };
   });
 }

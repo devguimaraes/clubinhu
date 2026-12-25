@@ -5,6 +5,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   isNull,
   lt,
   or,
@@ -17,6 +18,7 @@ import {
   type AllowedImageMimeType,
   type MediaSource,
   type MediaStatus,
+  type ProfileNiche,
   UPLOAD_LIMITS,
 } from "@/db/constants";
 import {
@@ -26,6 +28,7 @@ import {
   postLinkPreviews,
   posts,
   profiles,
+  savedPosts,
   topics,
 } from "@/db/schema";
 import type { MediaStorage } from "@/lib/seams/media-storage";
@@ -54,6 +57,7 @@ export const createPostInputSchema = z
         `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`
       )
       .default([]),
+    allowExternalShare: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
     const uniqueCount = new Set(data.mediaAssetIds).size;
@@ -88,10 +92,18 @@ export const feedCursorSchema = z.object({
   p: z.boolean(),
   t: z.number().int().nonnegative(),
   i: z.string().min(1).max(128),
+  /** Total de comentarios, so na ordem `commented`. */
+  c: z.number().int().nonnegative().optional(),
 });
+
+type FeedCursor = z.infer<typeof feedCursorSchema>;
+
+export const FEED_SORTS = ["recent", "commented"] as const;
+export type FeedSort = (typeof FEED_SORTS)[number];
 
 export const listFeedParamsSchema = z.object({
   topicSlug: z.string().trim().min(1).max(60).optional(),
+  sort: z.enum(FEED_SORTS).default("recent"),
   limit: z.number().int().min(1).max(50).default(20),
   cursor: z.string().trim().min(1).max(512).optional(),
 });
@@ -139,6 +151,7 @@ export interface PostView {
     handle: string | null;
     displayName: string | null;
     avatarMediaId: string | null;
+    niche: ProfileNiche | null;
   };
   topic: {
     id: string;
@@ -146,6 +159,8 @@ export interface PostView {
     name: string;
   };
   body: string;
+  /** O autor liberou o texto para fora do Club. */
+  allowExternalShare: boolean;
   pinnedAt: Date | null;
   editedAt: Date | null;
   createdAt: Date;
@@ -155,6 +170,7 @@ export interface PostView {
   likeCount: number;
   commentCount: number;
   likedByViewer: boolean;
+  savedByViewer: boolean;
 }
 
 export interface FeedPage {
@@ -201,11 +217,7 @@ export function sanitizeFtsQuery(raw: string): string | null {
   return tokens.length > 0 ? tokens.join(" ") : null;
 }
 
-function encodeFeedCursor(payload: {
-  p: boolean;
-  t: number;
-  i: string;
-}): string {
+function encodeFeedCursor(payload: FeedCursor): string {
   const json = JSON.stringify(payload);
   return btoa(json)
     .replaceAll("+", "-")
@@ -213,11 +225,7 @@ function encodeFeedCursor(payload: {
     .replace(/=+$/, "");
 }
 
-function decodeFeedCursor(raw: string): {
-  p: boolean;
-  t: number;
-  i: string;
-} {
+function decodeFeedCursor(raw: string): FeedCursor {
   try {
     const base64 = raw.replaceAll("-", "+").replaceAll("_", "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
@@ -236,14 +244,22 @@ function decodeFeedCursor(raw: string): {
   }
 }
 
-const AUTHOR_NOT_SUSPENDED_SQL = sql`NOT EXISTS (
+export const AUTHOR_NOT_SUSPENDED_SQL = sql`NOT EXISTS (
   SELECT 1
   FROM suspensions s
   WHERE s.user_id = ${posts.authorId}
     AND s.active = 1
 )`;
 
-async function hydratePosts(
+// Nome completo: na consulta de uma tabela so, o Drizzle escreve a coluna sem a tabela.
+const COMMENT_COUNT_SQL = sql<number>`(
+  SELECT count(*)
+  FROM comments c
+  WHERE c.post_id = "posts"."id"
+    AND c.deleted_at IS NULL
+)`;
+
+export async function hydratePosts(
   db: Database,
   postIds: readonly string[],
   viewerUserId?: string
@@ -254,7 +270,7 @@ async function hydratePosts(
 
   const idList = [...postIds];
 
-  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows] =
+  const [baseRows, mediaRows, previewRows, likeCountRows, commentCountRows, viewerLikeRows, viewerSavedRows] =
     await Promise.all([
       db
         .select({
@@ -263,10 +279,12 @@ async function hydratePosts(
           authorHandle: profiles.handle,
           authorDisplayName: profiles.displayName,
           authorAvatarMediaId: profiles.avatarMediaId,
+          authorNiche: profiles.niche,
           topicId: topics.id,
           topicSlug: topics.slug,
           topicName: topics.name,
           body: posts.body,
+          allowExternalShare: posts.allowExternalShare,
           pinnedAt: posts.pinnedAt,
           editedAt: posts.editedAt,
           createdAt: posts.createdAt,
@@ -338,6 +356,17 @@ async function hydratePosts(
               )
             )
         : Promise.resolve([]),
+      viewerUserId
+        ? db
+            .select({ postId: savedPosts.postId })
+            .from(savedPosts)
+            .where(
+              and(
+                eq(savedPosts.userId, viewerUserId),
+                inArray(savedPosts.postId, idList)
+              )
+            )
+        : Promise.resolve([]),
     ]);
 
   const mediaByPost = new Map<string, PostMediaItem[]>();
@@ -387,6 +416,7 @@ async function hydratePosts(
   }
 
   const viewerLikedSet = new Set(viewerLikeRows.map((row) => row.targetId));
+  const viewerSavedSet = new Set(viewerSavedRows.map((row) => row.postId));
   const rowById = new Map(baseRows.map((row) => [row.id, row]));
 
   const ordered: PostView[] = [];
@@ -402,6 +432,7 @@ async function hydratePosts(
         handle: row.authorHandle,
         displayName: row.authorDisplayName,
         avatarMediaId: row.authorAvatarMediaId,
+        niche: row.authorNiche,
       },
       topic: {
         id: row.topicId,
@@ -409,6 +440,7 @@ async function hydratePosts(
         name: row.topicName,
       },
       body: row.body,
+      allowExternalShare: row.allowExternalShare,
       pinnedAt: row.pinnedAt,
       editedAt: row.editedAt,
       createdAt: row.createdAt,
@@ -418,6 +450,7 @@ async function hydratePosts(
       likeCount: likeCounts.get(row.id) ?? 0,
       commentCount: commentCounts.get(row.id) ?? 0,
       likedByViewer: viewerLikedSet.has(row.id),
+      savedByViewer: viewerSavedSet.has(row.id),
     });
   }
 
@@ -440,7 +473,7 @@ export async function createPost(
     );
   }
 
-  const { topicId, body, mediaAssetIds } = parsed.data;
+  const { topicId, body, mediaAssetIds, allowExternalShare } = parsed.data;
 
   const [topicRow] = await db
     .select({ id: topics.id, archivedAt: topics.archivedAt })
@@ -518,6 +551,7 @@ export async function createPost(
       authorId: userId,
       topicId,
       body,
+      allowExternalShare,
       pinnedAt: null,
       editedAt: null,
       deletedAt: null,
@@ -752,6 +786,68 @@ export async function deletePost(
   return { deleted: true, markedMediaCount: allMediaIds.length };
 }
 
+/** So o autor decide se o texto do Post pode sair do Club. Nem Admin muda. */
+export async function setPostExternalShare(
+  db: Database,
+  userId: string,
+  postId: string,
+  allow: boolean,
+  now: Date = new Date()
+): Promise<void> {
+  const [updated] = await db
+    .update(posts)
+    .set({ allowExternalShare: allow, updatedAt: now })
+    .where(
+      and(
+        eq(posts.id, postId),
+        eq(posts.authorId, userId),
+        isNull(posts.deletedAt)
+      )
+    )
+    .returning({ id: posts.id });
+
+  if (!updated) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+}
+
+export interface PublicPostView {
+  topicName: string;
+  commentCount: number;
+  /** Nulo quando o autor nao liberou ou quando o Post so tem midia. */
+  shared: {
+    body: string;
+    authorName: string;
+    authorNiche: ProfileNiche | null;
+    /** Sorteia o avatar de olhos; nunca vai para o texto da pagina. */
+    avatarSeed: string;
+  } | null;
+}
+
+/** O que um Visitor pode ver de um Post. Midia e comentarios ficam no Club. */
+export async function getPublicPost(
+  db: Database,
+  postId: string
+): Promise<PublicPostView | null> {
+  const post = await getPostById(db, postId);
+  if (!post) {
+    return null;
+  }
+  return {
+    topicName: post.topic.name,
+    commentCount: post.commentCount,
+    shared:
+      post.allowExternalShare && post.body.length > 0
+        ? {
+            body: post.body,
+            authorName: post.author.displayName ?? "Membro",
+            authorNiche: post.author.niche,
+            avatarSeed: post.author.handle ?? post.authorId,
+          }
+        : null,
+  };
+}
+
 export async function setPostPinned(
   db: Database,
   actor: CommunityActor,
@@ -810,7 +906,7 @@ export async function listFeedPosts(
     );
   }
 
-  const { topicSlug, limit, cursor } = parsed.data;
+  const { topicSlug, sort, limit, cursor } = parsed.data;
   const conditions = [isNull(posts.deletedAt), AUTHOR_NOT_SUSPENDED_SQL];
 
   if (topicSlug) {
@@ -828,7 +924,28 @@ export async function listFeedPosts(
   if (cursor) {
     const decoded = decodeFeedCursor(cursor);
     const cursorDate = new Date(decoded.t);
-    if (decoded.p) {
+    if ((sort === "commented") !== (decoded.c !== undefined)) {
+      throw new CommunityError(
+        "VALIDATION_ERROR",
+        400,
+        "Cursor de paginação inválido."
+      );
+    }
+    if (decoded.c !== undefined) {
+      const afterCommented = or(
+        lt(COMMENT_COUNT_SQL, decoded.c),
+        and(
+          eq(COMMENT_COUNT_SQL, decoded.c),
+          or(
+            lt(posts.createdAt, cursorDate),
+            and(eq(posts.createdAt, cursorDate), lt(posts.id, decoded.i))
+          )
+        )
+      );
+      if (afterCommented) {
+        conditions.push(afterCommented);
+      }
+    } else if (decoded.p) {
       const afterPinned = or(
         isNull(posts.pinnedAt),
         lt(posts.createdAt, cursorDate),
@@ -856,11 +973,15 @@ export async function listFeedPosts(
       id: posts.id,
       pinnedAt: posts.pinnedAt,
       createdAt: posts.createdAt,
+      commentCount: COMMENT_COUNT_SQL,
     })
     .from(posts)
     .where(and(...conditions))
     .orderBy(
-      sql`CASE WHEN ${posts.pinnedAt} IS NOT NULL THEN 0 ELSE 1 END ASC`,
+      // Post fixado so fica no topo da ordem padrao.
+      sort === "commented"
+        ? desc(COMMENT_COUNT_SQL)
+        : sql`CASE WHEN ${posts.pinnedAt} IS NOT NULL THEN 0 ELSE 1 END ASC`,
       desc(posts.createdAt),
       desc(posts.id)
     )
@@ -882,6 +1003,7 @@ export async function listFeedPosts(
         p: last.pinnedAt !== null,
         t: last.createdAt.getTime(),
         i: last.id,
+        ...(sort === "commented" ? { c: Number(last.commentCount) } : {}),
       });
     }
   }
@@ -984,4 +1106,13 @@ export async function searchPostsFts(
     matchedRows.map((row) => row.id),
     viewerUserId
   );
+}
+
+export async function hasPinnedPost(db: Database): Promise<boolean> {
+  const rows = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(isNotNull(posts.pinnedAt), isNull(posts.deletedAt)))
+    .limit(1);
+  return rows.length > 0;
 }

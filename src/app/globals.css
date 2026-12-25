@@ -3,52 +3,75 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Tokens neutros base (Geist + shadcn/ui).
- * Isolados aqui para troca direta quando a identidade visual do Clubinhu for fechada.
+ * Tokens da identidade visual. Regras de uso em docs/DESIGN_SYSTEM.md.
+ * O contraste dos pares de texto e controle e verificado em src/app/globals.test.ts.
  */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  --background: #ffffff;
+  --foreground: #1c1830;
+  --card: #ffffff;
+  --card-foreground: #1c1830;
+  --popover: #ffffff;
+  --popover-foreground: #1c1830;
+  --primary: #db3a1e;
+  --primary-hover: #bf2e15;
+  --primary-foreground: #ffffff;
+  --primary-text: #c23017;
+  --secondary: #dde5ff;
+  --secondary-hover: #cbd7ff;
+  --secondary-foreground: #1c1830;
+  --muted: #f3f2f8;
+  --muted-foreground: #625d74;
+  --accent: #dde5ff;
+  --accent-foreground: #1c1830;
+  --success-text: #0f7354;
+  --destructive: #8e1238;
+  --destructive-hover: #740d2c;
+  --destructive-foreground: #ffffff;
+  --border: #e6e4ee;
+  --rail: #cfcbdd;
+  --input: #8a8599;
+  --ring: #33449a;
+
+  /* Cores fixas da marca: iguais nos dois temas. */
+  --brand-tomato: #db3a1e;
+  --brand-blue: #86a0ee;
+  --brand-sky: #dde5ff;
+  --brand-ink: #1c1830;
+  --brand-paper: #fff3d9;
+  --brand-yellow: #ffc145;
+  --brand-coral: #ffd9cf;
+  --brand-mint: #c9f0e4;
+  --brand-lilac: #e4d7fa;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #15121f;
+  --foreground: #f2f0fa;
+  --card: #1c1830;
+  --card-foreground: #f2f0fa;
+  --popover: #1c1830;
+  --popover-foreground: #f2f0fa;
+  --primary: #db3a1e;
+  --primary-hover: #bf2e15;
+  --primary-foreground: #ffffff;
+  --primary-text: #ff7a5f;
+  --secondary: #2b2a55;
+  --secondary-hover: #38366b;
+  --secondary-foreground: #f2f0fa;
+  --muted: #231f33;
+  --muted-foreground: #a8a2bd;
+  --accent: #2b2a55;
+  --accent-foreground: #f2f0fa;
+  --success-text: #5fd9b3;
+  --destructive: #ff9ab0;
+  --destructive-hover: #ffb5c5;
+  --destructive-foreground: #1c1830;
+  --border: #2c2740;
+  --rail: #453e61;
+  --input: #7a7393;
+  --ring: #86a0ee;
 }
 
 @theme inline {
@@ -59,20 +82,39 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-success-text: var(--success-text);
   --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-rail: var(--rail);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-tomato: var(--brand-tomato);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-sky: var(--brand-sky);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-paper: var(--brand-paper);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-coral: var(--brand-coral);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-lilac: var(--brand-lilac);
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-gabarito), var(--font-schibsted), sans-serif;
+  --font-handwriting: var(--font-caveat), cursive;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-exit: cubic-bezier(0.16, 1, 0.3, 1);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -81,10 +123,384 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+}
+
+/* Estado de carregamento: os olhos procuram de um lado para o outro. */
+@keyframes eyes-search {
+  0%,
+  40% {
+    transform: translateX(0);
+  }
+  50%,
+  90% {
+    transform: translateX(var(--eyes-travel));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.eyes-search {
+  animation: eyes-search 1.8s ease-in-out infinite;
+}
+
+.eyes-look {
+  transform: translate(
+    calc(var(--look-x, 0) * var(--eyes-reach)),
+    calc(var(--look-y, 0) * var(--eyes-reach))
+  );
+  transition: transform 0.12s;
+}
+
+@keyframes eyes-blink {
+  0%,
+  95%,
+  100% {
+    transform: translateY(0);
+  }
+  97%,
+  98% {
+    transform: translateY(var(--eyes-drop));
+  }
+}
+
+.eyes-blink {
+  animation: eyes-blink 5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyes-search,
+  .eyes-blink {
+    animation: none;
+  }
+
+  .eyes-look {
+    transform: none;
+  }
+}
+
+/* Microinteracoes do clube. Tempos e uso em docs/DESIGN_SYSTEM.md. */
+@layer components {
+  .like-ring,
+  .like-spark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 9999px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .like-ring {
+    width: 46px;
+    height: 46px;
+    margin: -23px;
+    border: 0 solid var(--brand-tomato);
+  }
+
+  .like-spark {
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+  }
+
+  .like-burst .like-heart {
+    animation: like-heart 0.55s var(--ease-spring);
+  }
+
+  .like-burst .like-ring {
+    animation: like-ring 0.5s var(--ease-exit);
+  }
+
+  .like-burst .like-spark {
+    animation: like-spark 0.7s 0.08s var(--ease-exit);
+  }
+
+  .count-up {
+    animation: count-roll 0.35s var(--ease-spring);
+    --count-from: 100%;
+  }
+
+  .count-down {
+    animation: count-roll 0.35s var(--ease-spring);
+    --count-from: -100%;
+  }
+
+  .avatar-loving {
+    animation: avatar-loving 0.5s var(--ease-spring);
+  }
+
+  .love-overlay {
+    animation: love-overlay 0.95s var(--ease-exit) both;
+  }
+
+  .drop-in {
+    animation: drop-in 0.6s var(--ease-exit);
+  }
+
+  .comment-highlight {
+    animation: comment-highlight 2.4s ease-out;
+  }
+
+  .collapse-rows {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 0.26s var(--ease-exit),
+      opacity 0.2s,
+      visibility 0s;
+  }
+
+  .collapse-rows[data-collapsed="true"] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.26s var(--ease-exit),
+      opacity 0.2s,
+      visibility 0s 0.26s;
+  }
+
+  /* Corta o conteudo so durante a abertura; depois as particulas podem sair. */
+  .collapse-rows > * {
+    min-height: 0;
+    animation: collapse-clip 0.26s;
+  }
+
+  .collapse-rows[data-collapsed="true"] > * {
+    overflow: hidden;
+    animation: none;
+  }
+
+  .card-fall {
+    animation: card-fall 0.75s var(--ease-exit) both;
+  }
+
+  .stamp-thump {
+    animation: stamp-thump 0.45s 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .save-pop {
+    animation: save-pop 0.45s var(--ease-spring);
+  }
+
+  .reaction-float {
+    animation: reaction-float 1.8s var(--ease-exit) both;
+  }
+
+  .overlay-fade[data-state="open"] {
+    animation: overlay-in 0.2s ease-out;
+  }
+
+  .overlay-fade[data-state="closed"] {
+    animation: overlay-in 0.16s ease-in reverse;
+  }
+
+  .sheet-rise[data-state="open"] {
+    animation: sheet-in 0.32s var(--ease-exit);
+  }
+
+  .sheet-rise[data-state="closed"] {
+    animation: sheet-in 0.18s ease-in reverse;
+  }
+}
+
+@keyframes like-heart {
+  0% {
+    transform: scale(0);
+  }
+  55% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes like-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.1);
+    border-width: 22px;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.9);
+    border-width: 3px;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+    border-width: 0;
+  }
+}
+
+@keyframes like-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--spark-angle)) translateY(-8px);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--spark-angle)) translateY(-32px) scale(0.3);
+  }
+}
+
+@keyframes count-roll {
+  from {
+    transform: translateY(var(--count-from));
+  }
+}
+
+@keyframes avatar-loving {
+  35% {
+    transform: scale(1.18) rotate(-6deg);
+  }
+}
+
+@keyframes love-overlay {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-10deg);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  40%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1) translateY(-30px);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-32px);
+  }
+}
+
+@keyframes comment-highlight {
+  0%,
+  40% {
+    background-color: var(--accent);
+  }
+}
+
+@keyframes collapse-clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+
+@keyframes card-fall {
+  0% {
+    transform: translateY(-120%) rotate(-16deg);
+  }
+  65% {
+    transform: translateY(3%) rotate(1deg);
+  }
+}
+
+@keyframes stamp-thump {
+  0% {
+    opacity: 0;
+    transform: rotate(-20deg) scale(2.6);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(2deg) scale(0.92);
+  }
+}
+
+@keyframes save-pop {
+  0% {
+    transform: translateY(-8px) scaleY(1.2);
+  }
+  50% {
+    transform: translateY(2px) scaleY(0.85);
+  }
+}
+
+@keyframes reaction-float {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0), -180px) scale(1.1);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .like-burst .like-heart,
+  .like-burst .like-ring,
+  .like-burst .like-spark,
+  .count-up,
+  .count-down,
+  .avatar-loving,
+  .drop-in,
+  .card-fall,
+  .stamp-thump,
+  .save-pop,
+  .overlay-fade,
+  .sheet-rise {
+    animation: none !important;
+  }
+
+  .collapse-rows,
+  .collapse-rows[data-collapsed="true"] {
+    transition: none;
+  }
+
+  /* Sem movimento, mas o retorno visual da curtida na imagem continua. */
+  .love-overlay,
+  .reaction-float {
+    animation-name: love-overlay-still;
+  }
+}
+
+@keyframes love-overlay-still {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

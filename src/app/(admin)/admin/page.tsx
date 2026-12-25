@@ -3,7 +3,7 @@ import Link from "next/link";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import {
   Flag,
-  FolderKanban,
+  FolderKanban, Hourglass,
   MailPlus,
   Users,
 } from "lucide-react";
@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { invitations, reports, topics, users } from "@/db/schema";
+import { invitations, reports, topics, users, waitlistEntries } from "@/db/schema";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
 
@@ -32,6 +32,7 @@ export default async function AdminOverviewPage() {
   const [
     [membersRow],
     [activeInvitesRow],
+    [waitlistRow],
     [openReportsRow],
     [activeTopicsRow],
   ] = await Promise.all([
@@ -48,6 +49,10 @@ export default async function AdminOverviewPage() {
       ),
     runtime.db
       .select({ count: sql<number>`count(*)` })
+      .from(waitlistEntries)
+      .where(isNull(waitlistEntries.invitedAt)),
+    runtime.db
+      .select({ count: sql<number>`count(*)` })
       .from(reports)
       .where(eq(reports.status, "open")),
     runtime.db
@@ -60,7 +65,7 @@ export default async function AdminOverviewPage() {
     {
       title: "Membros cadastrados",
       value: Number(membersRow?.count ?? 0),
-      description: "Contas registradas no Clubinhu",
+      description: "Contas registradas no Grupinho",
       href: "/admin/membros",
       icon: Users,
     },
@@ -70,6 +75,13 @@ export default async function AdminOverviewPage() {
       description: "Disponíveis dentro da validade",
       href: "/admin/convites",
       icon: MailPlus,
+    },
+    {
+      title: "Lista de espera",
+      value: Number(waitlistRow?.count ?? 0),
+      description: "Pessoas esperando convite",
+      href: "/admin/lista",
+      icon: Hourglass,
     },
     {
       title: "Denúncias abertas",
@@ -92,11 +104,11 @@ export default async function AdminOverviewPage() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Visão geral</h1>
         <p className="text-sm text-muted-foreground">
-          Acompanhe convites, membros, denúncias e tópicos do Clubinhu.
+          Acompanhe convites, membros, denúncias e tópicos do Grupinho.
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {cards.map((card) => {
           const Icon = card.icon;
           return (

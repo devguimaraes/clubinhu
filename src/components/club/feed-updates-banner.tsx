@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Eyes } from "@/components/brand";
 
 export interface FeedUpdatesBannerProps {
   initialSinceMs?: number;
@@ -61,25 +60,20 @@ export function FeedUpdatesBanner({
   }
 
   return (
-    <div className="flex justify-center">
-      <Button
+    <div className="pointer-events-none sticky top-28 z-20 flex h-0 justify-center md:top-14">
+      <button
         type="button"
-        variant="outline"
-        size="sm"
-        className="rounded-full bg-card shadow-sm"
+        className="drop-in pointer-events-auto flex h-11 shrink-0 items-center gap-2.5 rounded-full bg-foreground pr-5 pl-3 text-sm font-bold whitespace-nowrap text-background shadow-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         onClick={() => {
           setNewCount(0);
           setSinceMs(Date.now());
+          window.scrollTo({ top: 0 });
           router.refresh();
         }}
       >
-        <RefreshCw className="size-3.5" aria-hidden="true" />
-        <span>
-          {newCount === 1
-            ? "1 nova publicação na timeline"
-            : `${newCount} novas publicações na timeline`}
-        </span>
-      </Button>
+        <Eyes mood="awake" className="w-9 text-brand-blue" />
+        {newCount === 1 ? "1 post novo" : `${newCount} posts novos`}
+      </button>
     </div>
   );
 }

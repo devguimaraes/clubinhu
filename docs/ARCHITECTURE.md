@@ -170,7 +170,7 @@ erDiagram
 - **`auth.ts`:** tabelas do Better Auth para SQLite (`users` com `role: 'member' | 'admin'` e `invitedByInvitationId`, `sessions`, `accounts`, `verifications`).
 - **`identity.ts`:**
   - `invitations`: `id`, `code` (unique), `createdByAdminId`, `note`, `maxUses`, `usesCount`, `expiresAt`, `revokedAt`, `createdAt`.
-  - `profiles`: `userId` (PK/FK), `handle` (unique lowercase), `displayName`, `bio`, `niche`, `avatarMediaId`, `instagramUrl`, `tiktokUrl`, `youtubeUrl`, `linkedinUrl`, `websiteUrl`, timestamps.
+  - `profiles`: `userId` (PK/FK), `handle` (unique lowercase), `displayName`, `bio`, `niche`, `avatarMediaId`, `instagramUrl`, `tiktokUrl`, `youtubeUrl`, `linkedinUrl`, `websiteUrl`, `noticesSeenAt` (até onde os avisos já foram vistos), timestamps.
   - `suspensions`: `id`, `userId`, `suspendedByAdminId`, `reason`, `active`, `revokedAt`, `createdAt`.
 - **`community.ts`:**
   - `topics`: `id`, `slug` (unique), `name`, `description`, `sortOrder`, `archivedAt`.
@@ -179,6 +179,11 @@ erDiagram
   - `likes`: `id`, `userId`, `targetType` (`'post' | 'comment'`), `targetId`, `createdAt`. Unique `(userId, targetType, targetId)`.
   - `post_link_previews`: `id`, `postId` (unique FK), `url`, `title`, `description`, `imageUrl`, `siteName`, `fetchedAt`.
   - `media_assets`: `id`, `ownerUserId`, `purpose` (`'avatar' | 'post' | 'comment'`), `source` (`'r2' | 'giphy'`), `postId`, `commentId`, `storageKey` (unique nullable, usado quando `source = 'r2'`), `externalUrl` (nullable, usado quando `source = 'giphy'`), `mimeType`, `sizeBytes`, `width`, `height`, `sortOrder`, `status` (`'pending' | 'attached' | 'pending_delete'`), `createdAt`. O Cron Trigger de limpeza no R2 atua apenas sobre linhas com `source = 'r2'`.
+  - `saved_posts`: PK `(userId, postId)`, `createdAt`.
+- **`lives.ts`:**
+  - `live_sessions`: `id`, `title`, `guestName`, `guestRole`, `guestPhotoMediaId`, `startsAt`, `status` (`'scheduled' | 'live' | 'ended'`, com índice único que permite uma `live` por vez), `youtubeId`, contadores de reações, timestamps.
+  - `live_reminders`: PK `(liveSessionId, userId)`, apagado depois do envio do e-mail.
+  - `live_chat_messages`: `id`, `liveSessionId`, `authorId`, `body`, `createdAt`.
 - **`moderation.ts`:**
   - `reports`: `id`, `reporterUserId`, `targetType` (`'post' | 'comment'`), `targetId`, `reasonCategory` (`'spam' | 'harassment' | 'inappropriate' | 'image_rights' | 'other'`), `details`, `status` (`'open' | 'resolved_removed' | 'resolved_dismissed'`), `resolvedByAdminId`, `resolvedAt`, `createdAt`.
 - **`compliance.ts`:**
@@ -200,10 +205,11 @@ erDiagram
 
 | Grupo | Rotas | Guard | Responsabilidade |
 | --- | --- | --- | --- |
-| `(public)` | `/`, `/entrar`, `/convite/[code]`, `/cadastro`, `/verificar-email` | Público | Apresentação do Clubinhu, login, resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`) |
-| `(club)` | `/onboarding`, `/feed`, `/posts/[id]`, `/membros`, `/membros/[handle]`, `/busca`, `/conta/privacidade`, `/conta/suspensa`, `/lives` | `requireMember()` (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, tópicos, diretório, busca FTS5, exportação/exclusão LGPD e placeholder de lives para Fase 2) |
-| `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, gestão de `Topic`s e `Suspension` |
-| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed e download JSON LGPD |
+| `(landing)` | `/`, `/p/[id]`, `/lista/sair` | Público | Apresentação do clube, lista de espera e post liberado para fora |
+| `(entry)` | `/convite/[code]`, `/cadastro`, `/entrar`, `/verificar-email`, `/onboarding` | Público (`requireUser()` em `/onboarding`) | Do convite à carteirinha carimbada, com resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`) |
+| `(club)` | `/feed`, `/posts/[id]`, `/busca` (Explorar), `/membros` (redireciona para `/busca?ver=pessoas`), `/membros/[handle]`, `/avisos`, `/lives`, `/lives/[id]`, `/conta/perfil`, `/conta/privacidade`, `/conta/suspensa` | `requireMember()` (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, tópicos, diretório, busca FTS5, avisos, posts salvos, lives e exportação/exclusão LGPD) |
+| `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/lives`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, agenda e sala de `LiveSession`, gestão de `Topic`s e `Suspension` |
+| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/avisos`, `api/lives/[id]`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed, da contagem de avisos e da sala da live ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)) e download JSON LGPD |
 | `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses, limpeza de `media_assets` pendentes no R2 e expurgo de `rate_limits` vencidos |
 
 ---

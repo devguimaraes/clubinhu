@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getActionErrorMessage } from "@/lib/presentation";
-import { getRuntimeContext, requireServerAdmin } from "@/lib/runtime";
+import {
+  getRuntimeContext,
+  getRuntimeSiteOrigin,
+  requireServerAdmin,
+} from "@/lib/runtime";
+import { sendLiveReminders } from "@/lib/live-reminders";
+import { waitlistInviteEmail } from "@/lib/waitlist-emails";
 import {
   archiveTopic,
   createTopic,
@@ -11,7 +17,20 @@ import {
   updateTopic,
   updateTopicInputSchema,
 } from "@/modules/community";
-import { createInvitation, revokeInvitation } from "@/modules/identity";
+import {
+  createInvitation,
+  inviteFromWaitlist,
+  removeFromWaitlist,
+  revokeInvitation,
+} from "@/modules/identity";
+import {
+  createLive,
+  deleteLive,
+  endLive,
+  type LiveInput,
+  openLive,
+  updateLive,
+} from "@/modules/lives";
 import {
   resolveReport,
   resolveReportInputSchema,
@@ -34,6 +53,10 @@ const createInvitationActionSchema = z.object({
 
 const invitationIdSchema = z.object({
   invitationId: z.string().trim().min(1, "Convite inválido."),
+});
+
+const waitlistEntrySchema = z.object({
+  entryId: z.string().trim().min(1, "Pessoa inválida."),
 });
 
 const revokeSuspensionSchema = z.object({
@@ -120,6 +143,79 @@ export async function revokeInvitationAction(
   }
 }
 
+/** Gera o convite e tenta mandar por e-mail; o link volta para o Admin copiar. */
+export async function inviteFromWaitlistAction(
+  rawInput: unknown
+): Promise<AdminActionResult<{ emailed: boolean }>> {
+  try {
+    const runtime = await getRuntimeContext();
+    const admin = await requireServerAdmin({ runtime });
+
+    const parsed = waitlistEntrySchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Pessoa inválida." };
+    }
+
+    const invite = await inviteFromWaitlist(
+      runtime.db,
+      admin.user,
+      parsed.data.entryId
+    );
+
+    let emailed = true;
+    try {
+      await runtime.emailSender.send(
+        waitlistInviteEmail(
+          invite,
+          await getRuntimeSiteOrigin(),
+          parsed.data.entryId,
+          invite.code,
+          invite.expiresAt
+        )
+      );
+    } catch {
+      emailed = false;
+    }
+
+    revalidatePath("/admin/lista");
+    revalidatePath("/admin/convites");
+    revalidatePath("/admin");
+
+    return { ok: true, data: { emailed } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(error, "Não foi possível convidar agora."),
+    };
+  }
+}
+
+export async function removeFromWaitlistAction(
+  rawInput: unknown
+): Promise<AdminActionResult> {
+  try {
+    const runtime = await getRuntimeContext();
+    const admin = await requireServerAdmin({ runtime });
+
+    const parsed = waitlistEntrySchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Pessoa inválida." };
+    }
+
+    await removeFromWaitlist(runtime.db, admin.user, parsed.data.entryId);
+
+    revalidatePath("/admin/lista");
+    revalidatePath("/admin");
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(error, "Não foi possível remover agora."),
+    };
+  }
+}
+
 export async function suspendUserAction(
   rawInput: unknown
 ): Promise<AdminActionResult> {
@@ -145,7 +241,7 @@ export async function suspendUserAction(
 
     revalidatePath("/admin/membros");
     revalidatePath("/admin");
-    revalidatePath("/membros");
+    revalidatePath("/busca");
 
     return { ok: true };
   } catch (error) {
@@ -179,7 +275,7 @@ export async function revokeSuspensionAction(
 
     revalidatePath("/admin/membros");
     revalidatePath("/admin");
-    revalidatePath("/membros");
+    revalidatePath("/busca");
 
     return { ok: true };
   } catch (error) {
@@ -335,4 +431,71 @@ export async function archiveTopicAction(
       ),
     };
   }
+}
+
+const liveIdSchema = z.object({ liveId: z.string().trim().min(1) });
+
+async function withAdmin<T>(
+  fallback: string,
+  run: (
+    runtime: Awaited<ReturnType<typeof getRuntimeContext>>,
+    actor: { userId: string; role: "member" | "admin" }
+  ) => Promise<T>
+): Promise<AdminActionResult<T>> {
+  try {
+    const runtime = await getRuntimeContext();
+    const { user } = await requireServerAdmin({ runtime });
+    const data = await run(runtime, { userId: user.id, role: user.role });
+    for (const path of ["/admin/lives", "/lives", "/feed"]) {
+      revalidatePath(path);
+    }
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: getActionErrorMessage(error, fallback) };
+  }
+}
+
+export async function saveLiveAction(
+  liveId: string | null,
+  input: LiveInput
+): Promise<AdminActionResult<{ id: string }>> {
+  return withAdmin("Não foi possível salvar a live.", async (runtime, actor) => {
+    const live = liveId
+      ? await updateLive(runtime.db, actor, liveId, input)
+      : await createLive(runtime.db, actor, input);
+    return { id: live.id };
+  });
+}
+
+export async function openLiveAction(
+  rawInput: unknown
+): Promise<AdminActionResult<{ sent: number; failed: number }>> {
+  return withAdmin("Não foi possível abrir a sala.", async (runtime, actor) => {
+    const { liveId } = liveIdSchema.parse(rawInput);
+    const live = await openLive(runtime.db, actor, liveId);
+    return sendLiveReminders(
+      runtime.db,
+      runtime.emailSender,
+      live,
+      await getRuntimeSiteOrigin()
+    );
+  });
+}
+
+export async function endLiveAction(
+  rawInput: unknown
+): Promise<AdminActionResult<void>> {
+  return withAdmin("Não foi possível encerrar.", async (runtime, actor) => {
+    const { liveId } = liveIdSchema.parse(rawInput);
+    await endLive(runtime.db, actor, liveId);
+  });
+}
+
+export async function deleteLiveAction(
+  rawInput: unknown
+): Promise<AdminActionResult<void>> {
+  return withAdmin("Não foi possível apagar a live.", async (runtime, actor) => {
+    const { liveId } = liveIdSchema.parse(rawInput);
+    await deleteLive(runtime.db, actor, liveId);
+  });
 }

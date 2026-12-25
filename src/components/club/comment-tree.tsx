@@ -2,342 +2,143 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
-  ChevronDown,
-  ChevronRight,
+  ArrowLeft,
+  CornerDownRight,
+  Ellipsis,
   Flag,
-  Heart,
-  ImagePlus,
-  Loader2,
-  MessageSquare,
+  MessageCircle,
+  Minus,
   Pencil,
-  Send,
-  Sparkles,
+  Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import {
-  createCommentAction,
   deleteCommentAction,
-  toggleLikeAction,
   updateCommentAction,
 } from "@/app/(club)/actions";
+import { Mascot } from "@/components/brand";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { countReplies, findComment } from "@/lib/comment-tree";
 import type { ClientCommentNode } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
-import { GifPicker } from "./gif-picker";
+import { CommentComposer, type ReplyTarget } from "./comment-composer";
+import { ConfirmDialog } from "./confirm-dialog";
 import {
-  type ComposerAttachment,
-  type SelectedGiphyGif,
-  uploadImageToR2,
-} from "./media-upload-helper";
+  LikeButton,
+  pillClasses,
+  smallPillClasses,
+  useLike,
+} from "./like-button";
+import { MemberAvatar } from "./member-avatar";
+import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
+import { useToast } from "./toast";
 
-const MAX_VISUAL_INDENT_DEPTH = 4;
+/** Niveis visiveis antes de "Ver mais". O CSS usa `md` como divisa. */
+const MOBILE_LEVELS = 3;
+const DESKTOP_LEVELS = 5;
+const DESKTOP_QUERY = "(min-width: 48rem)";
+const FOCUS_PARAM = "conversa";
 
-interface CommentComposerProps {
-  postId: string;
-  parentCommentId?: string | null;
-  placeholder?: string;
-  onSuccess?: () => void;
-  onCancel?: () => void;
-  autoFocus?: boolean;
-}
+const repliesLabel = (count: number) =>
+  `${count} ${count === 1 ? "resposta" : "respostas"}`;
 
-export function CommentComposer({
-  postId,
-  parentCommentId = null,
-  placeholder = "Escreva um comentário...",
-  onSuccess,
-  onCancel,
-  autoFocus = false,
-}: CommentComposerProps) {
-  const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [body, setBody] = useState("");
-  const [attachment, setAttachment] = useState<ComposerAttachment | null>(null);
-  const [showGifPicker, setShowGifPicker] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) {
-      return;
-    }
-
-    setErrorMessage(null);
-    setIsUploading(true);
-    try {
-      const uploaded = await uploadImageToR2(file, "comment");
-      if (attachment?.kind === "r2" && attachment.previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(attachment.previewUrl);
-      }
-      setAttachment(uploaded);
-      setShowGifPicker(false);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível enviar a imagem."
-      );
-    } finally {
-      setIsUploading(false);
-    }
-  }
-
-  function handleSelectGif(gif: SelectedGiphyGif) {
-    if (attachment?.kind === "r2" && attachment.previewUrl.startsWith("blob:")) {
-      URL.revokeObjectURL(attachment.previewUrl);
-    }
-    setAttachment({
-      kind: "giphy",
-      externalUrl: gif.url,
-      previewUrl: gif.previewUrl,
-      width: gif.width,
-      height: gif.height,
-      label: gif.title || "GIF",
-    });
-    setShowGifPicker(false);
-  }
-
-  function clearAttachment() {
-    if (attachment?.kind === "r2" && attachment.previewUrl.startsWith("blob:")) {
-      URL.revokeObjectURL(attachment.previewUrl);
-    }
-    setAttachment(null);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-    setIsSubmitting(true);
-
-    try {
-      const result = await createCommentAction({
-        postId,
-        parentCommentId,
-        body: body.trim(),
-        mediaAssetId: attachment?.kind === "r2" ? attachment.mediaAssetId : null,
-        giphyAttachment:
-          attachment?.kind === "giphy"
-            ? {
-                externalUrl: attachment.externalUrl,
-                width: attachment.width ?? undefined,
-                height: attachment.height ?? undefined,
-              }
-            : null,
-      });
-
-      if (!result.ok) {
-        setErrorMessage(
-          result.error ?? "Não foi possível publicar o comentário."
-        );
-        return;
-      }
-
-      clearAttachment();
-      setBody("");
-      setShowGifPicker(false);
-      onSuccess?.();
-      router.refresh();
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-2.5">
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <Textarea
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        placeholder={placeholder}
-        maxLength={3000}
-        rows={parentCommentId ? 2 : 3}
-        autoFocus={autoFocus}
-      />
-
-      {attachment ? (
-        <div className="relative inline-block overflow-hidden rounded-md border bg-muted">
-          <Image
-            src={attachment.previewUrl}
-            alt={attachment.label}
-            width={320}
-            height={160}
-            unoptimized
-            className="max-h-40 w-auto object-cover"
-          />
-          <button
-            type="button"
-            onClick={clearAttachment}
-            aria-label="Remover anexo"
-            className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm"
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
-
-      {showGifPicker ? (
-        <GifPicker
-          onSelect={handleSelectGif}
-          onClose={() => setShowGifPicker(false)}
-        />
-      ) : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            className="hidden"
-            onChange={handleFileChange}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isUploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {isUploading ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : (
-              <ImagePlus aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">Imagem</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowGifPicker((prev) => !prev)}
-          >
-            <Sparkles aria-hidden="true" />
-            <span className="hidden sm:inline">GIF</span>
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {onCancel ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-              Cancelar
-            </Button>
-          ) : null}
-          <Button
-            type="submit"
-            size="sm"
-            disabled={
-              isSubmitting || isUploading || (!body.trim() && !attachment)
-            }
-          >
-            {isSubmitting ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Send aria-hidden="true" />
-            )}
-            Responder
-          </Button>
-        </div>
-      </div>
-    </form>
-  );
-}
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  }).format(new Date(iso));
-}
-
-function getInitials(name: string | null | undefined): string {
-  if (!name) {
-    return "M";
-  }
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return "M";
-  }
-  return parts
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
+interface TreeContext {
+  postAuthorId: string;
+  viewerUserId: string;
+  viewerIsAdmin: boolean;
+  replyToId: string | null;
+  highlightId: string | null;
+  onReply: (target: ReplyTarget) => void;
+  focusHref: (commentId: string) => string;
 }
 
 interface CommentNodeProps {
   node: ClientCommentNode;
-  viewerUserId: string;
-  viewerIsAdmin: boolean;
+  /** Nivel na tela, que recomeca em zero na conversa aberta por "Ver mais". */
+  level: number;
+  isLast: boolean;
+  onCollapseParent?: () => void;
+  tree: TreeContext;
 }
 
-function CommentNode({ node, viewerUserId, viewerIsAdmin }: CommentNodeProps) {
+function CommentNode({
+  node,
+  level,
+  isLast,
+  onCollapseParent,
+  tree,
+}: CommentNodeProps) {
   const router = useRouter();
+  const showToast = useToast();
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [showReply, setShowReply] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editBody, setEditBody] = useState(node.body);
   const [showReport, setShowReport] = useState(false);
-  const [liked, setLiked] = useState(node.likedByViewer);
-  const [likeCount, setLikeCount] = useState(node.likeCount);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, setIsPending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const like = useLike({
+    targetType: "comment",
+    targetId: node.id,
+    initialLiked: node.likedByViewer,
+    initialCount: node.likeCount,
+  });
 
-  const canEdit = !node.isDeleted && node.authorId === viewerUserId;
-  const canDelete =
-    !node.isDeleted &&
-    (node.authorId === viewerUserId || viewerIsAdmin);
+  const isOwn = !node.isDeleted && node.authorId === tree.viewerUserId;
+  const canDelete = !node.isDeleted && (isOwn || tree.viewerIsAdmin);
   const authorLabel = node.isDeleted
-    ? "Comentário removido"
+    ? "Comentário apagado"
     : (node.author?.displayName ?? "Membro");
+  const replyCount = countReplies(node);
+  const hasReplies = replyCount > 0;
+  const isNew = tree.highlightId === node.id;
+  const errorMessage = actionError ?? like.errorMessage;
 
-  // Limita recuo visual a 4 níveis para manter legibilidade no mobile e desktop.
-  const shouldIndentChild = node.depth < MAX_VISUAL_INDENT_DEPTH;
+  const cutOnDesktop = level + 1 >= DESKTOP_LEVELS;
+  const cutOnMobile = level + 1 >= MOBILE_LEVELS;
 
-  async function handleLike() {
-    if (isPending || node.isDeleted) {
+  useEffect(() => {
+    if (!isNew) {
       return;
     }
-    setErrorMessage(null);
-    setIsPending(true);
-    const prevLiked = liked;
-    const prevCount = likeCount;
-    setLiked(!prevLiked);
-    setLikeCount(Math.max(0, prevCount + (prevLiked ? -1 : 1)));
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rowRef.current?.scrollIntoView({
+      block: "center",
+      behavior: still ? "auto" : "smooth",
+    });
+  }, [isNew]);
 
+  /** Devolve `true` quando a acao deu certo. */
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    fallback: string
+  ): Promise<boolean> {
+    setActionError(null);
+    setIsPending(true);
     try {
-      const result = await toggleLikeAction({
-        targetType: "comment",
-        targetId: node.id,
-      });
-      if (!result.ok || !result.data) {
-        setLiked(prevLiked);
-        setLikeCount(prevCount);
-        setErrorMessage(result.error ?? "Não foi possível curtir.");
-        return;
+      const result = await action();
+      if (!result.ok) {
+        setActionError(result.error ?? fallback);
       }
-      setLiked(result.data.liked);
-      setLikeCount(result.data.likeCount);
+      return result.ok;
+    } catch {
+      setActionError(fallback);
+      return false;
     } finally {
       setIsPending(false);
     }
@@ -345,298 +146,336 @@ function CommentNode({ node, viewerUserId, viewerIsAdmin }: CommentNodeProps) {
 
   async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrorMessage(null);
-    setIsPending(true);
-
-    try {
-      const result = await updateCommentAction({
-        commentId: node.id,
-        postId: node.postId,
-        body: editBody.trim(),
-      });
-      if (!result.ok) {
-        setErrorMessage(result.error ?? "Não foi possível salvar edição.");
-        return;
-      }
+    const saved = await run(
+      () =>
+        updateCommentAction({
+          commentId: node.id,
+          postId: node.postId,
+          body: editBody.trim(),
+        }),
+      "Não foi possível salvar a edição."
+    );
+    if (saved) {
       setIsEditing(false);
       router.refresh();
-    } finally {
-      setIsPending(false);
     }
   }
 
   async function handleDelete() {
-    if (!window.confirm("Tem certeza de que deseja remover este comentário?")) {
-      return;
-    }
-    setErrorMessage(null);
-    setIsPending(true);
-
-    try {
-      const result = await deleteCommentAction({
-        commentId: node.id,
-        postId: node.postId,
-      });
-      if (!result.ok) {
-        setErrorMessage(result.error ?? "Não foi possível remover.");
-        return;
-      }
+    const deleted = await run(
+      () => deleteCommentAction({ commentId: node.id, postId: node.postId }),
+      "Não foi possível apagar."
+    );
+    if (deleted) {
+      showToast("Comentário apagado.", "idle");
       router.refresh();
-    } finally {
-      setIsPending(false);
     }
   }
 
+  const toggleCollapsed = () => setCollapsed((previous) => !previous);
+
   return (
-    <div className="space-y-2">
-      <div className="rounded-lg border bg-card p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCollapsed((prev) => !prev)}
-              aria-label={collapsed ? "Expandir respostas" : "Recolher respostas"}
-              className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+    <li className="relative pt-2.5">
+      {onCollapseParent ? (
+        <>
+          {/* Cotovelo ate o avatar e trilho que segue para o proximo irmao. */}
+          <span
+            aria-hidden="true"
+            className="absolute top-0 left-[calc(1rem-var(--indent)-1px)] h-6.5 w-[calc(var(--indent)-1rem-2px)] rounded-bl-xl border-b-2 border-l-2 border-rail"
+          />
+          {!isLast ? (
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-[calc(1rem-var(--indent)-1px)] w-0.5 bg-rail"
+            />
+          ) : null}
+          {/* Atalho de mouse e toque: o botao com texto fica no comentario pai. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={onCollapseParent}
+            className={cn(
+              "absolute top-0 left-[calc(1rem-var(--indent)-10px)] w-5 cursor-pointer",
+              isLast ? "h-6" : "bottom-0"
+            )}
+          />
+        </>
+      ) : null}
+
+      <div ref={rowRef} className={cn("flex gap-2.5", isNew && "drop-in")}>
+        <div className="flex shrink-0 flex-col items-center">
+          {node.isDeleted || !node.author ? (
+            <span
+              aria-hidden="true"
+              className="size-8 rounded-full bg-muted"
+            />
+          ) : (
+            <MemberAvatar
+              author={node.author}
+              fallbackSeed={node.authorId ?? node.id}
+              loving={like.bursting}
+              className="size-8"
+            />
+          )}
+          {hasReplies ? (
+            <div
+              className={cn(
+                "flex flex-1 flex-col items-center",
+                cutOnDesktop && "hidden",
+                cutOnMobile && !cutOnDesktop && "max-md:hidden"
+              )}
             >
-              {collapsed ? (
-                <ChevronRight className="size-3.5" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="size-3.5" aria-hidden="true" />
-              )}
-            </button>
-
-            {!node.isDeleted ? (
-              <Avatar className="size-6 shrink-0">
-                {node.author?.avatarUrl ? (
-                  <AvatarImage src={node.author.avatarUrl} alt={authorLabel} />
-                ) : null}
-                <AvatarFallback className="text-[10px]">
-                  {getInitials(node.author?.displayName)}
-                </AvatarFallback>
-              </Avatar>
-            ) : null}
-
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
-              {!node.isDeleted && node.author?.handle ? (
-                <Link
-                  href={`/membros/${node.author.handle}`}
-                  className="truncate font-medium hover:underline"
-                >
-                  {authorLabel}
-                </Link>
-              ) : (
-                <span
-                  className={cn(
-                    "truncate font-medium",
-                    node.isDeleted && "italic text-muted-foreground"
-                  )}
-                >
-                  {authorLabel}
-                </span>
-              )}
-              {!node.isDeleted && node.author?.handle ? (
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  @{node.author.handle}
-                </span>
-              ) : null}
-              <span className="text-muted-foreground">
-                {formatDate(node.createdAt)}
-              </span>
-              {node.editedAt ? (
-                <span className="text-muted-foreground">editado</span>
-              ) : null}
-              {collapsed && node.replies.length > 0 ? (
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  ({node.replies.length}{" "}
-                  {node.replies.length === 1 ? "resposta" : "respostas"})
-                </span>
-              ) : null}
+              <span aria-hidden="true" className="w-0.5 flex-1 bg-rail" />
+              <button
+                type="button"
+                onClick={toggleCollapsed}
+                aria-expanded={!collapsed}
+                aria-label={`${collapsed ? "Mostrar" : "Recolher"} ${repliesLabel(replyCount)} de ${authorLabel}`}
+                className="relative flex size-5 items-center justify-center rounded-full border-2 border-rail bg-background outline-none before:absolute before:-inset-3 hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                {collapsed ? (
+                  <Plus className="size-3" aria-hidden="true" />
+                ) : (
+                  <Minus className="size-3" aria-hidden="true" />
+                )}
+              </button>
+              <span
+                aria-hidden="true"
+                className={cn("h-1.5 w-0.5", !collapsed && "bg-rail")}
+              />
             </div>
-          </div>
+          ) : null}
         </div>
 
-        {!collapsed ? (
-          <div className="mt-2 space-y-2.5 pl-8">
-            {errorMessage ? (
-              <Alert variant="destructive">
-                <AlertCircle aria-hidden="true" />
-                <AlertDescription>{errorMessage}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {node.isDeleted ? (
-              <p className="text-xs italic text-muted-foreground">
-                Este comentário foi removido, mas as respostas foram preservadas.
-              </p>
-            ) : isEditing ? (
-              <form onSubmit={handleSaveEdit} className="space-y-2">
-                <Textarea
-                  value={editBody}
-                  onChange={(event) => setEditBody(event.target.value)}
-                  maxLength={3000}
-                  rows={2}
-                  required
-                />
-                <div className="flex items-center justify-end gap-1.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setIsEditing(false);
-                      setEditBody(node.body);
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button type="submit" size="sm" disabled={isPending}>
-                    Salvar
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <>
-                {node.body ? (
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {node.body}
-                  </p>
-                ) : null}
-
-                {node.media ? (
-                  <div className="max-w-xs overflow-hidden rounded-md border bg-muted">
-                    <Image
-                      src={node.media.url}
-                      alt={
-                        node.media.source === "giphy"
-                          ? "GIF anexado"
-                          : "Imagem anexada"
-                      }
-                      width={node.media.width ?? 640}
-                      height={node.media.height ?? 480}
-                      unoptimized
-                      className="max-h-64 w-full object-cover"
-                    />
-                  </div>
-                ) : null}
-
-                <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={handleLike}
-                    disabled={isPending}
-                    aria-pressed={liked}
-                  >
-                    <Heart
-                      className={cn("size-3.5", liked && "fill-current")}
-                      aria-hidden="true"
-                    />
-                    <span className="font-mono">{likeCount}</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={() => setShowReply((prev) => !prev)}
-                  >
-                    <MessageSquare className="size-3.5" aria-hidden="true" />
-                    Responder
-                  </Button>
-
-                  {canEdit ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => setIsEditing((prev) => !prev)}
-                    >
-                      <Pencil className="size-3" aria-hidden="true" />
-                      <span className="sr-only sm:not-sr-only">Editar</span>
-                    </Button>
-                  ) : null}
-
-                  {canDelete ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={handleDelete}
-                      disabled={isPending}
-                    >
-                      <Trash2 className="size-3" aria-hidden="true" />
-                      <span className="sr-only sm:not-sr-only">Apagar</span>
-                    </Button>
-                  ) : null}
-
-                  {node.authorId && node.authorId !== viewerUserId ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => setShowReport((prev) => !prev)}
-                    >
-                      <Flag className="size-3" aria-hidden="true" />
-                      <span className="sr-only sm:not-sr-only">Denunciar</span>
-                    </Button>
-                  ) : null}
-                </div>
-              </>
-            )}
-
-            {showReply ? (
-              <div className="pt-2">
-                <CommentComposer
-                  postId={node.postId}
-                  parentCommentId={node.id}
-                  placeholder={`Responder a ${authorLabel}...`}
-                  autoFocus
-                  onSuccess={() => setShowReply(false)}
-                  onCancel={() => setShowReply(false)}
-                />
-              </div>
-            ) : null}
-
-            {showReport ? (
-              <ReportInline
-                targetType="comment"
-                targetId={node.id}
-                onClose={() => setShowReport(false)}
-              />
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-
-      {!collapsed && node.replies.length > 0 ? (
         <div
           className={cn(
-            "space-y-2 border-l border-border pl-3 sm:pl-4",
-            shouldIndentChild ? "ml-3 sm:ml-4" : "ml-1"
+            "-ml-1.5 min-w-0 flex-1 rounded-xl px-1.5 pt-1",
+            isNew && "comment-highlight",
+            tree.replyToId === node.id && "bg-accent"
           )}
         >
-          {node.replies.map((reply) => (
-            <CommentNode
-              key={reply.id}
-              node={reply}
-              viewerUserId={viewerUserId}
-              viewerIsAdmin={viewerIsAdmin}
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
+            {!node.isDeleted && node.author?.handle ? (
+              <Link
+                href={`/membros/${node.author.handle}`}
+                className="rounded-sm font-bold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                {authorLabel}
+              </Link>
+            ) : (
+              <span
+                className={cn(
+                  "font-bold",
+                  node.isDeleted && "text-muted-foreground"
+                )}
+              >
+                {authorLabel}
+              </span>
+            )}
+            {!node.isDeleted && node.authorId === tree.postAuthorId ? (
+              <span className="rounded-full bg-brand-yellow px-2 py-px text-xs font-bold text-brand-ink">
+                Autor
+              </span>
+            ) : null}
+            <span className="text-muted-foreground">
+              <RelativeTime iso={node.createdAt} />
+              {node.editedAt ? " · editado" : null}
+            </span>
+          </p>
+
+          {errorMessage ? (
+            <Alert variant="destructive" className="my-2">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {node.isDeleted ? (
+            <p className="pb-2 text-sm text-muted-foreground">
+              Este sumiu. As respostas ficaram.
+            </p>
+          ) : isEditing ? (
+            <form onSubmit={handleSaveEdit} className="space-y-2 py-2">
+              <Textarea
+                aria-label="Editar comentário"
+                value={editBody}
+                onChange={(event) => setEditBody(event.target.value)}
+                maxLength={3000}
+                rows={2}
+                required={node.media === null}
+                className="md:text-base"
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11"
+                  onClick={() => setIsEditing(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" className="h-11" loading={isPending}>
+                  Salvar
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              {node.body ? (
+                <p className="mt-0.5 text-[0.9375rem] leading-normal break-words whitespace-pre-wrap">
+                  {node.body}
+                </p>
+              ) : null}
+              {node.media ? (
+                <Image
+                  src={node.media.url}
+                  alt={
+                    node.media.source === "giphy"
+                      ? "GIF anexado"
+                      : "Imagem anexada"
+                  }
+                  width={node.media.width ?? 640}
+                  height={node.media.height ?? 480}
+                  unoptimized
+                  className="mt-2 max-h-64 w-full max-w-xs rounded-xl bg-muted object-cover"
+                />
+              ) : null}
+
+              <div className="-ml-2 flex items-center gap-0.5">
+                <LikeButton
+                  like={like}
+                  targetLabel={`comentário de ${authorLabel}`}
+                  size="sm"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    tree.onReply({ id: node.id, authorLabel, level })
+                  }
+                  aria-label={`Responder ${authorLabel}`}
+                  className={cn(pillClasses, smallPillClasses)}
+                >
+                  <MessageCircle className="size-4" aria-hidden="true" />
+                  Responder
+                </button>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger
+                    ref={menuTriggerRef}
+                    disabled={isPending}
+                    aria-label={`Mais opções do comentário de ${authorLabel}`}
+                    className={cn(pillClasses, smallPillClasses, "px-2.5")}
+                  >
+                    <Ellipsis className="size-4" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {isOwn ? (
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setEditBody(node.body);
+                          setIsEditing(true);
+                        }}
+                      >
+                        <Pencil aria-hidden="true" />
+                        Editar
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem onSelect={() => setShowReport(true)}>
+                        <Flag aria-hidden="true" />
+                        Denunciar
+                      </DropdownMenuItem>
+                    )}
+                    {canDelete ? (
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => setConfirmDelete(true)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Apagar
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </>
+          )}
+
+          {showReport ? (
+            <ReportInline
+              targetType="comment"
+              targetId={node.id}
+              onClose={() => setShowReport(false)}
             />
-          ))}
+          ) : null}
+
+          {hasReplies && collapsed ? (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              className={cn(
+                "min-h-11 rounded-sm text-sm font-bold text-primary-text outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring",
+                cutOnDesktop && "hidden",
+                cutOnMobile && !cutOnDesktop && "max-md:hidden"
+              )}
+            >
+              {repliesLabel(replyCount)}
+            </button>
+          ) : null}
+
+          {hasReplies && cutOnMobile ? (
+            <Link
+              href={tree.focusHref(node.id)}
+              className={cn(
+                "flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm font-bold text-primary-text outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring",
+                !cutOnDesktop && "md:hidden"
+              )}
+            >
+              <CornerDownRight className="size-4" aria-hidden="true" />
+              Ver mais {repliesLabel(replyCount)}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {hasReplies && !cutOnDesktop ? (
+        <div
+          className={cn("collapse-rows", cutOnMobile && "max-md:hidden")}
+          data-collapsed={collapsed}
+        >
+          <ul className="pl-(--indent)">
+            {node.replies.map((reply, index) => (
+              <CommentNode
+                key={reply.id}
+                node={reply}
+                level={level + 1}
+                isLast={index === node.replies.length - 1}
+                onCollapseParent={toggleCollapsed}
+                tree={tree}
+              />
+            ))}
+          </ul>
         </div>
       ) : null}
-    </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        description={
+          hasReplies
+            ? "O comentário some, mas as respostas ficam. Não dá para desfazer."
+            : "O comentário some para todo mundo. Não dá para desfazer."
+        }
+        confirmLabel="Apagar"
+        onConfirm={() => void handleDelete()}
+        returnFocusRef={menuTriggerRef}
+      />
+    </li>
   );
 }
 
 export interface CommentTreeProps {
   postId: string;
+  postAuthorId: string;
   comments: readonly ClientCommentNode[];
   viewerUserId: string;
   viewerIsAdmin: boolean;
@@ -644,36 +483,101 @@ export interface CommentTreeProps {
 
 export function CommentTree({
   postId,
+  postAuthorId,
   comments,
   viewerUserId,
   viewerIsAdmin,
 }: CommentTreeProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const focusId = useSearchParams().get(FOCUS_PARAM);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  const focused = focusId ? findComment(comments, focusId) : null;
+  const visible = focused ? [focused] : comments;
+
+  const focusHref = (commentId: string) =>
+    `${pathname}?${FOCUS_PARAM}=${encodeURIComponent(commentId)}#comentarios`;
+
+  const tree: TreeContext = {
+    postAuthorId,
+    viewerUserId,
+    viewerIsAdmin,
+    replyToId: replyTo?.id ?? null,
+    highlightId,
+    focusHref,
+    onReply: (target) => {
+      setReplyTo(target);
+      textareaRef.current?.focus({ preventScroll: true });
+    },
+  };
+
+  function handlePublished(commentId: string, parent: ReplyTarget | null) {
+    setHighlightId(commentId);
+    // A resposta cairia atras de "Ver mais": abre a conversa a partir do pai.
+    const levels = window.matchMedia(DESKTOP_QUERY).matches
+      ? DESKTOP_LEVELS
+      : MOBILE_LEVELS;
+    if (parent && parent.level + 1 >= levels) {
+      router.push(focusHref(parent.id));
+    } else if (!parent && focused) {
+      router.push(`${pathname}#comentarios`);
+    }
+    // Mantem o alvo se o Member ja escolheu outro enquanto este era enviado.
+    setReplyTo((current) => (current?.id === parent?.id ? null : current));
+  }
+
   return (
-    <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <h2 className="mb-3 text-sm font-medium">Adicionar comentário</h2>
-        <CommentComposer postId={postId} />
+    <section
+      id="comentarios"
+      aria-label="Comentários"
+      className="flex flex-1 scroll-mt-16 flex-col"
+    >
+      <div className="flex-1 pt-2 pb-6">
+        {focused ? (
+          <Link
+            href={`${pathname}#comentarios`}
+            className="flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm font-bold text-primary-text outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Ver a conversa toda
+          </Link>
+        ) : null}
+
+        {visible.length === 0 ? (
+          <div className="flex flex-col items-center px-4 py-10 text-center">
+            <Mascot name="pitaco" className="w-32" decorative />
+            <p className="mt-4 font-heading text-xl font-extrabold">
+              Ninguém deu pitaco ainda.
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              O Pitaco está se segurando. Vai na frente.
+            </p>
+          </div>
+        ) : (
+          <ul className="[--indent:1.75rem] md:[--indent:2.25rem]">
+            {visible.map((node) => (
+              <CommentNode
+                key={node.id}
+                node={node}
+                level={0}
+                isLast
+                tree={tree}
+              />
+            ))}
+          </ul>
+        )}
       </div>
 
-      {comments.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-4 py-10 text-center">
-          <p className="text-sm font-medium">Nenhum comentário ainda</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Comece a conversa compartilhando sua visão acima.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {comments.map((node) => (
-            <CommentNode
-              key={node.id}
-              node={node}
-              viewerUserId={viewerUserId}
-              viewerIsAdmin={viewerIsAdmin}
-            />
-          ))}
-        </div>
-      )}
+      <CommentComposer
+        postId={postId}
+        replyTo={replyTo}
+        textareaRef={textareaRef}
+        onCancelReply={() => setReplyTo(null)}
+        onPublished={handlePublished}
+      />
     </section>
   );
 }

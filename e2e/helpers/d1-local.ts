@@ -125,3 +125,36 @@ export function seedLocalOpenReport(params: {
     return { reportId, postId: postRow.id };
   });
 }
+
+/** Resposta de outro membro, para gerar um aviso. */
+export function seedLocalReply(params: {
+  postBodySnippet: string;
+  body: string;
+}): void {
+  withLocalDb((db) => {
+    const post = db
+      .prepare(
+        `SELECT id FROM posts WHERE deleted_at IS NULL AND body LIKE ? ORDER BY created_at DESC LIMIT 1`
+      )
+      .get(`%${params.postBodySnippet}%`) as { id: string } | undefined;
+    if (!post?.id) {
+      throw new Error("Could not find target post for E2E reply");
+    }
+
+    const userId = randomUUID();
+    const suffix = userId.slice(0, 8);
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO users (id, name, email, email_verified, role, created_at, updated_at)
+       VALUES (?, 'Teo Prado', ?, 1, 'member', ?, ?)`
+    ).run(userId, `teo.${suffix}@clubinhu.test`, now, now);
+    db.prepare(
+      `INSERT INTO profiles (user_id, handle, display_name, bio, niche, created_at, updated_at)
+       VALUES (?, ?, 'Teo Prado', '', 'creator', ?, ?)`
+    ).run(userId, `teo_${suffix}`, now, now);
+    db.prepare(
+      `INSERT INTO comments (id, post_id, author_id, parent_comment_id, root_comment_id, depth, body, created_at, updated_at)
+       VALUES (?, ?, ?, NULL, NULL, 0, ?, ?, ?)`
+    ).run(randomUUID(), post.id, userId, params.body, now, now);
+  });
+}

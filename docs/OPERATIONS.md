@@ -84,6 +84,8 @@ pnpm db:migrate:local
 pnpm db:migrate:remote
 ```
 
+Aplique as migrations remotas **antes** do deploy. A `0003_external_share_waitlist` adiciona uma coluna em `posts` que a timeline lê: sem ela, o feed quebra. A `0004_saved_notices_lives` cria salvos, lives e a marca de avisos vistos: sem ela, o clube inteiro quebra.
+
 ### Seed inicial idempotente (6 `Topic`s)
 O arquivo [drizzle/seeds/seed.sql](../drizzle/seeds/seed.sql) fica propositalmente fora da raiz `drizzle/` para não ser confundido com migration pelo Wrangler:
 ```bash
@@ -128,3 +130,12 @@ Secrets necessários no repositório GitHub (**Settings -> Secrets and variables
 - **Rate limiting distribuído:** tabela `rate_limits` no D1 com upsert atômico (30 req/min por usuário em `/api/gifs/search`), limpa diariamente pelo Cron Trigger.
 - **Autorização direta no D1:** guards `requireUser`, `requireMember` e `requireAdmin` consultam papel e `Suspension` direto no D1 (imunes ao `cookieCache`).
 - **Auditoria e LGPD:** `access_logs` append-only mantidos por 180 dias antes do expurgo automático; exclusão de conta remove conteúdo e agenda exclusão dos objetos no R2 via outbox.
+
+## 8. Lives
+
+1. No YouTube, crie a transmissão como **não listada** e com incorporação permitida.
+2. Em `/admin/lives`, marque a live com título, convidado, data e link do vídeo.
+3. Na hora, use **Abrir sala**. Quem pediu lembrete recebe um e-mail pelo Resend. Se algum envio falhar, o painel mostra quantos, e **Mandar lembretes** tenta de novo só para quem faltou.
+4. Use **Encerrar** ao terminar. A gravação e a conversa ficam em `/lives`.
+
+O vídeo não listado abre para qualquer pessoa que tenha o link do YouTube. A restrição a membros vale para a sala e para o chat.

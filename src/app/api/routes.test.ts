@@ -347,7 +347,7 @@ describe("API Route Handlers", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("cache-control")).toBe("private, no-store");
       expect(res.headers.get("content-disposition")).toBe(
-        'attachment; filename="clubinhu-dados.json"'
+        'attachment; filename="grupinho-dados.json"'
       );
       const payload = (await res.json()) as {
         user: { id: string; email: string };

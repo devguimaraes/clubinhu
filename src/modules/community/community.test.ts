@@ -15,12 +15,14 @@ import {
   deleteComment,
   deletePost,
   fetchLinkPreview,
+  getPublicPost,
   listActiveTopics,
   listCommentTree,
   listFeedPosts,
   persistPostLinkPreview,
   sanitizeFtsQuery,
   searchPostsFts,
+  setPostExternalShare,
   setPostPinned,
   toggleLike,
   updatePost,
@@ -394,6 +396,31 @@ describe("community module", () => {
       expect(page2.items.map((p) => p.id)).toEqual([p2.id]);
       expect(page2.nextCursor).toBeNull();
 
+      // Mais comentados: ignora fixado e comentario apagado; empate vai para o mais novo.
+      for (const body of ["um", "dois"]) {
+        await createComment(db, "bob", { postId: p2.id, body });
+      }
+      const removed = await createComment(db, "bob", {
+        postId: p1.id,
+        body: "some",
+      });
+      await deleteComment(
+        db,
+        { userId: "bob", role: "member" },
+        removed.id
+      );
+      const commented = await listFeedPosts(db, { sort: "commented", limit: 1 });
+      expect(commented.items.map((p) => p.id)).toEqual([p2.id]);
+      const commentedPage2 = await listFeedPosts(db, {
+        sort: "commented",
+        limit: 5,
+        cursor: commented.nextCursor!,
+      });
+      expect(commentedPage2.items.map((p) => p.id)).toEqual([p3.id, p1.id]);
+      await expect(
+        listFeedPosts(db, { cursor: commented.nextCursor! })
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
       expect(
         await countNewPostsSince(db, new Date(base.getTime() + 1_500), "estrategia")
       ).toBe(2);
@@ -411,6 +438,48 @@ describe("community module", () => {
       expect(await searchPostsFts(db, { query: "AND OR NOT NEAR () *" })).toEqual(
         []
       );
+    });
+  });
+
+  describe("external sharing", () => {
+    const admin = { userId: "admin-1", role: "admin" as const };
+
+    it("keeps the text inside the club until the author allows it", async () => {
+      const topic = await createTopic(db, admin, { slug: "geral", name: "Geral" });
+      const post = await createPost(db, "alice", {
+        topicId: topic.id,
+        body: "Segredo de bastidor",
+      });
+      expect(post.allowExternalShare).toBe(false);
+      expect(await getPublicPost(db, post.id)).toEqual({
+        topicName: "Geral",
+        commentCount: 0,
+        shared: null,
+      });
+
+      await setPostExternalShare(db, "alice", post.id, true);
+      expect((await getPublicPost(db, post.id))?.shared?.body).toBe(
+        "Segredo de bastidor"
+      );
+
+      await setPostExternalShare(db, "alice", post.id, false);
+      expect((await getPublicPost(db, post.id))?.shared).toBeNull();
+    });
+
+    it("lets only the author decide, and hides deleted posts", async () => {
+      const topic = await createTopic(db, admin, { slug: "geral", name: "Geral" });
+      const post = await createPost(db, "alice", {
+        topicId: topic.id,
+        body: "Texto",
+        allowExternalShare: true,
+      });
+      for (const other of ["bob", "admin-1"]) {
+        await expect(
+          setPostExternalShare(db, other, post.id, false)
+        ).rejects.toMatchObject({ status: 404 });
+      }
+      await deletePost(db, { userId: "alice", role: "member" }, post.id);
+      expect(await getPublicPost(db, post.id)).toBeNull();
     });
   });
 

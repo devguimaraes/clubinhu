@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { Radio } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Eyes, Mascot } from "@/components/brand";
+import { EmptyState } from "@/components/club/empty-state";
+import { PageTitle } from "@/components/club/page-title";
+import { ReminderButton } from "@/components/lives/reminder-button";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { formatLiveDate, toLiveSummaries } from "@/lib/live-view";
+import { getRuntimeContext } from "@/lib/runtime";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { getCurrentLive, hasLiveReminder, listReplays } from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
 
@@ -19,40 +18,115 @@ export const metadata: Metadata = {
 };
 
 export default async function LivesPage() {
-  await requireMemberOrRedirect("/lives");
+  const runtime = await getRuntimeContext();
+  const { user } = await requireMemberOrRedirect("/lives", runtime);
+  const [current, replays] = await Promise.all([
+    getCurrentLive(runtime.db),
+    listReplays(runtime.db),
+  ]);
+  const [[live], reminded] = await Promise.all([
+    toLiveSummaries(runtime, current ? [current] : []),
+    current ? hasLiveReminder(runtime.db, user.id, current.id) : false,
+  ]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Lives</h1>
-          <Badge variant="secondary">Fase 2</Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Transmissões ao vivo exclusivas para membros com chat em tempo real.
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5">
+      <PageTitle title="Lives" />
 
-      <Card className="shadow-none">
-        <CardHeader className="space-y-2">
-          <div className="flex size-10 items-center justify-center rounded-lg border bg-muted/50">
-            <Radio className="size-5 text-muted-foreground" aria-hidden="true" />
+      {live ? (
+        <article className="overflow-hidden rounded-3xl bg-brand-tomato text-white">
+          <div className="relative flex h-52 items-end justify-center bg-brand-sky sm:h-72">
+            {live.photoUrl ? (
+              <Image
+                src={live.photoUrl}
+                alt={live.guestName}
+                fill
+                unoptimized
+                sizes="(min-width: 672px) 672px, 100vw"
+                className="object-cover"
+              />
+            ) : (
+              <Mascot
+                item="microphone"
+                mood={live.status === "live" ? "awake" : "happy"}
+                decorative
+                className="w-44 translate-y-3 sm:w-60"
+              />
+            )}
           </div>
-          <CardTitle className="text-base">
-            Lives e chat em tempo real chegam em breve
-          </CardTitle>
-          <CardDescription>
-            Estamos preparando a agenda de transmissões ao vivo com replay e
-            chat dedicado via Cloudflare Durable Objects. Assim que a primeira
-            sessão for agendada pela administração, ela aparecerá aqui.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/feed">Voltar para a timeline</Link>
-          </Button>
-        </CardContent>
-      </Card>
+          <div className="relative p-5 sm:p-7">
+            {live.photoUrl ? (
+              <Mascot
+                item="microphone"
+                mood="happy"
+                decorative
+                className="absolute -top-24 right-2 w-28"
+              />
+            ) : null}
+            <p className="font-semibold">
+              {live.status === "live" ? "Ao vivo agora" : live.when}
+            </p>
+            <h2 className="mt-1.5 text-[2.125rem] leading-none font-extrabold text-balance break-words sm:text-5xl">
+              {live.title}
+            </h2>
+            <p className="mt-3">
+              {live.guestName}
+              {live.guestRole ? `, ${live.guestRole}` : null}
+            </p>
+            <div className="mt-5">
+              {live.status === "live" ? (
+                <Button
+                  size="lg"
+                  className="bg-brand-ink text-white hover:bg-brand-ink/85 focus-visible:ring-white"
+                  asChild
+                >
+                  <Link href={`/lives/${live.id}`}>Entrar na sala</Link>
+                </Button>
+              ) : (
+                <ReminderButton liveId={live.id} initialReminded={reminded} />
+              )}
+            </div>
+          </div>
+        </article>
+      ) : (
+        <EmptyState
+          mascot="pauta"
+          mood="asleep"
+          item="microphone"
+          title="Sem live marcada."
+          text="Quando tiver, aparece aqui e nos avisos."
+        />
+      )}
+
+      {replays.length > 0 ? (
+        <section aria-labelledby="replays">
+          <h2 id="replays" className="mb-2 text-lg font-extrabold">
+            Para ver de novo
+          </h2>
+          <ul>
+            {replays.map((replay) => (
+              <li key={replay.id}>
+                <Link
+                  href={`/lives/${replay.id}`}
+                  className="-mx-2 flex items-center gap-3.5 rounded-2xl p-2 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                  <span className="flex h-18 w-26 shrink-0 items-center justify-center rounded-xl bg-brand-ink text-white">
+                    <Eyes mood="asleep" className="w-14" />
+                  </span>
+                  <span className="min-w-0 leading-snug">
+                    <span className="line-clamp-2 font-bold">
+                      {replay.title}
+                    </span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {replay.guestName} · {formatLiveDate(replay.startsAt)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

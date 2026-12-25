@@ -110,7 +110,7 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
   }
 
   const rawAuth = betterAuth({
-    appName: "Clubinhu",
+    appName: "O Grupinho",
     secret: authEnv.BETTER_AUTH_SECRET,
     baseURL: authEnv.BETTER_AUTH_URL,
     trustedOrigins: [trustedOrigin],
@@ -150,13 +150,12 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
       sendOnSignUp: true,
       autoSignInAfterVerification: false,
       sendVerificationEmail: async ({ user, url }) => {
-        const safeName = escapeHtml(user.name);
         const safeUrl = escapeHtml(url);
         await emailSender.send({
           to: user.email,
-          subject: "Confirme seu e-mail no Clubinhu",
-          html: `<p>Olá, ${safeName}.</p><p>Para confirmar seu cadastro no Clubinhu, clique no link abaixo:</p><p><a href="${safeUrl}">Confirmar meu e-mail</a></p><p>Se você não criou uma conta, pode ignorar esta mensagem.</p>`,
-          text: `Olá, ${user.name}.\n\nPara confirmar seu cadastro no Clubinhu, acesse o link abaixo:\n${url}\n\nSe você não criou uma conta, pode ignorar esta mensagem.`,
+          subject: "Confirme seu e-mail no Grupinho",
+          html: `<p>Olá.</p><p>Para confirmar seu cadastro no Grupinho, clique no link abaixo:</p><p><a href="${safeUrl}">Confirmar meu e-mail</a></p><p>Se você não criou uma conta, pode ignorar esta mensagem.</p>`,
+          text: `Olá.\n\nPara confirmar seu cadastro no Grupinho, acesse o link abaixo:\n${url}\n\nSe você não criou uma conta, pode ignorar esta mensagem.`,
         });
       },
     },

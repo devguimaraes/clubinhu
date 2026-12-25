@@ -5,6 +5,7 @@ import {
   createLocalInvitation,
   promoteLocalUserToAdmin,
   seedLocalOpenReport,
+  seedLocalReply,
   verifyLocalUserEmail,
 } from "./helpers/d1-local";
 
@@ -20,8 +21,9 @@ function capturePath(projectName: string, filename: string): string {
 test.describe("Clubinhu authenticated end-to-end journey", () => {
   test("invitation -> signup -> onboarding -> feed -> comments -> search -> admin -> LGPD export/delete", async ({
     page,
+    browser,
   }, testInfo) => {
-    test.setTimeout(60_000);
+    test.setTimeout(150_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
 
@@ -41,6 +43,16 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     const uniqueKeyword = `estrategiae2e${Date.now().toString(36)}`;
     const postBody = `Case prático de ${uniqueKeyword} para crescimento orgânico no Clubinhu.`;
 
+    // 0. Visitante sem convite entra na lista de espera
+    const waitingEmail = `espera.${uniqueSuffix}@clubinhu.test`;
+    await page.goto("/");
+    await page.getByRole("link", { name: "Quero um convite" }).click();
+    await page.getByLabel("Nome", { exact: true }).fill("Joana Espera");
+    await page.getByRole("textbox", { name: "E-mail" }).fill(waitingEmail);
+    await page.getByRole("checkbox", { name: /Pode guardar meu nome/ }).check();
+    await page.getByRole("button", { name: "Entrar na lista" }).click();
+    await expect(page.getByText("Anotado.")).toBeVisible();
+
     // 1. Convite valido -> Cadastro pela UI
     const invite = createLocalInvitation({
       maxUses: 1,
@@ -48,48 +60,53 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
 
     await page.goto(`/convite/${invite.code}`);
-    await expect(page.getByText("Convite válido")).toBeVisible();
-    await page.getByLabel("Nome completo").fill("Marina E2E");
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "convite.png"),
+    });
+    await page.getByRole("button", { name: "Criar conta com e-mail" }).click();
+    await expect(page).toHaveURL(/\/cadastro/);
     await page.getByLabel("E-mail").fill(email);
-    await page.getByLabel("Senha").fill(password);
+    await page.getByLabel("Senha", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Criar conta" }).click();
 
     await expect(page).toHaveURL(/\/verificar-email/);
-    await expect(page.getByText("Confirme seu e-mail")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Foi um e-mail pra você" })
+    ).toBeVisible();
 
     // 2. Simula confirmacao do link de e-mail no D1 local e faz login pela UI
     verifyLocalUserEmail(email);
 
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(email);
-    await page.getByLabel("Senha").fill(password);
-    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.getByLabel("Senha", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
 
     await expect(page).toHaveURL(/\/(onboarding|feed)/);
     if (!page.url().includes("/onboarding")) {
       await page.goto("/onboarding");
     }
 
-    // 3. Onboarding (cria Profile)
-    await expect(
-      page.getByRole("heading", { name: /Complete seu perfil|Seu perfil/i })
-    ).toBeVisible();
+    // 3. Nome, area e carteirinha (cria Profile)
+    await page.getByLabel("Nome", { exact: true }).fill("Marina Strategist");
+    await page.getByLabel("Arroba").fill(handle);
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-onboarding.png"),
       fullPage: true,
     });
-
-    await page.getByLabel(/Nome de exibição/i).fill("Marina Strategist");
-    await page.getByLabel(/Handle|@/i).first().fill(handle);
-    await page.getByLabel(/Bio/i).fill("Estrategista de conteúdo e social media.");
-    await page
-      .getByRole("button", { name: /Salvar perfil|Concluir|Continuar/i })
-      .click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "Social Media" }).click();
+    await page.getByRole("button", { name: "Carimbar carteirinha" }).click();
+    await expect(page.getByText("Carimbado. Pode entrar.")).toBeVisible();
+    await page.getByRole("link", { name: "Entrar no grupinho" }).click();
 
     await expect(page).toHaveURL(/\/feed/);
 
     // 4. Criar Post no /feed e verificar renderizacao
-    await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Timeline" })).toBeAttached();
+    await page
+      .getByRole("button", { name: "Conta pra gente. Fica entre nós." })
+      .click();
 
     // Regressao: GifPicker dentro do PostComposer nao pode causar reload ao buscar/pressionar Enter,
     // e deve exibir resultados em tempo real com preview antes de publicar.
@@ -129,10 +146,11 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.unroute("**/api/gifs/search*");
 
     await page
-      .getByPlaceholder(/Compartilhe uma dúvida/i)
+      .getByRole("textbox", { name: "Texto do post" })
       .fill(postBody);
     await page.getByRole("button", { name: "Publicar" }).click();
 
+    await expect(page.getByText("Publicado. Agora é com eles.")).toBeVisible();
     await expect(page.getByText(postBody)).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-feed.png"),
@@ -140,29 +158,126 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
 
     // 5. Abrir detalhe do Post, curtir e criar arvore de comentarios
-    const postCard = page.locator("div.rounded-xl, [data-slot='card']", {
-      hasText: postBody,
-    }).first();
-    await postCard.locator("a[href^='/posts/']").first().click();
+    await page.getByRole("link", { name: postBody }).click();
 
     await expect(page).toHaveURL(/\/posts\/.+/);
     await expect(page.getByText(postBody)).toBeVisible();
 
     // Curtir post
-    const likeBtn = page.locator("button[aria-pressed]").first();
+    const likeBtn = page.getByRole("button", {
+      name: /^Curtir post de/,
+    });
     await likeBtn.click();
     await expect(likeBtn).toHaveAttribute("aria-pressed", "true");
 
     // Comentario raiz
     const rootCommentText = `Excelente ponto sobre ${uniqueKeyword}!`;
-    await page.getByPlaceholder("Escreva um comentário...").fill(rootCommentText);
-    await page.getByRole("button", { name: "Responder" }).first().click();
-    await expect(page.getByText(rootCommentText)).toBeVisible();
+    const composer = page.getByPlaceholder("Dá o seu pitaco");
+    const send = page.getByRole("button", { name: "Comentar", exact: true });
+    await composer.fill(rootCommentText);
+    await send.click();
+    const thread = page.locator("#comentarios li");
+    const rootComment = thread.getByText(rootCommentText).first();
+    await expect(rootComment).toBeVisible();
+
+    // Respostas em cadeia: cada uma entra embaixo da anterior.
+    const replies = Array.from({ length: 5 }, (_, i) => `Resposta nível ${i + 1}`);
+    for (const text of replies) {
+      await page.getByRole("button", { name: /^Responder / }).last().click();
+      await expect(page.getByText(/^Respondendo/)).toBeVisible();
+      await composer.fill(text);
+      await send.click();
+      await expect(thread.getByText(text).first()).toBeVisible();
+    }
+
+    // A resposta funda abriu a conversa a partir do pai; volta para a arvore toda.
+    await page.getByRole("link", { name: "Ver a conversa toda" }).click();
+    await expect(rootComment).toBeVisible();
+    await expect(thread.getByText("Resposta nível 5")).toBeHidden();
+    await page
+      .getByRole("link", { name: /^Ver mais \d+ respostas?$/ })
+      .filter({ visible: true })
+      .click();
+    await expect(rootComment).toBeHidden();
+    await page.getByRole("link", { name: "Ver a conversa toda" }).click();
+
+    // Recolher e mostrar
+    await page
+      .getByRole("button", { name: /^Recolher 5 respostas/ })
+      .click();
+    await expect(thread.getByText("Resposta nível 1").first()).toBeHidden();
+    await page.getByRole("button", { name: "5 respostas", exact: true }).click();
+    await expect(thread.getByText("Resposta nível 1").first()).toBeVisible();
+
+    // Apagar pede confirmacao e devolve o foco ao menu
+    const optionsButton = page
+      .getByRole("button", { name: /^Mais opções do comentário/ })
+      .first();
+    await optionsButton.click();
+    await page.getByRole("menuitem", { name: "Apagar" }).click();
+    await expect(
+      page.getByRole("alertdialog", { name: "Tem certeza?" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Deixa lá" }).click();
+    await expect(optionsButton).toBeFocused();
+    await expect(rootComment).toBeVisible();
 
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-post-detail.png"),
       fullPage: true,
     });
+
+    // 5b. Compartilhar: o texto so sai do clube depois que o autor libera
+    const publicPath = new URL(page.url()).pathname.replace("/posts/", "/p/");
+    const visitorContext = await browser.newContext();
+    const visitor = await visitorContext.newPage();
+    const publicUrl = new URL(publicPath, page.url()).toString();
+    await visitor.goto(publicUrl);
+    await expect(visitor.getByText(/Tem conversa boa em/)).toBeVisible();
+    expect(await visitor.content()).not.toContain(uniqueKeyword);
+    await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/
+    );
+
+    const shareButton = page.getByRole("button", {
+      name: /^Compartilhar post de/,
+    });
+    await shareButton.click();
+    const shareSheet = page.getByRole("dialog", { name: "Compartilhar" });
+    await expect(
+      shareSheet.getByRole("button", { name: "A frase acende" })
+    ).toBeVisible();
+    const releaseSwitch = shareSheet.getByRole("switch", {
+      name: "Deixar compartilhar fora",
+    });
+    await expect(releaseSwitch).not.toBeChecked();
+    await releaseSwitch.click();
+    await expect(releaseSwitch).toBeChecked();
+    await expect(releaseSwitch).toBeEnabled();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-compartilhar.png"),
+    });
+
+    const downloadPromise = page.waitForEvent("download", { timeout: 40_000 });
+    await shareSheet.getByRole("button", { name: "Baixar para postar" }).click();
+    expect((await downloadPromise).suggestedFilename()).toMatch(
+      /^grupinho-frase\.(mp4|png)$/
+    );
+    await page.keyboard.press("Escape");
+    await expect(shareButton).toBeFocused();
+
+    await visitor.goto(publicUrl);
+    await expect(visitor.getByText(postBody).first()).toBeVisible();
+    await visitor.screenshot({
+      path: capturePath(testInfo.project.name, "post-visto-de-fora.png"),
+      fullPage: true,
+    });
+    await visitorContext.close();
+
+    // Quem ja e membro cai direto no post de dentro
+    await page.goto(publicPath);
+    await expect(page).toHaveURL(/\/posts\//);
 
     // 6. Busca FTS5 real em /busca
     await page.goto(`/busca?q=${encodeURIComponent(uniqueKeyword)}`);
@@ -174,13 +289,62 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
 
     // 7. Diretorio de membros e pagina de perfil
     await page.goto("/membros");
+    await expect(page).toHaveURL(/\/busca\?ver=pessoas/);
     await expect(page.getByText(`@${handle}`)).toBeVisible();
     await page.goto(`/membros/${handle}`);
-    await expect(page.getByText("Marina Strategist")).toBeVisible();
+    await expect(
+      page.getByRole("definition").filter({ hasText: "Marina Strategist" })
+    ).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-perfil.png"),
       fullPage: true,
     });
+
+    await page.getByRole("button", { name: "Mostrar carteirinha" }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Mostrar carteirinha" })
+        .getByRole("button", { name: "O Pauta segura a carteirinha" })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Salvar um post: pelo botao no desktop, pelo menu no celular
+    const profileCard = page.getByRole("article").filter({ hasText: postBody });
+    const saveButton = profileCard.getByRole("button", { name: /^Salvar post/ });
+    if (await saveButton.isVisible()) {
+      await saveButton.click();
+    } else {
+      await profileCard.getByRole("button", { name: /^Mais opções/ }).click();
+      await page.getByRole("menuitem", { name: "Salvar" }).click();
+    }
+    await expect(page.getByText("Salvo no seu perfil.")).toBeVisible();
+    await page.getByRole("link", { name: "Salvos" }).click();
+    await expect(page).toHaveURL(/aba=salvos/);
+    await expect(page.getByText(postBody)).toBeVisible();
+
+    // Aviso de resposta, que deixa de ser novo depois de visto
+    seedLocalReply({ postBodySnippet: uniqueKeyword, body: "Vou roubar essa." });
+    let seenRequests = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().includes("/avisos")) {
+        seenRequests += 1;
+      }
+    });
+    await page.goto("/avisos");
+    await expect(page.getByRole("heading", { name: "Novos" })).toBeVisible();
+    await expect(page.getByText(/comentou no seu post: “Vou roubar essa.”/)).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-avisos.png"),
+      fullPage: true,
+    });
+    await expect(async () => {
+      const response = await page.request.get("/api/avisos");
+      expect(await response.json()).toEqual({ count: 0 });
+    }).toPass();
+    // Marcar como lido nao redesenha a pagina: o destaque fica e o envio e um so
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { name: "Novos" })).toBeVisible();
+    expect(seenRequests).toBe(1);
 
     // 8. Exportacao LGPD via /api/account/export (autenticado)
     const exportResponse = await page.request.get("/api/account/export");
@@ -208,6 +372,25 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       fullPage: true,
     });
 
+    await page.goto("/admin/design-system");
+    await expect(
+      page.getByRole("heading", { name: "Design system", level: 1 })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "O Grupinho" }).first()
+    ).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.screenshot({
+        path: capturePath(
+          testInfo.project.name,
+          `auth-admin-design-system-${theme}.png`
+        ),
+        fullPage: true,
+      });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+
     await page.goto("/admin/convites");
     await expect(page.getByText("Novo convite")).toBeVisible();
     const adminInviteNote = `E2E Admin ${uniqueSuffix}`;
@@ -219,6 +402,25 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       fullPage: true,
     });
 
+    await page.goto("/admin/lista");
+    const waitingRow = page.getByRole("listitem").filter({ hasText: waitingEmail });
+    await waitingRow.getByRole("button", { name: "Convidar" }).click();
+    await expect(
+      waitingRow.getByRole("button", { name: "Copiar link" })
+    ).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-admin-lista.png"),
+      fullPage: true,
+    });
+    await waitingRow
+      .getByRole("button", { name: "Remover Joana Espera da lista" })
+      .click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Remover" })
+      .click();
+    await expect(waitingRow).toHaveCount(0);
+
     await page.goto("/admin/denuncias");
     await expect(page.getByText("Revisão de teste E2E")).toBeVisible();
     await page.screenshot({
@@ -227,6 +429,42 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
     await page.getByRole("button", { name: "Arquivar denúncia" }).first().click();
     await expect(page.getByText("Revisão de teste E2E")).toBeHidden();
+
+    // Live: marcar, abrir, conversar e encerrar
+    await page.route("https://www.youtube-nocookie.com/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<title>video</title>" })
+    );
+    const liveTitle = `Live ${uniqueSuffix}`;
+    await page.goto("/admin/lives");
+    await page.getByRole("button", { name: "Marcar live" }).click();
+    const liveForm = page.getByRole("dialog", { name: "Marcar live" });
+    await liveForm.getByLabel("Título").fill(liveTitle);
+    await liveForm.getByLabel("Quem fala", { exact: true }).fill("Helena Prado");
+    await liveForm.getByLabel(/Dia e hora/).fill("2030-01-10T20:00");
+    await liveForm.getByLabel("Link do YouTube").fill("https://youtu.be/dQw4w9WgXcQ");
+    await liveForm.getByRole("button", { name: "Marcar live" }).click();
+    const liveRow = page.getByRole("listitem").filter({ hasText: liveTitle });
+    await liveRow.getByRole("button", { name: "Abrir sala" }).click();
+    await liveRow.getByRole("link", { name: "Entrar na sala" }).click();
+    await expect(page.getByRole("heading", { name: liveTitle })).toBeVisible();
+    await page.getByLabel("Mensagem", { exact: true }).fill("Chegou todo mundo?");
+    await page.getByLabel("Mensagem", { exact: true }).press("Enter");
+    await expect(
+      page.getByRole("log").getByText("Chegou todo mundo?")
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Reagir com coração" }).click();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-sala.png"),
+    });
+    await page.goto("/admin/lives");
+    await liveRow.getByRole("button", { name: "Encerrar" }).click();
+    await expect(liveRow.getByText("Encerrada")).toBeVisible();
+    await page.goto("/lives");
+    await expect(page.getByText(liveTitle)).toBeVisible();
+    await page.goto("/admin/lives");
+    await liveRow.getByRole("button", { name: "Apagar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Apagar live" }).click();
+    await expect(liveRow).toHaveCount(0);
 
     // 10. Privacidade e exclusao definitiva LGPD
     await page.goto("/conta/privacidade");

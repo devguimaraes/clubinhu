@@ -128,6 +128,12 @@ class UnconfiguredEmailSender implements EmailSender {
     );
     return { id: "local_unconfigured" };
   }
+
+  async sendBatch(messages: readonly EmailMessage[]): Promise<void> {
+    for (const message of messages) {
+      await this.send(message);
+    }
+  }
 }
 
 function readOptionalString(
@@ -244,6 +250,20 @@ export async function getRuntimeAccessMode(): Promise<AccessMode> {
   } catch {
     return getAccessMode(process.env);
   }
+}
+
+/** Origem publica do site, para canonical, sitemap e imagem de compartilhamento. */
+export async function getRuntimeSiteOrigin(): Promise<string> {
+  let env: EnvSource = process.env;
+  try {
+    env = collectEnvSource(await readCloudflareEnvMap());
+  } catch {
+    // Sem bindings do Cloudflare, como em next dev.
+  }
+  const raw = env.NEXT_PUBLIC_APP_URL ?? env.BETTER_AUTH_URL;
+  return raw && URL.canParse(raw)
+    ? new URL(raw).origin
+    : "http://localhost:3000";
 }
 
 export async function getRuntimeGoogleAuthEnabled(): Promise<boolean> {

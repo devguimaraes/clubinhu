@@ -181,7 +181,7 @@ export async function requireAdmin(
     throw new IdentityError(
       "FORBIDDEN",
       403,
-      "Acesso restrito à administração do Clubinhu."
+      "Acesso restrito à administração do Grupinho."
     );
   }
 

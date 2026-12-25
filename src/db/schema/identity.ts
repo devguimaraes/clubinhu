@@ -37,6 +37,25 @@ export const invitations = sqliteTable(
   ]
 );
 
+export const waitlistEntries = sqliteTable(
+  "waitlist_entries",
+  {
+    // UUID aleatorio: tambem serve de chave no link para sair da lista.
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    consentedAt: integer("consented_at", { mode: "timestamp_ms" }).notNull(),
+    invitationId: text("invitation_id").references(() => invitations.id, {
+      onDelete: "set null",
+    }),
+    invitedAt: integer("invited_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("idx_waitlist_entries_queue").on(table.invitedAt, table.createdAt),
+  ]
+);
+
 export const profiles = sqliteTable(
   "profiles",
   {
@@ -55,6 +74,8 @@ export const profiles = sqliteTable(
     youtubeUrl: text("youtube_url"),
     linkedinUrl: text("linkedin_url"),
     websiteUrl: text("website_url"),
+    // Ultima vez que o Member abriu os avisos.
+    noticesSeenAt: integer("notices_seen_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

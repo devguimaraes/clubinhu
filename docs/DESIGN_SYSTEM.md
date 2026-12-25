@@ -58,6 +58,7 @@ As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por me
 | Curtir | O coração estoura, o número rola e os olhos de quem escreveu viram corações | 550 ms, olhos 1,1 s |
 | Dois toques na imagem | Olhos apaixonados sobre a imagem. Só curte, nunca descurte | 950 ms |
 | Novo comentário | Entra na posição e fica destacado | 2,4 s |
+| Compartilhar | Card animado de 6 s em 9:16; só o card escolhido se mexe | loop |
 | Recolher respostas | O trilho fecha com a altura do conteúdo | 260 ms |
 
 A curtida responde antes do servidor e volta atrás se ele recusar.
@@ -68,6 +69,23 @@ A curtida responde antes do servidor e volta atrás se ele recusar.
 - O trilho recolhe com um toque; o botão de mais e menos faz o mesmo pelo teclado.
 - Um único campo de comentar, preso ao rodapé.
 - Área de toque de pelo menos 44 px.
+
+## Cards para compartilhar
+
+O código fica em `src/components/share/`. A prévia e o vídeo usam o mesmo desenho (`card.ts`), então o que aparece na tela é o que sai no arquivo.
+
+| Estilo | O que se mexe |
+| --- | --- |
+| A frase acende | As palavras acendem uma a uma |
+| O Pauta entrega | O balão chega e o Pauta balança com o envelope |
+| Os olhos reparam | Os olhos varrem a tela e piscam |
+| Com a sua foto ou GIF | A mídia escolhida na hora por quem compartilha |
+| Carteirinha | O Pauta segura e o carimbo bate |
+
+- 1080 × 1920, 30 quadros por segundo, MP4 em H.264, gravado no aparelho. Se o navegador não grava, sai uma imagem e a tela avisa.
+- Texto e autor ficam fora das faixas que o Instagram cobre (240 px em cima, 320 px embaixo).
+- Quatro cores: Tomate, Azul, Nanquim e Amarelo.
+- O autor aparece com nome e olhos. A foto do perfil nunca vai para o card.
 
 ## Mascotes
 

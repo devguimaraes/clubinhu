@@ -19,7 +19,7 @@ export const EYE_MOODS = [
 
 export type EyeMood = (typeof EYE_MOODS)[number];
 
-interface EyeShape {
+export interface EyeShape {
   /** Abertura da palpebra, de 0 (fechada) a 1 (aberta). */
   open: number;
   /** Inclinacao da palpebra em graus. */
@@ -41,7 +41,7 @@ const SEARCHING: EyeShape = {
   pupil: 0.46,
 };
 
-const SHAPES: Record<OpenMood, readonly [left: EyeShape, right: EyeShape]> = {
+export const EYE_SHAPES: Record<OpenMood, readonly [left: EyeShape, right: EyeShape]> = {
   idle: [IDLE, IDLE],
   awake: [AWAKE, AWAKE],
   searching: [SEARCHING, SEARCHING],
@@ -59,11 +59,11 @@ const SHAPES: Record<OpenMood, readonly [left: EyeShape, right: EyeShape]> = {
   ],
 };
 
-const HAPPY = "M-23 11C-15 -18 15 -18 23 11";
+export const HAPPY_EYE = "M-23 11C-15 -18 15 -18 23 11";
 const LOVE = "M0 30C-50 -2 -26 -38 0 -14C26 -38 50 -2 0 30Z";
 const ASLEEP = "M-24 4C-14 20 14 20 24 4";
 /** Raio interno em que os tracados acima foram desenhados. */
-const PATH_RADIUS = 46;
+export const EYE_PATH_RADIUS = 46;
 
 export interface EyePairProps {
   /** Centro horizontal de cada olho. */
@@ -96,7 +96,7 @@ export function EyePair({
 }: EyePairProps) {
   const id = useId();
   const inner = r * (1 - rim);
-  const scale = inner / PATH_RADIUS;
+  const scale = inner / EYE_PATH_RADIUS;
 
   return cx.map((x, index) => {
     const clipId = `${id}-${index}`;
@@ -106,13 +106,13 @@ export function EyePair({
       content = (
         <g transform={`scale(${scale})`}>
           {mood === "asleep" ? (
-            <circle r={PATH_RADIUS} fill="var(--brand-tomato)" />
+            <circle r={EYE_PATH_RADIUS} fill="var(--brand-tomato)" />
           ) : null}
           {mood === "love" ? (
             <path d={LOVE} fill="var(--brand-tomato)" />
           ) : (
             <path
-              d={mood === "happy" ? HAPPY : ASLEEP}
+              d={mood === "happy" ? HAPPY_EYE : ASLEEP}
               fill="none"
               stroke="var(--brand-ink)"
               strokeWidth={mood === "happy" ? 13 : 9}
@@ -122,7 +122,7 @@ export function EyePair({
         </g>
       );
     } else {
-      const { open, tilt, look, pupil } = SHAPES[mood][index === 0 ? 0 : 1];
+      const { open, tilt, look, pupil } = EYE_SHAPES[mood][index === 0 ? 0 : 1];
       content = (
         <>
           <clipPath id={clipId}>

@@ -43,6 +43,10 @@ export const posts = sqliteTable(
       .notNull()
       .references(() => topics.id, { onDelete: "restrict" }),
     body: text("body").notNull().default(""),
+    // Opt-in do autor: sem isso, o texto nunca sai do Club.
+    allowExternalShare: integer("allow_external_share", { mode: "boolean" })
+      .notNull()
+      .default(false),
     pinnedAt: integer("pinned_at", { mode: "timestamp_ms" }),
     editedAt: integer("edited_at", { mode: "timestamp_ms" }),
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),

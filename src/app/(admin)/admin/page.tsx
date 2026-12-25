@@ -3,7 +3,7 @@ import Link from "next/link";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import {
   Flag,
-  FolderKanban,
+  FolderKanban, Hourglass,
   MailPlus,
   Users,
 } from "lucide-react";
@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { invitations, reports, topics, users } from "@/db/schema";
+import { invitations, reports, topics, users, waitlistEntries } from "@/db/schema";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
 
@@ -32,6 +32,7 @@ export default async function AdminOverviewPage() {
   const [
     [membersRow],
     [activeInvitesRow],
+    [waitlistRow],
     [openReportsRow],
     [activeTopicsRow],
   ] = await Promise.all([
@@ -46,6 +47,10 @@ export default async function AdminOverviewPage() {
           sql`${invitations.usesCount} < ${invitations.maxUses}`
         )
       ),
+    runtime.db
+      .select({ count: sql<number>`count(*)` })
+      .from(waitlistEntries)
+      .where(isNull(waitlistEntries.invitedAt)),
     runtime.db
       .select({ count: sql<number>`count(*)` })
       .from(reports)
@@ -72,6 +77,13 @@ export default async function AdminOverviewPage() {
       icon: MailPlus,
     },
     {
+      title: "Lista de espera",
+      value: Number(waitlistRow?.count ?? 0),
+      description: "Pessoas esperando convite",
+      href: "/admin/lista",
+      icon: Hourglass,
+    },
+    {
       title: "Denúncias abertas",
       value: Number(openReportsRow?.count ?? 0),
       description: "Aguardando análise da moderação",
@@ -96,7 +108,7 @@ export default async function AdminOverviewPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {cards.map((card) => {
           const Icon = card.icon;
           return (

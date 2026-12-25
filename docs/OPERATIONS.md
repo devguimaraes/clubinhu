@@ -84,6 +84,8 @@ pnpm db:migrate:local
 pnpm db:migrate:remote
 ```
 
+Aplique as migrations remotas **antes** do deploy. A `0003_external_share_waitlist` adiciona uma coluna em `posts` que a timeline lê: sem ela, o feed quebra.
+
 ### Seed inicial idempotente (6 `Topic`s)
 O arquivo [drizzle/seeds/seed.sql](../drizzle/seeds/seed.sql) fica propositalmente fora da raiz `drizzle/` para não ser confundido com migration pelo Wrangler:
 ```bash

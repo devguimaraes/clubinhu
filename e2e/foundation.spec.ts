@@ -66,8 +66,11 @@ test.describe("Clubinhu foundation & public flows", () => {
       })
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Tenho um convite" }).first()
+      page.getByRole("link", { name: "Já tenho convite" })
     ).toHaveAttribute("href", "/cadastro");
+    await expect(
+      page.getByRole("link", { name: "Quero um convite" })
+    ).toHaveAttribute("href", "#lista");
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(
       await page.evaluate(

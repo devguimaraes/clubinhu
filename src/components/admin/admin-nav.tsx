@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const ADMIN_ITEMS = [
   { href: "/admin", label: "Visão geral" },
   { href: "/admin/convites", label: "Convites" },
+  { href: "/admin/lista", label: "Lista de espera" },
   { href: "/admin/membros", label: "Membros" },
   { href: "/admin/denuncias", label: "Denúncias" },
   { href: "/admin/topicos", label: "Tópicos" },

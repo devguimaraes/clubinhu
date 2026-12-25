@@ -8,5 +8,10 @@ export {
   topics,
 } from "./community";
 export { accessLogs, rateLimits } from "./compliance";
-export { invitations, profiles, suspensions } from "./identity";
+export {
+  invitations,
+  profiles,
+  suspensions,
+  waitlistEntries,
+} from "./identity";
 export { reports } from "./moderation";

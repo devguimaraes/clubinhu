@@ -20,8 +20,9 @@ function capturePath(projectName: string, filename: string): string {
 test.describe("Clubinhu authenticated end-to-end journey", () => {
   test("invitation -> signup -> onboarding -> feed -> comments -> search -> admin -> LGPD export/delete", async ({
     page,
+    browser,
   }, testInfo) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
 
@@ -40,6 +41,16 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     const handle = `e2e_${uniqueSuffix.replaceAll(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 18)}`;
     const uniqueKeyword = `estrategiae2e${Date.now().toString(36)}`;
     const postBody = `Case prático de ${uniqueKeyword} para crescimento orgânico no Clubinhu.`;
+
+    // 0. Visitante sem convite entra na lista de espera
+    const waitingEmail = `espera.${uniqueSuffix}@clubinhu.test`;
+    await page.goto("/");
+    await page.getByRole("link", { name: "Quero um convite" }).click();
+    await page.getByLabel("Nome", { exact: true }).fill("Joana Espera");
+    await page.getByRole("textbox", { name: "E-mail" }).fill(waitingEmail);
+    await page.getByRole("checkbox", { name: /Pode guardar meu nome/ }).check();
+    await page.getByRole("button", { name: "Entrar na lista" }).click();
+    await expect(page.getByText("Anotado.")).toBeVisible();
 
     // 1. Convite valido -> Cadastro pela UI
     const invite = createLocalInvitation({
@@ -213,6 +224,58 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       fullPage: true,
     });
 
+    // 5b. Compartilhar: o texto so sai do clube depois que o autor libera
+    const publicPath = new URL(page.url()).pathname.replace("/posts/", "/p/");
+    const visitorContext = await browser.newContext();
+    const visitor = await visitorContext.newPage();
+    const publicUrl = new URL(publicPath, page.url()).toString();
+    await visitor.goto(publicUrl);
+    await expect(visitor.getByText(/Tem conversa boa em/)).toBeVisible();
+    expect(await visitor.content()).not.toContain(uniqueKeyword);
+    await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/
+    );
+
+    const shareButton = page.getByRole("button", {
+      name: /^Compartilhar post de/,
+    });
+    await shareButton.click();
+    const shareSheet = page.getByRole("dialog", { name: "Compartilhar" });
+    await expect(
+      shareSheet.getByRole("button", { name: "A frase acende" })
+    ).toBeVisible();
+    const releaseSwitch = shareSheet.getByRole("switch", {
+      name: "Deixar compartilhar fora",
+    });
+    await expect(releaseSwitch).not.toBeChecked();
+    await releaseSwitch.click();
+    await expect(releaseSwitch).toBeChecked();
+    await expect(releaseSwitch).toBeEnabled();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-compartilhar.png"),
+    });
+
+    const downloadPromise = page.waitForEvent("download", { timeout: 40_000 });
+    await shareSheet.getByRole("button", { name: "Baixar para postar" }).click();
+    expect((await downloadPromise).suggestedFilename()).toMatch(
+      /^grupinho-frase\.(mp4|png)$/
+    );
+    await page.keyboard.press("Escape");
+    await expect(shareButton).toBeFocused();
+
+    await visitor.goto(publicUrl);
+    await expect(visitor.getByText(postBody).first()).toBeVisible();
+    await visitor.screenshot({
+      path: capturePath(testInfo.project.name, "post-visto-de-fora.png"),
+      fullPage: true,
+    });
+    await visitorContext.close();
+
+    // Quem ja e membro cai direto no post de dentro
+    await page.goto(publicPath);
+    await expect(page).toHaveURL(/\/posts\//);
+
     // 6. Busca FTS5 real em /busca
     await page.goto(`/busca?q=${encodeURIComponent(uniqueKeyword)}`);
     await expect(page.getByText(postBody)).toBeVisible();
@@ -230,6 +293,14 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       path: capturePath(testInfo.project.name, "auth-perfil.png"),
       fullPage: true,
     });
+
+    await page.getByRole("button", { name: "Mostrar carteirinha" }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Mostrar carteirinha" })
+        .getByRole("button", { name: "O Pauta segura a carteirinha" })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // 8. Exportacao LGPD via /api/account/export (autenticado)
     const exportResponse = await page.request.get("/api/account/export");
@@ -286,6 +357,25 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       path: capturePath(testInfo.project.name, "auth-admin-convites.png"),
       fullPage: true,
     });
+
+    await page.goto("/admin/lista");
+    const waitingRow = page.getByRole("listitem").filter({ hasText: waitingEmail });
+    await waitingRow.getByRole("button", { name: "Convidar" }).click();
+    await expect(
+      waitingRow.getByRole("button", { name: "Copiar link" })
+    ).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-admin-lista.png"),
+      fullPage: true,
+    });
+    await waitingRow
+      .getByRole("button", { name: "Remover Joana Espera da lista" })
+      .click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Remover" })
+      .click();
+    await expect(waitingRow).toHaveCount(0);
 
     await page.goto("/admin/denuncias");
     await expect(page.getByText("Revisão de teste E2E")).toBeVisible();

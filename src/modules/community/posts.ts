@@ -55,6 +55,7 @@ export const createPostInputSchema = z
         `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`
       )
       .default([]),
+    allowExternalShare: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
     const uniqueCount = new Set(data.mediaAssetIds).size;
@@ -156,6 +157,8 @@ export interface PostView {
     name: string;
   };
   body: string;
+  /** O autor liberou o texto para fora do Club. */
+  allowExternalShare: boolean;
   pinnedAt: Date | null;
   editedAt: Date | null;
   createdAt: Date;
@@ -278,6 +281,7 @@ async function hydratePosts(
           topicSlug: topics.slug,
           topicName: topics.name,
           body: posts.body,
+          allowExternalShare: posts.allowExternalShare,
           pinnedAt: posts.pinnedAt,
           editedAt: posts.editedAt,
           createdAt: posts.createdAt,
@@ -421,6 +425,7 @@ async function hydratePosts(
         name: row.topicName,
       },
       body: row.body,
+      allowExternalShare: row.allowExternalShare,
       pinnedAt: row.pinnedAt,
       editedAt: row.editedAt,
       createdAt: row.createdAt,
@@ -452,7 +457,7 @@ export async function createPost(
     );
   }
 
-  const { topicId, body, mediaAssetIds } = parsed.data;
+  const { topicId, body, mediaAssetIds, allowExternalShare } = parsed.data;
 
   const [topicRow] = await db
     .select({ id: topics.id, archivedAt: topics.archivedAt })
@@ -530,6 +535,7 @@ export async function createPost(
       authorId: userId,
       topicId,
       body,
+      allowExternalShare,
       pinnedAt: null,
       editedAt: null,
       deletedAt: null,
@@ -762,6 +768,68 @@ export async function deletePost(
   }
 
   return { deleted: true, markedMediaCount: allMediaIds.length };
+}
+
+/** So o autor decide se o texto do Post pode sair do Club. Nem Admin muda. */
+export async function setPostExternalShare(
+  db: Database,
+  userId: string,
+  postId: string,
+  allow: boolean,
+  now: Date = new Date()
+): Promise<void> {
+  const [updated] = await db
+    .update(posts)
+    .set({ allowExternalShare: allow, updatedAt: now })
+    .where(
+      and(
+        eq(posts.id, postId),
+        eq(posts.authorId, userId),
+        isNull(posts.deletedAt)
+      )
+    )
+    .returning({ id: posts.id });
+
+  if (!updated) {
+    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+  }
+}
+
+export interface PublicPostView {
+  topicName: string;
+  commentCount: number;
+  /** Nulo quando o autor nao liberou ou quando o Post so tem midia. */
+  shared: {
+    body: string;
+    authorName: string;
+    authorNiche: ProfileNiche | null;
+    /** Sorteia o avatar de olhos; nunca vai para o texto da pagina. */
+    avatarSeed: string;
+  } | null;
+}
+
+/** O que um Visitor pode ver de um Post. Midia e comentarios ficam no Club. */
+export async function getPublicPost(
+  db: Database,
+  postId: string
+): Promise<PublicPostView | null> {
+  const post = await getPostById(db, postId);
+  if (!post) {
+    return null;
+  }
+  return {
+    topicName: post.topic.name,
+    commentCount: post.commentCount,
+    shared:
+      post.allowExternalShare && post.body.length > 0
+        ? {
+            body: post.body,
+            authorName: post.author.displayName ?? "Membro",
+            authorNiche: post.author.niche,
+            avatarSeed: post.author.handle ?? post.authorId,
+          }
+        : null,
+  };
 }
 
 export async function setPostPinned(

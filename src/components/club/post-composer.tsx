@@ -13,6 +13,7 @@ import {
 import { createPostAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { UPLOAD_LIMITS } from "@/db/constants";
 import { GifPicker } from "./gif-picker";
@@ -45,6 +46,7 @@ export function PostComposer({
 
   const [topicId, setTopicId] = useState(initialTopic);
   const [body, setBody] = useState("");
+  const [allowExternalShare, setAllowExternalShare] = useState(false);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -138,6 +140,7 @@ export function PostComposer({
         body: body.trim(),
         mediaAssetIds,
         giphyAttachments,
+        allowExternalShare,
       });
 
       if (!result.ok) {
@@ -217,6 +220,23 @@ export function PostComposer({
           onClose={() => setShowGifPicker(false)}
         />
       ) : null}
+
+      <div className="flex items-center gap-4 border-t pt-3">
+        <div className="flex-1 text-sm">
+          <label htmlFor="compose-share" className="font-bold">
+            Deixar compartilhar fora
+          </label>
+          <p id="compose-share-hint" className="text-muted-foreground">
+            Outros membros podem levar o texto para as redes, com o seu nome.
+          </p>
+        </div>
+        <Switch
+          id="compose-share"
+          aria-describedby="compose-share-hint"
+          checked={allowExternalShare}
+          onCheckedChange={setAllowExternalShare}
+        />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <div className="flex flex-wrap items-center gap-1.5">

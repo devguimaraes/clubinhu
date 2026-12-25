@@ -15,12 +15,14 @@ import {
   deleteComment,
   deletePost,
   fetchLinkPreview,
+  getPublicPost,
   listActiveTopics,
   listCommentTree,
   listFeedPosts,
   persistPostLinkPreview,
   sanitizeFtsQuery,
   searchPostsFts,
+  setPostExternalShare,
   setPostPinned,
   toggleLike,
   updatePost,
@@ -436,6 +438,48 @@ describe("community module", () => {
       expect(await searchPostsFts(db, { query: "AND OR NOT NEAR () *" })).toEqual(
         []
       );
+    });
+  });
+
+  describe("external sharing", () => {
+    const admin = { userId: "admin-1", role: "admin" as const };
+
+    it("keeps the text inside the club until the author allows it", async () => {
+      const topic = await createTopic(db, admin, { slug: "geral", name: "Geral" });
+      const post = await createPost(db, "alice", {
+        topicId: topic.id,
+        body: "Segredo de bastidor",
+      });
+      expect(post.allowExternalShare).toBe(false);
+      expect(await getPublicPost(db, post.id)).toEqual({
+        topicName: "Geral",
+        commentCount: 0,
+        shared: null,
+      });
+
+      await setPostExternalShare(db, "alice", post.id, true);
+      expect((await getPublicPost(db, post.id))?.shared?.body).toBe(
+        "Segredo de bastidor"
+      );
+
+      await setPostExternalShare(db, "alice", post.id, false);
+      expect((await getPublicPost(db, post.id))?.shared).toBeNull();
+    });
+
+    it("lets only the author decide, and hides deleted posts", async () => {
+      const topic = await createTopic(db, admin, { slug: "geral", name: "Geral" });
+      const post = await createPost(db, "alice", {
+        topicId: topic.id,
+        body: "Texto",
+        allowExternalShare: true,
+      });
+      for (const other of ["bob", "admin-1"]) {
+        await expect(
+          setPostExternalShare(db, other, post.id, false)
+        ).rejects.toMatchObject({ status: 404 });
+      }
+      await deletePost(db, { userId: "alice", role: "member" }, post.id);
+      expect(await getPublicPost(db, post.id)).toBeNull();
     });
   });
 

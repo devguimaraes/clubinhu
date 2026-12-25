@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ShareButton } from "@/components/share/share-button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import {
@@ -62,7 +63,7 @@ export default async function MemberProfilePage({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" asChild>
           <Link href="/membros">
             <ArrowLeft className="size-4" aria-hidden="true" />
@@ -70,9 +71,21 @@ export default async function MemberProfilePage({
           </Link>
         </Button>
         {isOwnProfile ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/onboarding">Editar perfil</Link>
-          </Button>
+          <div className="flex gap-2">
+            <ShareButton
+              subject={{
+                kind: "member",
+                name: serialized.displayName,
+                handle: serialized.handle,
+              }}
+              className={buttonVariants({ size: "sm" })}
+            >
+              Mostrar carteirinha
+            </ShareButton>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/onboarding">Editar perfil</Link>
+            </Button>
+          </div>
         ) : null}
       </div>
 

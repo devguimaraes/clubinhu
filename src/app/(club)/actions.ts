@@ -16,6 +16,7 @@ import {
   createPost,
   deleteComment,
   deletePost,
+  setPostExternalShare,
   setPostPinned,
   toggleLike,
   updateComment,
@@ -65,6 +66,12 @@ const createPostActionSchema = z.object({
     .array(giphyAttachmentInputSchema)
     .max(UPLOAD_LIMITS.post.maxFiles)
     .default([]),
+  allowExternalShare: z.boolean().default(false),
+});
+
+const externalShareSchema = z.object({
+  postId: z.string().trim().min(1, "Publicação inválida."),
+  allow: z.boolean(),
 });
 
 const updatePostActionSchema = z.object({
@@ -214,6 +221,7 @@ export async function createPostAction(
         topicId: parsed.data.topicId,
         body: parsed.data.body,
         mediaAssetIds: [...parsed.data.mediaAssetIds, ...registeredGiphyIds],
+        allowExternalShare: parsed.data.allowExternalShare,
       },
       {
         mediaStorage: runtime.mediaStorage,
@@ -271,6 +279,40 @@ export async function updatePostAction(
       error: getActionErrorMessage(
         error,
         "Não foi possível editar a publicação."
+      ),
+    };
+  }
+}
+
+export async function setPostExternalShareAction(
+  rawInput: unknown
+): Promise<ActionResult> {
+  try {
+    const runtime = await getRuntimeContext();
+    const session = await requireServerMember({ runtime });
+
+    const parsed = externalShareSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Publicação inválida." };
+    }
+
+    await setPostExternalShare(
+      runtime.db,
+      session.user.id,
+      parsed.data.postId,
+      parsed.data.allow
+    );
+
+    revalidatePath("/feed");
+    revalidatePath(`/posts/${parsed.data.postId}`);
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(
+        error,
+        "Não foi possível mudar a permissão agora."
       ),
     };
   }

@@ -38,3 +38,14 @@ export {
   type ProfileInput,
   type PublicProfile,
 } from "./profiles";
+export {
+  inviteFromWaitlist,
+  joinWaitlist,
+  joinWaitlistInputSchema,
+  leaveWaitlist,
+  listWaitlist,
+  removeFromWaitlist,
+  WAITLIST_INVITE_DAYS,
+  type JoinWaitlistInput,
+  type WaitlistEntryView,
+} from "./waitlist";

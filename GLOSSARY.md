@@ -24,6 +24,10 @@ _Avoid_: Subscriber, PaidUser, ActiveUser
 Convite gerado por um `Admin` no beta fechado (link ou código com expiração e limite de usos) que autoriza um `Visitor` a criar conta e entrar no `Club` como `Member`.
 _Avoid_: InviteCode, Ticket, Pass, Referral
 
+**WaitlistEntry**:
+Pedido de entrada deixado no site por quem ainda não tem `Invitation` (nome, e-mail e consentimento), atendido por ordem de chegada quando um `Admin` gera um `Invitation` para a pessoa.
+_Avoid_: Lead, Subscriber, Signup, Request
+
 **Profile**:
 Identidade profissional de um `Member` dentro da comunidade, reunindo nome, `@handle`, bio, avatar, nicho e links de redes sociais ou portfólio.
 _Avoid_: Bio, UserCard, AccountInfo
@@ -43,7 +47,7 @@ Categoria fixa mantida por um `Admin` para classificar e filtrar as publicaçõe
 _Avoid_: Channel, Group, Category, Tag, Space
 
 **Post**:
-Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`.
+Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`. O texto só pode sair do clube se o autor liberar, post a post.
 _Avoid_: Thread, Article, FeedItem
 
 **Comment**:

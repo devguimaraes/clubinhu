@@ -16,6 +16,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         "/conta",
         "/convite/",
         "/feed",
+        "/lista/",
         "/lives",
         "/membros",
         "/onboarding",

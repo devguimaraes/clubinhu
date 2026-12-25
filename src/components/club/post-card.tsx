@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Ellipsis,
@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Pencil,
   Pin,
+  Share,
   Trash2,
 } from "lucide-react";
 import {
@@ -21,6 +22,7 @@ import {
   updatePostAction,
 } from "@/app/(club)/actions";
 import { Eyes } from "@/components/brand";
+import { ShareButton } from "@/components/share/share-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,6 +91,11 @@ export function PostCard({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const isOwn = post.authorId === viewerUserId;
+  // Estavel entre renders: a folha recalcula os cards quando ele muda.
+  const shareSubject = useMemo(
+    () => ({ kind: "post" as const, post, isOwn }),
+    [post, isOwn]
+  );
   const canDelete = isOwn || viewerIsAdmin;
   const authorLabel = post.author.displayName ?? "Membro";
   const postHref = `/posts/${post.id}`;
@@ -161,7 +168,7 @@ export function PostCard({
   async function handleCopyLink() {
     try {
       await navigator.clipboard.writeText(
-        new URL(postHref, window.location.origin).toString()
+        new URL(`/p/${post.id}`, window.location.origin).toString()
       );
       showToast("Link copiado.");
     } catch {
@@ -404,6 +411,14 @@ export function PostCard({
             <MessageCircle className="size-[1.125rem]" aria-hidden="true" />
             <span className="tabular-nums">{post.commentCount}</span>
           </Link>
+          <ShareButton
+            subject={shareSubject}
+            label={`Compartilhar post de ${authorLabel}`}
+            className={pillClasses}
+          >
+            <Share className="size-[1.125rem]" aria-hidden="true" />
+            Compartilhar
+          </ShareButton>
         </div>
 
         {showReport ? (

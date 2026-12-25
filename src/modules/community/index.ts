@@ -40,6 +40,8 @@ export {
   sanitizeFtsQuery,
   searchPostsFts,
   searchPostsParamsSchema,
+  getPublicPost,
+  setPostExternalShare,
   setPostPinned,
   updatePost,
   updatePostInputSchema,
@@ -51,6 +53,7 @@ export {
   type PostLinkPreviewItem,
   type PostMediaItem,
   type PostView,
+  type PublicPostView,
   type SearchPostsParams,
   type UpdatePostInput,
 } from "./posts";

@@ -5,7 +5,7 @@ import { Eyes } from "./eyes";
 import { BRAND_NAME, Logo } from "./logo";
 
 /** Linhas onduladas de papel de seguranca. */
-const GUILLOCHE = Array.from({ length: 15 }, (_, line) =>
+export const GUILLOCHE = Array.from({ length: 15 }, (_, line) =>
   Array.from({ length: 30 }, (_, step) => {
     const x = step * 12;
     const y =
@@ -17,7 +17,7 @@ const GUILLOCHE = Array.from({ length: 15 }, (_, line) =>
 /** Medida relativa a largura da carteirinha, desenhada em 342 px. */
 const u = (px: number) => `${((px / 342) * 100).toFixed(2)}cqw`;
 
-function Stamp() {
+export function Stamp() {
   const id = useId();
   return (
     <svg

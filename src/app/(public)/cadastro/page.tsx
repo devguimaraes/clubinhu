@@ -81,6 +81,9 @@ export default async function SignupPage() {
                   cadastro.
                 </AlertDescription>
               </Alert>
+              <Button className="w-full" asChild>
+                <Link href="/#lista">Entrar na lista de espera</Link>
+              </Button>
               <Button variant="outline" className="w-full" asChild>
                 <Link href="/entrar">Já tenho uma conta</Link>
               </Button>

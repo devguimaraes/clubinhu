@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getActionErrorMessage } from "@/lib/presentation";
-import { getRuntimeContext, requireServerAdmin } from "@/lib/runtime";
+import {
+  getRuntimeContext,
+  getRuntimeSiteOrigin,
+  requireServerAdmin,
+} from "@/lib/runtime";
+import { waitlistInviteEmail } from "@/lib/waitlist-emails";
 import {
   archiveTopic,
   createTopic,
@@ -11,7 +16,12 @@ import {
   updateTopic,
   updateTopicInputSchema,
 } from "@/modules/community";
-import { createInvitation, revokeInvitation } from "@/modules/identity";
+import {
+  createInvitation,
+  inviteFromWaitlist,
+  removeFromWaitlist,
+  revokeInvitation,
+} from "@/modules/identity";
 import {
   resolveReport,
   resolveReportInputSchema,
@@ -34,6 +44,10 @@ const createInvitationActionSchema = z.object({
 
 const invitationIdSchema = z.object({
   invitationId: z.string().trim().min(1, "Convite inválido."),
+});
+
+const waitlistEntrySchema = z.object({
+  entryId: z.string().trim().min(1, "Pessoa inválida."),
 });
 
 const revokeSuspensionSchema = z.object({
@@ -116,6 +130,79 @@ export async function revokeInvitationAction(
         error,
         "Não foi possível revogar o convite."
       ),
+    };
+  }
+}
+
+/** Gera o convite e tenta mandar por e-mail; o link volta para o Admin copiar. */
+export async function inviteFromWaitlistAction(
+  rawInput: unknown
+): Promise<AdminActionResult<{ emailed: boolean }>> {
+  try {
+    const runtime = await getRuntimeContext();
+    const admin = await requireServerAdmin({ runtime });
+
+    const parsed = waitlistEntrySchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Pessoa inválida." };
+    }
+
+    const invite = await inviteFromWaitlist(
+      runtime.db,
+      admin.user,
+      parsed.data.entryId
+    );
+
+    let emailed = true;
+    try {
+      await runtime.emailSender.send(
+        waitlistInviteEmail(
+          invite,
+          await getRuntimeSiteOrigin(),
+          parsed.data.entryId,
+          invite.code,
+          invite.expiresAt
+        )
+      );
+    } catch {
+      emailed = false;
+    }
+
+    revalidatePath("/admin/lista");
+    revalidatePath("/admin/convites");
+    revalidatePath("/admin");
+
+    return { ok: true, data: { emailed } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(error, "Não foi possível convidar agora."),
+    };
+  }
+}
+
+export async function removeFromWaitlistAction(
+  rawInput: unknown
+): Promise<AdminActionResult> {
+  try {
+    const runtime = await getRuntimeContext();
+    const admin = await requireServerAdmin({ runtime });
+
+    const parsed = waitlistEntrySchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Pessoa inválida." };
+    }
+
+    await removeFromWaitlist(runtime.db, admin.user, parsed.data.entryId);
+
+    revalidatePath("/admin/lista");
+    revalidatePath("/admin");
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(error, "Não foi possível remover agora."),
     };
   }
 }

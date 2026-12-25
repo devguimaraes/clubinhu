@@ -11,6 +11,7 @@ import {
   reports,
   sessions,
   users,
+  waitlistEntries,
 } from "@/db/schema";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 
@@ -59,6 +60,7 @@ export interface UserDataExport {
   likes: (typeof likes.$inferSelect)[];
   reports: (typeof reports.$inferSelect)[];
   mediaAssets: ExportedMediaAssetMetadata[];
+  waitlistEntry: { name: string; email: string; createdAt: Date } | null;
 }
 
 export interface LgpdDeletionResult {
@@ -96,8 +98,15 @@ export async function exportUserData(
     return null;
   }
 
-  const [profileRows, postRows, commentRows, likeRows, reportRows, mediaRows] =
-    await Promise.all([
+  const [
+    profileRows,
+    postRows,
+    commentRows,
+    likeRows,
+    reportRows,
+    mediaRows,
+    waitlistRows,
+  ] = await Promise.all([
       db
         .select()
         .from(profiles)
@@ -126,6 +135,15 @@ export async function exportUserData(
         })
         .from(mediaAssets)
         .where(eq(mediaAssets.ownerUserId, userId)),
+      db
+        .select({
+          name: waitlistEntries.name,
+          email: waitlistEntries.email,
+          createdAt: waitlistEntries.createdAt,
+        })
+        .from(waitlistEntries)
+        .where(eq(waitlistEntries.email, userRow.email.toLowerCase()))
+        .limit(1),
     ]);
 
   return {
@@ -137,6 +155,7 @@ export async function exportUserData(
     likes: likeRows,
     reports: reportRows,
     mediaAssets: mediaRows,
+    waitlistEntry: waitlistRows[0] ?? null,
   };
 }
 
@@ -215,7 +234,7 @@ export async function deleteUserAccountLgpd(
   now: Date = new Date()
 ): Promise<LgpdDeletionResult> {
   const [userRow] = await db
-    .select({ id: users.id })
+    .select({ id: users.id, email: users.email })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -409,6 +428,12 @@ export async function deleteUserAccountLgpd(
 
   batchStatements.push(
     db.delete(profiles).where(eq(profiles.userId, userId))
+  );
+
+  batchStatements.push(
+    db
+      .delete(waitlistEntries)
+      .where(eq(waitlistEntries.email, userRow.email.toLowerCase()))
   );
 
   // DELETE FROM posts dispara trg_posts_fts_delete (com recursive_triggers = 0).

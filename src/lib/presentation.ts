@@ -43,6 +43,7 @@ export interface ClientPostView {
     name: string;
   };
   body: string;
+  allowExternalShare: boolean;
   pinnedAt: string | null;
   editedAt: string | null;
   createdAt: string;
@@ -282,6 +283,7 @@ export async function serializePostsForClient(
       },
       topic: post.topic,
       body: post.body,
+      allowExternalShare: post.allowExternalShare,
       pinnedAt: post.pinnedAt ? post.pinnedAt.toISOString() : null,
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
       createdAt: post.createdAt.toISOString(),

@@ -11,6 +11,7 @@ import {
   MemberCard,
 } from "@/components/brand";
 import { HeroLogo } from "@/components/landing/hero-logo";
+import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
 import { getRuntimeAccessMode, getRuntimeSiteOrigin } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
@@ -72,13 +73,13 @@ function faq(isInviteOnly: boolean) {
     {
       question: "Como eu entro?",
       answer: isInviteOnly
-        ? "Por convite. Ele chega por link: você abre, cria a conta e monta o seu perfil. Sem link, peça a quem já está dentro."
+        ? "Por convite. Ele chega por link: você abre, cria a conta e monta o seu perfil. Sem link, deixe o nome na lista de espera."
         : "Crie a conta, confirme o e-mail e monte o seu perfil. As inscrições estão abertas.",
     },
     {
       question: "O que eu escrevo lá aparece no Google?",
       answer:
-        "Não. Timeline, posts e perfis só abrem para membros com conta, e pedimos aos buscadores que não entrem.",
+        "Não. Timeline, comentários e perfis só abrem para membros. Um post só sai daqui se quem escreveu liberar, um por um, e mesmo assim pedimos aos buscadores que não mostrem.",
     },
     {
       question: "E os meus dados?",
@@ -121,7 +122,6 @@ export default async function LandingPage() {
     getRuntimeSiteOrigin(),
   ]);
   const isInviteOnly = accessMode === "invite_only";
-  const joinLabel = isInviteOnly ? "Tenho um convite" : "Criar conta";
   const questions = faq(isInviteOnly);
   const structuredData = {
     "@context": "https://schema.org",
@@ -173,12 +173,27 @@ export default async function LandingPage() {
               <span className="sr-only">{BRAND_NAME}: </span>O clube de quem
               vive de social, criação e marca.
             </h1>
-            <Button
-              className="h-15 bg-white px-7 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-ink max-sm:w-full"
-              asChild
-            >
-              <Link href="/cadastro">{joinLabel}</Link>
-            </Button>
+            <div className="flex flex-wrap gap-3 max-sm:w-full">
+              <Button
+                className="h-15 bg-white px-7 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-ink max-sm:w-full"
+                asChild
+              >
+                {isInviteOnly ? (
+                  <a href="#lista">Quero um convite</a>
+                ) : (
+                  <Link href="/cadastro">Criar conta</Link>
+                )}
+              </Button>
+              {isInviteOnly ? (
+                <Button
+                  variant="ghost"
+                  className="h-15 border border-white px-7 text-lg text-white hover:bg-white/15 hover:text-white focus-visible:ring-white max-sm:w-full"
+                  asChild
+                >
+                  <Link href="/cadastro">Já tenho convite</Link>
+                </Button>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
@@ -254,29 +269,34 @@ export default async function LandingPage() {
           </Panel>
         </div>
 
-        <section className="overflow-hidden bg-brand-blue text-brand-ink">
+        <section
+          id="lista"
+          className="overflow-hidden bg-brand-blue text-brand-ink"
+        >
           <div className="mx-auto flex max-w-[77.5rem] flex-col items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:flex-row lg:gap-18">
-            <div className="w-full max-w-[31rem] -rotate-3 lg:flex-1">
-              <MemberCard />
-            </div>
-            <div className="w-full space-y-4 lg:flex-1">
-              <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
-                {isInviteOnly
-                  ? "Entra quem é convidado."
-                  : "Falta o seu nome aqui."}
-              </h2>
-              <p className="max-w-lg text-lg">
-                {isInviteOnly
-                  ? "O convite chega por link. Você cria a conta, monta o perfil e já pode postar."
-                  : "Você cria a conta, monta o perfil e já pode postar."}
-              </p>
-              <Button
-                className="mt-2 h-14 bg-brand-ink px-6 text-base text-white hover:bg-brand-ink/85 focus-visible:ring-white max-sm:w-full"
-                asChild
-              >
-                <Link href="/cadastro">{joinLabel}</Link>
-              </Button>
-            </div>
+            {isInviteOnly ? (
+              <WaitlistForm />
+            ) : (
+              <>
+                <div className="w-full max-w-[31rem] -rotate-3 lg:flex-1">
+                  <MemberCard />
+                </div>
+                <div className="w-full space-y-4 lg:flex-1">
+                  <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
+                    Falta o seu nome aqui.
+                  </h2>
+                  <p className="max-w-lg text-lg">
+                    Você cria a conta, monta o perfil e já pode postar.
+                  </p>
+                  <Button
+                    className="mt-2 h-14 bg-brand-ink px-6 text-base text-white hover:bg-brand-ink/85 focus-visible:ring-white max-sm:w-full"
+                    asChild
+                  >
+                    <Link href="/cadastro">Criar conta</Link>
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </section>
 

@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeft, Heart, SendHorizontal, Smile, Trash2 } from "lucide-react";
+import { ArrowLeft, Heart, Smile, Trash2 } from "lucide-react";
 import {
   deleteLiveMessageAction,
   postLiveMessageAction,
@@ -18,6 +18,7 @@ import {
 } from "@/app/(club)/lives/actions";
 import { Eyes } from "@/components/brand";
 import { ConfirmDialog } from "@/components/club/confirm-dialog";
+import { SendPlane } from "@/components/club/send-plane";
 import { useToast } from "@/components/club/toast";
 import { Input } from "@/components/ui/input";
 import type { LiveStatus } from "@/db/constants";
@@ -372,9 +373,9 @@ export function LiveRoom({
               type="submit"
               aria-label="Enviar mensagem"
               disabled={!draft.trim() || isSending}
-              className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center rounded-full text-primary-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:text-muted-foreground disabled:opacity-50"
+              className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center overflow-clip rounded-full text-primary-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:text-muted-foreground disabled:opacity-50"
             >
-              <SendHorizontal className="size-5" aria-hidden="true" />
+              <SendPlane sending={isSending} className="size-5" />
             </button>
           </div>
           <button

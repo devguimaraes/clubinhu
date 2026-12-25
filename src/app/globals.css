@@ -5,7 +5,9 @@
 /*
  * Tokens da identidade visual. Regras de uso em docs/DESIGN_SYSTEM.md.
  * O contraste dos pares de texto e controle e verificado em src/app/globals.test.ts.
+ * `.light` tambem vale num pedaco da pagina que e claro nos dois temas.
  */
+.light,
 :root {
   --radius: 0.75rem;
   --background: #ffffff;
@@ -111,7 +113,6 @@
   --color-brand-lilac: var(--brand-lilac);
   --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-gabarito), var(--font-schibsted), sans-serif;
-  --font-handwriting: var(--font-caveat), cursive;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-exit: cubic-bezier(0.16, 1, 0.3, 1);
@@ -292,12 +293,259 @@
     animation: stamp-thump 0.45s 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
   }
 
+  /*
+   * Brilho da carteirinha. Os aneis e os raios giram com `--card-spin`; a luz
+   * segue `--light-x/y`. Sem `TiltCard` em volta, fica parado e continua bonito.
+   */
+  .card-rings,
+  .card-rays,
+  .card-glare,
+  .card-rim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .card-rings {
+    background: conic-gradient(
+      from var(--card-spin, 24deg) at var(--ring-x) var(--ring-y),
+      var(--foil)
+    );
+    opacity: 0.8;
+    mask-image:
+      repeating-radial-gradient(
+        circle at var(--ring-x) var(--ring-y),
+        transparent 0 1.45cqw,
+        #000 1.52cqw 2.09cqw,
+        transparent 2.17cqw 2.19cqw
+      ),
+      linear-gradient(
+        rgb(0 0 0 / 0.55) 0 3%,
+        rgb(0 0 0 / 0.16) 7% 15%,
+        #000 21% 46%,
+        rgb(0 0 0 / 0.2) 66%
+      );
+    mask-composite: intersect;
+  }
+
+  .card-rays {
+    background: conic-gradient(
+      from var(--card-spin, 24deg) at var(--ring-x) var(--ring-y),
+      transparent 0 5%,
+      rgb(255 255 255 / 0.75) 12%,
+      transparent 19% 50%,
+      rgb(255 255 255 / 0.55) 60%,
+      transparent 68%
+    );
+    mask-image: linear-gradient(#000 0 40%, transparent 74%);
+    mix-blend-mode: soft-light;
+  }
+
+  /*
+   * Aneis da marca em fundo de secao: a mesma onda da carteirinha, parada e
+   * discreta. Centro em `--rings-at`, cor em `--rings-color`.
+   */
+  .rings {
+    background-image: repeating-radial-gradient(
+      circle at var(--rings-at, 50% 50%),
+      transparent 0 26px,
+      var(--rings-color, rgb(255 255 255 / 0.08)) 26.8px 33px,
+      transparent 33.8px 36px
+    );
+  }
+
+  .card-glare {
+    background: radial-gradient(
+      circle at var(--light-x, 30%) var(--light-y, 12%),
+      rgb(255 255 255 / 0.75),
+      transparent 58%
+    );
+    opacity: calc(0.6 + 0.4 * var(--light, 0));
+    mix-blend-mode: soft-light;
+  }
+
+  .card-rim {
+    padding: 0.55cqw;
+    border-radius: inherit;
+    background: conic-gradient(
+      from calc(var(--card-spin, 24deg) * -1),
+      var(--foil)
+    );
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    opacity: 0.85;
+  }
+
   .save-pop {
     animation: save-pop 0.45s var(--ease-spring);
   }
 
+  .bell-ring {
+    transform-origin: 50% 10%;
+    animation: bell-ring 0.9s ease-in-out;
+  }
+
   .reaction-float {
     animation: reaction-float 1.8s var(--ease-exit) both;
+  }
+
+  .like-off {
+    animation: like-off 0.3s ease-out;
+  }
+
+  .pop-in {
+    animation: pop-in 0.35s var(--ease-spring);
+  }
+
+  /* O visto se desenha na ordem em que a mao faria. */
+  .check-draw path {
+    stroke-dasharray: 23;
+    animation: check-draw 0.32s var(--ease-exit) backwards;
+  }
+
+  .plane-off {
+    animation: plane-off 0.4s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  }
+
+  .plane-in {
+    animation: plane-in 0.45s var(--ease-exit);
+  }
+
+  .plane-wait {
+    animation: overlay-in 0.2s 0.45s backwards;
+  }
+
+  .fold-icon path:last-child {
+    transform-origin: center;
+    transition: transform 0.26s var(--ease-exit);
+  }
+
+  .fold-icon.is-open path:last-child {
+    transform: scaleY(0);
+  }
+
+  .menu-pop {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+
+  .menu-pop[data-state="open"] {
+    animation: menu-pop 0.18s var(--ease-exit);
+  }
+
+  .menu-pop[data-state="closed"] {
+    animation: overlay-in 0.12s ease-in reverse;
+  }
+
+  .toast-card {
+    animation: toast-in 0.42s var(--ease-spring);
+  }
+
+  .toast-card[data-leaving="true"] {
+    opacity: 0;
+  }
+
+  /* Anda com o dedo por `--drag-y` e volta com folga. Ver `useDragAway`. */
+  .drag-away {
+    translate: 0 var(--drag-y, 0);
+    transition:
+      translate 0.3s var(--ease-exit),
+      opacity 0.18s;
+  }
+
+  .drag-away[data-dragging] {
+    transition: none;
+  }
+
+  /* Fundo do post: aceso enquanto abre e na chegada de um novo. */
+  .post-row:has([data-pending]),
+  .post-landed {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .post-row:has([data-pending])::before,
+  .post-landed::before {
+    content: "";
+    position: absolute;
+    inset: 0.25rem -0.75rem;
+    z-index: -1;
+    border-radius: 1rem;
+  }
+
+  .post-row:has([data-pending])::before {
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+    animation: overlay-in 0.15s;
+  }
+
+  .post-landed {
+    animation: drop-in 0.6s var(--ease-exit);
+  }
+
+  .post-landed::before {
+    animation: comment-highlight 2.4s ease-out;
+  }
+
+  .tab-label {
+    display: inline-grid;
+  }
+
+  .tab-label::after {
+    content: attr(data-label);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 700;
+  }
+
+  .tab-icon {
+    transition:
+      translate 0.35s var(--ease-spring),
+      scale 0.35s var(--ease-spring);
+  }
+
+  a:active > .tab-icon {
+    scale: 0.88;
+  }
+
+  a:has([data-pending]) > .tab-icon {
+    translate: 0 -3px;
+    scale: 1.14;
+  }
+
+  /* Nome do botao que so tem icone. O nome acessivel e o `aria-label`. */
+  @media (hover: hover) {
+    .tip {
+      position: relative;
+    }
+
+    .tip::after {
+      content: attr(data-tip) / "";
+      position: absolute;
+      bottom: calc(100% + 0.25rem);
+      left: 50%;
+      z-index: 10;
+      padding: 0.25rem 0.625rem;
+      border-radius: 0.5rem;
+      background: var(--foreground);
+      color: var(--background);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, 0.25rem) scale(0.9);
+      transition:
+        opacity 0.12s,
+        transform 0.2s var(--ease-spring);
+    }
+
+    .tip:hover::after,
+    .tip:focus-visible::after {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      transition-delay: 0.35s;
+    }
   }
 
   .overlay-fade[data-state="open"] {
@@ -314,6 +562,17 @@
 
   .sheet-rise[data-state="closed"] {
     animation: sheet-in 0.18s ease-in reverse;
+  }
+}
+
+@keyframes bell-ring {
+  15%,
+  55% {
+    transform: rotate(16deg);
+  }
+  35%,
+  75% {
+    transform: rotate(-13deg);
   }
 }
 
@@ -454,6 +713,57 @@
   }
 }
 
+@keyframes like-off {
+  45% {
+    transform: scale(0.7);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: -23;
+  }
+}
+
+@keyframes plane-off {
+  30% {
+    opacity: 1;
+    transform: translate(-12%, 6%) rotate(-6deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(170%, -120%) rotate(-24deg);
+  }
+}
+
+@keyframes plane-in {
+  from {
+    opacity: 0;
+    transform: translate(-160%, 60%) rotate(-16deg);
+  }
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.94);
+  }
+}
+
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -467,6 +777,187 @@
   }
 }
 
+/*
+ * Onde estou, na navegacao. O item tocado assume na hora (`LinkPending`) e o
+ * antigo apaga. Fora das camadas, para valer sobre as classes do Tailwind.
+ */
+.glide:has([data-pending]) [aria-current]:not(:has([data-pending])) {
+  background-color: transparent;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+/*
+ * A marca escorrega ate o item com ancoras de CSS: a borda da frente chega
+ * antes, e ela estica. Navegador sem ancoras fica com a marca de cada item.
+ */
+@supports (anchor-name: --here) {
+  .glide-line,
+  .glide-pill {
+    anchor-scope: --here;
+  }
+
+  .glide-line [aria-current],
+  .glide-pill [aria-current],
+  .glide-line a:has([data-pending]),
+  .glide-pill a:has([data-pending]) {
+    anchor-name: --here;
+  }
+
+  .glide:has([data-pending]) [aria-current]:not(:has([data-pending])) {
+    anchor-name: none;
+  }
+
+  .glide-line:has([aria-current], [data-pending])::after,
+  .glide-pill:has([aria-current], [data-pending])::before {
+    content: "";
+    position: absolute;
+    position-anchor: --here;
+    pointer-events: none;
+  }
+
+  .glide-line::after {
+    right: anchor(right);
+    bottom: 0;
+    left: anchor(left);
+    height: 3px;
+    border-radius: 9999px 9999px 0 0;
+    background: var(--primary);
+    transition:
+      left 0.26s var(--ease-exit),
+      right 0.5s var(--ease-exit);
+  }
+
+  .glide-line:has([aria-current] ~ a [data-pending])::after {
+    transition-duration: 0.5s, 0.26s;
+  }
+
+  .glide-line > a::after {
+    display: none;
+  }
+
+  .glide-pill::before {
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    z-index: -1;
+    border-radius: var(--radius-xl);
+    background: var(--accent);
+    transition:
+      top 0.34s var(--ease-exit),
+      bottom 0.34s var(--ease-exit);
+  }
+
+  .glide-pill a[aria-current],
+  .glide-pill a:has([data-pending]) {
+    background: none;
+  }
+}
+
+/*
+ * Landing: movimento preso a rolagem, sem JavaScript. Quem nao tem suporte ou
+ * pede menos animacao ve tudo parado no lugar final.
+ */
+.fan-card {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(calc(-50% + var(--fan-x))) rotate(var(--fan-r));
+  transform-origin: 50% 120%;
+  transition: translate 0.35s var(--ease-spring);
+}
+
+.fan-card:hover {
+  translate: 0 -1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fan-card {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-settle {
+      animation: scroll-settle linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+
+    .scroll-drop {
+      animation: scroll-drop linear backwards;
+      animation-timeline: view();
+      animation-range: entry 40% cover 32%;
+    }
+
+    .fan-card {
+      animation: fan-open linear backwards;
+      animation-timeline: view();
+      animation-range: entry 30% cover 46%;
+    }
+
+    .strip {
+      view-timeline: --strip;
+    }
+
+    .strip-row {
+      animation: strip-slide linear both;
+      animation-timeline: --strip;
+    }
+
+    /* A frase acende: cada palavra tem o seu trecho da rolagem. */
+    .light-words {
+      view-timeline: --words;
+    }
+
+    .light-word {
+      animation: light-word linear both;
+      animation-timeline: --words;
+      animation-range: cover calc(18% + var(--word) * 40%)
+        cover calc(24% + var(--word) * 40%);
+    }
+  }
+}
+
+@keyframes scroll-settle {
+  from {
+    transform: translateY(5rem) rotate(var(--settle, 1.5deg)) scale(0.96);
+  }
+}
+
+@keyframes scroll-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-1.5rem);
+  }
+}
+
+@keyframes fan-open {
+  from {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+
+@keyframes strip-slide {
+  to {
+    transform: translateX(-38%);
+  }
+}
+
+@keyframes light-word {
+  from {
+    opacity: 0.18;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .like-burst .like-heart,
   .like-burst .like-ring,
@@ -474,13 +965,36 @@
   .count-up,
   .count-down,
   .avatar-loving,
+  .bell-ring,
   .drop-in,
   .card-fall,
   .stamp-thump,
   .save-pop,
   .overlay-fade,
-  .sheet-rise {
+  .sheet-rise,
+  .like-off,
+  .pop-in,
+  .check-draw path,
+  .plane-off,
+  .plane-in,
+  .menu-pop,
+  .toast-card,
+  .post-landed {
     animation: none !important;
+  }
+
+  .drag-away,
+  .fold-icon path:last-child,
+  .tab-icon,
+  .tip::after,
+  .glide-line::after,
+  .glide-pill::before {
+    transition: none !important;
+  }
+
+  /* Sem o voo, o aviao some e fica so o indicador de espera. */
+  .plane-off {
+    opacity: 0;
   }
 
   .collapse-rows,

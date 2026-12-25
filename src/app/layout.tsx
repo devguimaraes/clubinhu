@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Caveat, Gabarito, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
+import { Gabarito, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
 import { BRAND_DESCRIPTION, BRAND_NAME } from "@/components/brand";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -13,13 +13,6 @@ const schibsted = Schibsted_Grotesk({
 const gabarito = Gabarito({
   variable: "--font-gabarito",
   subsets: ["latin"],
-});
-
-// Usada so na carteirinha; nao vale preload em toda pagina.
-const caveat = Caveat({
-  variable: "--font-caveat",
-  subsets: ["latin"],
-  preload: false,
 });
 
 const geistMono = Geist_Mono({
@@ -47,7 +40,7 @@ export default async function RootLayout({
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${schibsted.variable} ${gabarito.variable} ${caveat.variable} ${geistMono.variable}`}
+      className={`${schibsted.variable} ${gabarito.variable} ${geistMono.variable}`}
     >
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
         <ThemeProvider

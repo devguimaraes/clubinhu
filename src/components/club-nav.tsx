@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/components/link";
+import { LinkPending } from "@/components/link-pending";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Bell,
@@ -67,7 +68,7 @@ function isActiveRoute(
 }
 
 const LINK_CLASSES =
-  "flex min-h-11 items-center gap-3.5 rounded-xl px-3 font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:bg-accent aria-[current]:font-bold aria-[current]:text-accent-foreground";
+  "flex min-h-11 items-center gap-3.5 rounded-xl px-3 font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:bg-accent aria-[current]:font-bold aria-[current]:text-accent-foreground has-[[data-pending]]:bg-accent has-[[data-pending]]:font-bold has-[[data-pending]]:text-accent-foreground";
 
 /** Coluna fixa a partir de `md`. */
 export function ClubSidebar({
@@ -105,11 +106,12 @@ export function ClubSidebar({
       <item.icon className="size-5 shrink-0" aria-hidden="true" />
       {item.label}
       {item === NOTICES ? <NoticeBadge /> : null}
+      <LinkPending />
     </Link>
   );
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r py-5 pr-4 md:flex">
+    <aside className="glide glide-pill sticky top-0 isolate hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r py-5 pr-4 md:flex">
       <div className="px-3">
         <SiteBrand href="/feed" />
       </div>
@@ -140,6 +142,7 @@ export function ClubSidebar({
           >
             <TopicIcon slug={topic.slug} className="size-[1.1875rem] shrink-0" />
             <span className="truncate">{topic.name}</span>
+            <LinkPending />
           </Link>
         ))}
       </nav>
@@ -156,7 +159,7 @@ export function ClubSidebar({
 }
 
 const TAB_CLASSES =
-  "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset aria-[current]:font-bold aria-[current]:text-foreground [&_svg]:transition-transform active:[&_svg]:scale-90";
+  "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset aria-[current]:font-bold aria-[current]:text-foreground has-[[data-pending]]:font-bold has-[[data-pending]]:text-foreground";
 
 /** Barra do rodape no celular. No Post e na sala da live, o campo de texto a troca. */
 export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
@@ -176,15 +179,16 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
       aria-current={current(item.href)}
       className={TAB_CLASSES}
     >
-      <item.icon className="size-[1.375rem]" aria-hidden="true" />
+      <item.icon className="tab-icon size-[1.375rem]" aria-hidden="true" />
       {item.label}
+      <LinkPending />
     </Link>
   );
 
   return (
     <nav
       aria-label="Navegação da comunidade"
-      className="sticky bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="glide sticky bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="flex h-16 px-1">
         {tab(TIMELINE)}
@@ -208,9 +212,10 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
           <MemberAvatar
             author={viewer.author}
             fallbackSeed={viewer.id}
-            className="size-[1.375rem]"
+            className="tab-icon size-[1.375rem]"
           />
           Você
+          <LinkPending />
         </Link>
       </div>
     </nav>

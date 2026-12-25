@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Share2 } from "lucide-react";
-import { MemberCard } from "@/components/brand";
+import {
+  cardColorOf,
+  CardStage,
+  MemberCard,
+  MemberCardBack,
+  TiltCard,
+} from "@/components/brand";
 import { ComposeButton } from "@/components/club/compose-button";
 import { EmptyState } from "@/components/club/empty-state";
 import { MemberAvatar } from "@/components/club/member-avatar";
@@ -15,6 +21,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import {
+  formatMonthYear,
   formatShortDate,
   isSafeHttpUrl,
   serializePostsForClient,
@@ -96,6 +103,13 @@ export default async function MemberProfilePage({
     pagina: String(page + 1),
   });
 
+  const card = {
+    name: member.displayName,
+    handle: member.handle,
+    niche: PROFILE_NICHE_LABELS[member.niche],
+    since: formatMonthYear(member.createdAt),
+  };
+
   const about = (
     <>
       {member.bio ? (
@@ -136,21 +150,24 @@ export default async function MemberProfilePage({
               </div>
             }
           />
-          <div className="mx-auto w-full max-w-md">
-            <MemberCard
-              name={member.displayName}
-              handle={member.handle}
-              photoUrl={member.avatarUrl ?? undefined}
-            />
-          </div>
-          {about}
+          <CardStage
+            color={cardColorOf(member.handle)}
+            className="px-6 pt-8 pb-9"
+          >
+            <TiltCard
+              className="max-w-60"
+              back={<MemberCardBack color={cardColorOf(member.handle)} />}
+            >
+              <MemberCard
+                {...card}
+                photoUrl={member.avatarUrl ?? undefined}
+                alive
+              />
+            </TiltCard>
+          </CardStage>
           <div className="flex gap-2">
             <ShareButton
-              subject={{
-                kind: "member",
-                name: member.displayName,
-                handle: member.handle,
-              }}
+              subject={{ kind: "member", ...card }}
               className={cn(buttonVariants({ size: "lg" }), "flex-1 px-4")}
             >
               <Share2 className="size-[1.125rem]" aria-hidden="true" />
@@ -160,6 +177,7 @@ export default async function MemberProfilePage({
               <Link href="/conta/perfil">Editar</Link>
             </Button>
           </div>
+          {about}
         </>
       ) : (
         <>

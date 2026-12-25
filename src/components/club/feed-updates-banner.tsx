@@ -9,7 +9,7 @@ export interface FeedUpdatesBannerProps {
   topicSlug?: string;
 }
 
-const POLL_INTERVAL_MS = 30_000;
+const POLL_INTERVAL_MS = 60_000;
 
 export function FeedUpdatesBanner({
   initialSinceMs,
@@ -21,7 +21,13 @@ export function FeedUpdatesBanner({
   );
   const [newCount, setNewCount] = useState(0);
 
+  const hasNew = newCount > 0;
+
   useEffect(() => {
+    // Com o botao na tela, nao precisa perguntar de novo.
+    if (hasNew) {
+      return;
+    }
     let active = true;
 
     async function checkUpdates() {
@@ -53,7 +59,7 @@ export function FeedUpdatesBanner({
       active = false;
       window.clearInterval(timer);
     };
-  }, [sinceMs, topicSlug]);
+  }, [hasNew, sinceMs, topicSlug]);
 
   if (newCount <= 0) {
     return null;

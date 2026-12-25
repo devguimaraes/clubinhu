@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowLeft } from "lucide-react";
 import { type EyeMood, Mascot, MemberCard } from "@/components/brand";
 import { cn } from "@/lib/utils";

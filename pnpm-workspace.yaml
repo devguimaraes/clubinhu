@@ -1,6 +1,5 @@
 allowBuilds:
   esbuild: true
-  rclone.js: false
   workerd: true
 minimumReleaseAgeExclude:
   - '@vitejs/plugin-react@6.4.0'

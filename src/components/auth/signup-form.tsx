@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
@@ -32,6 +32,9 @@ function mapSignupErrorMessage(
   }
   if (status === 422 || code === "USER_ALREADY_EXISTS") {
     return "Não foi possível criar a conta com este e-mail. Tente entrar ou usar outro endereço.";
+  }
+  if (status === 429) {
+    return "Muitas tentativas seguidas. Espera um pouco e tenta de novo.";
   }
   if (code === "PASSWORD_TOO_SHORT") {
     return "A senha precisa ter pelo menos 8 caracteres.";

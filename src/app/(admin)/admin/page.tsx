@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import {
   Flag,

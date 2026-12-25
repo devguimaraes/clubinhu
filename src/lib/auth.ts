@@ -8,6 +8,8 @@ import { z } from "zod";
 import type { Database } from "@/db";
 import * as schema from "@/db/schema";
 import { type EnvSource, getAccessMode, getAuthEnv } from "@/lib/env";
+import { sha256Hex } from "@/lib/crypto";
+import { checkD1RateLimit } from "@/lib/rate-limit";
 import type { EmailSender } from "@/lib/seams/email-sender";
 import { recordAccessLog } from "@/modules/compliance";
 import {
@@ -169,6 +171,35 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
           },
         }
       : {}),
+    // Na memoria do Worker cada maquina contaria do zero. No D1 vale para todas.
+    // Por IP com folga: operadora de celular poe muita gente no mesmo IP.
+    rateLimit: {
+      customRules: {
+        "/sign-in/email": { window: 15 * 60, max: 20 },
+        "/sign-in/social": { window: 60, max: 30 },
+        "/sign-up/email": { window: 60 * 60, max: 20 },
+        "/send-verification-email": { window: 60 * 60, max: 5 },
+        "/get-session": false,
+        "/sign-out": false,
+        "/callback/*": false,
+      },
+      customStorage: {
+        async consume(key, rule) {
+          const decision = await checkD1RateLimit(db, {
+            key: `auth:${await sha256Hex(key)}`,
+            maxRequests: rule.max,
+            windowMs: rule.window * 1000,
+          });
+          return {
+            allowed: decision.allowed,
+            retryAfter: decision.allowed ? null : decision.retryAfterSeconds,
+          };
+        },
+      },
+    },
+    account: {
+      encryptOAuthTokens: true,
+    },
     session: {
       cookieCache: {
         enabled: true,

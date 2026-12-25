@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { BRAND_NAME, Eyes, EyesAvatar, Logo } from "@/components/brand";
 import { Button } from "@/components/ui/button";

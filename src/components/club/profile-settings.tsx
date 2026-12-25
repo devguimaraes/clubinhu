@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { Pencil, Settings, Shield, ShieldCheck } from "lucide-react";
 import { SignOutButton } from "@/components/club/sign-out-button";
 import {

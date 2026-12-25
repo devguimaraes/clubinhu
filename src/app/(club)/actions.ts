@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { UPLOAD_LIMITS } from "@/db/constants";
 import { getActionErrorMessage } from "@/lib/presentation";
+import { enforceUsageLimit } from "@/lib/rate-limit";
 import {
   getRuntimeContext,
   getServerSessionContext,
@@ -257,6 +258,8 @@ export async function createPostAction(
       };
     }
 
+    await enforceUsageLimit(runtime.db, "post", session.user.id);
+
     const registeredGiphyIds: string[] = [];
     for (const gif of parsed.data.giphyAttachments) {
       const asset = await registerGiphyAsset(runtime.db, session.user.id, {
@@ -494,6 +497,8 @@ export async function createCommentAction(
       };
     }
 
+    await enforceUsageLimit(runtime.db, "comment", session.user.id);
+
     let finalMediaAssetId: string | null = parsed.data.mediaAssetId ?? null;
     if (parsed.data.giphyAttachment) {
       const gifAsset = await registerGiphyAsset(runtime.db, session.user.id, {
@@ -626,6 +631,7 @@ export async function createReportAction(
       };
     }
 
+    await enforceUsageLimit(runtime.db, "report", session.user.id);
     await createReport(runtime.db, session.user.id, parsed.data, {
       emailSender: runtime.emailSender,
       adminAlertEmail: runtime.adminAlertEmail ?? undefined,

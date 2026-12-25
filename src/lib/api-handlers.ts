@@ -8,7 +8,8 @@ import {
 } from "@/lib/api-response";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
 import { resolveAvatarUrls } from "@/lib/presentation";
-import { createD1RateLimiter } from "@/lib/rate-limit";
+import { sha256Hex } from "@/lib/crypto";
+import { createD1RateLimiter, enforceUsageLimit } from "@/lib/rate-limit";
 import type { RuntimeContext } from "@/lib/runtime";
 import { countNewPostsSince, topicSlugSchema } from "@/modules/community";
 import { exportUserData } from "@/modules/compliance";
@@ -108,6 +109,7 @@ export async function handleMediaPresignPost(
       );
     }
 
+    await enforceUsageLimit(runtime.db, "upload", member.user.id);
     const intent = await createMediaUploadIntent(
       runtime.db,
       runtime.mediaStorage,
@@ -442,6 +444,9 @@ export async function handleInvitationClaimPost(
         { status: 400 }
       );
     }
+
+    const ip = request.headers.get("cf-connecting-ip") ?? "local";
+    await enforceUsageLimit(runtime.db, "invite", await sha256Hex(ip));
 
     // Projecao publica estrita: nunca expoe note, id, criador ou contadores internos.
     const validation = await validatePublicInvitation(

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { Eyes, Mascot } from "@/components/brand";
 import { EmptyState } from "@/components/club/empty-state";

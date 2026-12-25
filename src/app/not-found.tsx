@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { EmptyState } from "@/components/club/empty-state";
 import { Button } from "@/components/ui/button";
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { cookies } from "next/headers";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
 import { SignupForm } from "@/components/auth/signup-form";

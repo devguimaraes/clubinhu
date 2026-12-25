@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronRight } from "lucide-react";
 import { Eyes } from "@/components/brand";
 import type { LiveSummary } from "@/lib/live-view";

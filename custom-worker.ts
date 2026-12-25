@@ -42,7 +42,7 @@ const worker: ExportedHandler<CloudflareEnv> = {
     const [accessLogsResult, mediaResult, rateLimitsResult] =
       await Promise.allSettled([
         purgeExpiredAccessLogs(db, now),
-        cleanupPendingMedia(db, mediaStorage, { now, batchSize: 100 }),
+        cleanupPendingMedia(db, mediaStorage, { now }),
         purgeExpiredRateLimits(db, now),
       ]);
 

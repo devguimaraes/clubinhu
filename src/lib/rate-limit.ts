@@ -49,6 +49,43 @@ export async function checkD1RateLimit(
   };
 }
 
+export class RateLimitError extends Error {
+  readonly status = 429;
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super("Muita coisa em pouco tempo. Espera um pouco e tenta de novo.");
+    this.name = "RateLimitError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+const MINUTE_MS = 60_000;
+
+/** Folgados para gente, apertados para robo. */
+export const USAGE_LIMITS = {
+  upload: { maxRequests: 100, windowMs: 24 * 60 * MINUTE_MS },
+  post: { maxRequests: 20, windowMs: 60 * MINUTE_MS },
+  comment: { maxRequests: 30, windowMs: 5 * MINUTE_MS },
+  report: { maxRequests: 10, windowMs: 60 * MINUTE_MS },
+  invite: { maxRequests: 30, windowMs: 10 * MINUTE_MS },
+} as const;
+
+/** `subject` e o id do Member ou o hash do IP. */
+export async function enforceUsageLimit(
+  db: Database,
+  kind: keyof typeof USAGE_LIMITS,
+  subject: string
+): Promise<void> {
+  const decision = await checkD1RateLimit(db, {
+    key: `${kind}:${subject}`,
+    ...USAGE_LIMITS[kind],
+  });
+  if (!decision.allowed) {
+    throw new RateLimitError(decision.retryAfterSeconds);
+  }
+}
+
 export function createD1RateLimiter(
   db: Database,
   options: {

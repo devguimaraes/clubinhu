@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { createDb, type Database } from "@/db";
 import { createAuth, type Auth } from "@/lib/auth";
 import {
@@ -26,8 +27,8 @@ import {
 import {
   type AuthSessionContext,
   IdentityError,
-  requireAdmin,
-  requireMember,
+  assertAdmin,
+  assertMember,
   requireUser,
 } from "@/modules/identity";
 import { MediaError } from "@/modules/media";
@@ -280,7 +281,8 @@ export async function getRuntimeGoogleAuthEnabled(): Promise<boolean> {
 }
 
 // Factory por request (zero singleton global em Cloudflare Workers).
-export async function getRuntimeContext(): Promise<RuntimeContext> {
+// `cache` do React so vale dentro de um render: layout e pagina dividem o mesmo.
+export const getRuntimeContext = cache(async (): Promise<RuntimeContext> => {
   const rawEnv = await readCloudflareEnvMap();
   const env = collectEnvSource(rawEnv);
 
@@ -309,18 +311,21 @@ export async function getRuntimeContext(): Promise<RuntimeContext> {
     adminAlertEmail: env.ADMIN_ALERT_EMAIL ?? null,
     hasGoogleAuth: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   };
-}
+});
+
+const loadSession = cache(
+  async (runtime: RuntimeContext): Promise<AuthSessionContext> =>
+    requireUser({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: await headers(),
+    })
+);
 
 export async function getServerSessionContext(options?: {
   runtime?: RuntimeContext;
 }): Promise<AuthSessionContext> {
-  const runtime = options?.runtime ?? (await getRuntimeContext());
-  const requestHeaders = await headers();
-  return requireUser({
-    auth: runtime.auth,
-    db: runtime.db,
-    headers: requestHeaders,
-  });
+  return loadSession(options?.runtime ?? (await getRuntimeContext()));
 }
 
 export async function getOptionalServerSession(options?: {
@@ -339,23 +344,11 @@ export async function getOptionalServerSession(options?: {
 export async function requireServerMember(options?: {
   runtime?: RuntimeContext;
 }): Promise<AuthSessionContext> {
-  const runtime = options?.runtime ?? (await getRuntimeContext());
-  const requestHeaders = await headers();
-  return requireMember({
-    auth: runtime.auth,
-    db: runtime.db,
-    headers: requestHeaders,
-  });
+  return assertMember(await getServerSessionContext(options));
 }
 
 export async function requireServerAdmin(options?: {
   runtime?: RuntimeContext;
 }): Promise<AuthSessionContext> {
-  const runtime = options?.runtime ?? (await getRuntimeContext());
-  const requestHeaders = await headers();
-  return requireAdmin({
-    auth: runtime.auth,
-    db: runtime.db,
-    headers: requestHeaders,
-  });
+  return assertAdmin(await getServerSessionContext(options));
 }

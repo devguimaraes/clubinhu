@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { RateLimitError } from "@/lib/rate-limit";
 import { CommunityError } from "@/modules/community";
 import { IdentityError } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
@@ -57,6 +58,15 @@ export function handleApiError(error: unknown): NextResponse {
     return jsonNoStore(
       { error: error.code, message: error.message },
       { status: error.status }
+    );
+  }
+  if (error instanceof RateLimitError) {
+    return jsonNoStore(
+      { error: "RATE_LIMITED", message: error.message },
+      {
+        status: error.status,
+        headers: { "Retry-After": String(error.retryAfterSeconds) },
+      }
     );
   }
   if (error instanceof MediaError) {

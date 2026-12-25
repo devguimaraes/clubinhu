@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Search, X } from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
 import { MemberRow } from "@/components/club/member-row";

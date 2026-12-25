@@ -3,6 +3,9 @@ import { createDb, type Database } from "@/db";
 import {
   checkD1RateLimit,
   createD1RateLimiter,
+  enforceUsageLimit,
+  RateLimitError,
+  USAGE_LIMITS,
   purgeExpiredRateLimits,
 } from "@/lib/rate-limit";
 import { searchGiphyGifs } from "@/modules/media";
@@ -65,6 +68,17 @@ describe("D1 distributed rate limiting", () => {
       new Date(tAfter.getTime() + 65_000)
     );
     expect(purged.deletedCount).toBe(1);
+  });
+
+  it("limits each kind of action per subject", async () => {
+    for (let i = 0; i < USAGE_LIMITS.report.maxRequests; i += 1) {
+      await enforceUsageLimit(db, "report", "ana");
+    }
+    await expect(
+      enforceUsageLimit(db, "report", "ana")
+    ).rejects.toBeInstanceOf(RateLimitError);
+    await expect(enforceUsageLimit(db, "report", "bia")).resolves.toBeUndefined();
+    await expect(enforceUsageLimit(db, "post", "ana")).resolves.toBeUndefined();
   });
 
   it("integrates with searchGiphyGifs and rejects excess requests with RATE_LIMITED 429", async () => {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Logo } from "@/components/brand";
 
 export function SiteBrand({ href }: { href: string }) {

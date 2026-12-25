@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check, Share2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { checkHandleAction, upsertProfileAction } from "@/app/(club)/actions";

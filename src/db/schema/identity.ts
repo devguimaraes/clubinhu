@@ -87,6 +87,7 @@ export const profiles = sqliteTable(
     ),
     index("idx_profiles_niche").on(table.niche),
     index("idx_profiles_display_name").on(table.displayName),
+    index("idx_profiles_created").on(table.createdAt),
   ]
 );
 

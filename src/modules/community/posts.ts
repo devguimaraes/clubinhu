@@ -8,7 +8,9 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   or,
+  type SQL,
   sql,
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -299,7 +301,8 @@ export async function hydratePosts(
         .where(
           and(
             inArray(posts.id, idList),
-            isNull(posts.deletedAt),
+            // O `+` tira este filtro da escolha do indice: vai direto pelos ids.
+        sql`+${posts.deletedAt} IS NULL`,
             AUTHOR_NOT_SUSPENDED_SQL
           )
         ),
@@ -928,6 +931,9 @@ export async function listFeedPosts(
 
   const { topicSlug, sort, limit, cursor } = parsed.data;
   const conditions = [isNull(posts.deletedAt), AUTHOR_NOT_SUSPENDED_SQL];
+  let skipPinned = false;
+  let pinnedAfter: SQL | undefined;
+  let unpinnedAfter: SQL | undefined;
 
   if (topicSlug) {
     const [topicRow] = await db
@@ -965,47 +971,56 @@ export async function listFeedPosts(
       if (afterCommented) {
         conditions.push(afterCommented);
       }
-    } else if (decoded.p) {
-      const afterPinned = or(
-        isNull(posts.pinnedAt),
-        lt(posts.createdAt, cursorDate),
-        and(eq(posts.createdAt, cursorDate), lt(posts.id, decoded.i))
-      );
-      if (afterPinned) {
-        conditions.push(afterPinned);
-      }
     } else {
-      const afterUnpinned = and(
-        isNull(posts.pinnedAt),
+      // O limite de data fora do OR deixa o indice pular direto para a pagina.
+      const afterCursor = and(
+        lte(posts.createdAt, cursorDate),
         or(
           lt(posts.createdAt, cursorDate),
           and(eq(posts.createdAt, cursorDate), lt(posts.id, decoded.i))
         )
       );
-      if (afterUnpinned) {
-        conditions.push(afterUnpinned);
-      }
+      skipPinned = !decoded.p;
+      pinnedAfter = decoded.p ? afterCursor : undefined;
+      unpinnedAfter = decoded.p ? undefined : afterCursor;
     }
   }
 
-  const idRows = await db
-    .select({
-      id: posts.id,
-      pinnedAt: posts.pinnedAt,
-      createdAt: posts.createdAt,
-      commentCount: COMMENT_COUNT_SQL,
-    })
-    .from(posts)
-    .where(and(...conditions))
-    .orderBy(
-      // Post fixado so fica no topo da ordem padrao.
-      sort === "commented"
-        ? desc(COMMENT_COUNT_SQL)
-        : sql`CASE WHEN ${posts.pinnedAt} IS NOT NULL THEN 0 ELSE 1 END ASC`,
-      desc(posts.createdAt),
-      desc(posts.id)
-    )
-    .limit(limit + 1);
+  const selectRows = (
+    take: number,
+    where: SQL | undefined,
+    ...order: SQL[]
+  ) =>
+    db
+      .select({
+        id: posts.id,
+        pinnedAt: posts.pinnedAt,
+        createdAt: posts.createdAt,
+        commentCount: COMMENT_COUNT_SQL,
+      })
+      .from(posts)
+      .where(and(...conditions, where))
+      .orderBy(...order, desc(posts.createdAt), desc(posts.id))
+      .limit(take);
+
+  const wanted = limit + 1;
+  let idRows;
+  if (sort === "commented") {
+    idRows = await selectRows(wanted, undefined, desc(COMMENT_COUNT_SQL));
+  } else {
+    // Fixados e o resto em duas leituras: numa so, o banco le todos os posts.
+    idRows = skipPinned
+      ? []
+      : await selectRows(wanted, and(isNotNull(posts.pinnedAt), pinnedAfter));
+    if (idRows.length < wanted) {
+      idRows.push(
+        ...(await selectRows(
+          wanted - idRows.length,
+          and(isNull(posts.pinnedAt), unpinnedAfter)
+        ))
+      );
+    }
+  }
 
   const hasMore = idRows.length > limit;
   const pageRows = hasMore ? idRows.slice(0, limit) : idRows;
@@ -1054,12 +1069,13 @@ export async function countNewPostsSince(
     conditions.push(eq(posts.topicId, topicRow.id));
   }
 
-  const [row] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(posts)
-    .where(and(...conditions));
-
-  return Number(row?.count ?? 0);
+  // Separado por fixado ou nao para o indice do feed achar so os novos.
+  const counts = await Promise.all(
+    [isNull(posts.pinnedAt), isNotNull(posts.pinnedAt)].map((pinned) =>
+      db.$count(posts, and(...conditions, pinned))
+    )
+  );
+  return counts.reduce((total, count) => total + count, 0);
 }
 
 export async function searchPostsFts(

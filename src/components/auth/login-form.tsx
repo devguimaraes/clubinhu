@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
@@ -43,6 +43,12 @@ export function LoginForm({
         callbackURL: nextPath,
       });
       if (error) {
+        if (error.status === 429) {
+          setErrorMessage(
+            "Muitas tentativas seguidas. Espera uns minutos e tenta de novo."
+          );
+          return;
+        }
         if (error.code === "EMAIL_NOT_VERIFIED" || error.status === 403) {
           rememberPendingEmail(email.trim());
           router.push("/verificar-email");

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { type MentionRef, splitMentions } from "@/lib/mentions";
 
 /** Texto de Post ou Comment com os @ levando ao perfil. */

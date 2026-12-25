@@ -123,7 +123,7 @@ flowchart LR
 - **Agenda e sala de `LiveSession`:** 1 live por vez, gerenciada pelo `Admin` com título, descrição, data/hora e status (`scheduled`, `live`, `ended`), acessível apenas para `Member`s.
 - **Player desacoplado:** começar com **YouTube Live (Unlisted)** via iframe ou **Cloudflare Stream Live** (signed URLs e gravação automática no mesmo ecossistema Cloudflare).
 - **Replay:** após encerrar, a página da `LiveSession` exibe a gravação quando disponível.
-- **Chat da live (`LiveChatMessage`):** mensagens persistidas no D1 para consulta no replay e moderação pelo `Admin`. A primeira versão lê o D1 a cada 4 segundos ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)). WebSocket com **Cloudflare Durable Objects** entra quando o uso pedir.
+- **Chat da live (`LiveChatMessage`):** mensagens persistidas no D1 para consulta no replay e moderação pelo `Admin`. A primeira versão lê o D1 a cada 8 segundos ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)). WebSocket com **Cloudflare Durable Objects** entra quando o uso pedir.
 
 **Estado:** agenda, sala, chat por polling, reações, lembrete por e-mail e replay estão no código, com YouTube como player.
 

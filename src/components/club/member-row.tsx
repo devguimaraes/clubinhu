@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import type { ClientProfileView } from "@/lib/presentation";
 import { MemberAvatar } from "./member-avatar";

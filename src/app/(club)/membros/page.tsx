@@ -141,7 +141,7 @@ export default async function MembersPage({
               href={`/membros/${profile.handle}`}
               className="group block outline-none"
             >
-              <Card className="h-full shadow-none transition-colors group-hover:border-foreground/30 group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50">
+              <Card className="h-full shadow-none transition-colors group-hover:border-foreground/30 group-focus-visible:ring-[3px] group-focus-visible:ring-ring">
                 <CardContent className="flex h-full flex-col gap-3 pt-5">
                   <div className="flex items-center gap-3">
                     <Avatar className="size-10 shrink-0">

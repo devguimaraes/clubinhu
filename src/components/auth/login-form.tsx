@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
@@ -111,7 +112,9 @@ export function LoginForm({
           >
             {isGooglePending ? (
               <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : null}
+            ) : (
+              <Image src="/logos/google.svg" alt="" width={16} height={16} />
+            )}
             Continuar com Google
           </Button>
           <div className="relative flex items-center gap-3 text-xs text-muted-foreground">

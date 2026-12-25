@@ -220,7 +220,7 @@ export function PostComposer({ topics, defaultTopicSlug }: PostComposerProps) {
                 aria-label="Tópico da publicação"
                 value={topicId}
                 onChange={(event) => setTopicId(event.target.value)}
-                className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="h-9 max-w-28 rounded-lg border border-input bg-background px-2 sm:max-w-none sm:px-2.5 text-xs font-medium outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 {topics.map((topic) => (
                   <option key={topic.id} value={topic.id}>

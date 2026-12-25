@@ -3,52 +3,68 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Tokens neutros base (Geist + shadcn/ui).
- * Isolados aqui para troca direta quando a identidade visual do Clubinhu for fechada.
+ * Tokens da identidade visual. Regras de uso em docs/DESIGN_SYSTEM.md.
+ * O contraste dos pares de texto e controle e verificado em src/app/globals.test.ts.
  */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  --background: #ffffff;
+  --foreground: #1c1830;
+  --card: #ffffff;
+  --card-foreground: #1c1830;
+  --popover: #ffffff;
+  --popover-foreground: #1c1830;
+  --primary: #db3a1e;
+  --primary-hover: #bf2e15;
+  --primary-foreground: #ffffff;
+  --primary-text: #c23017;
+  --secondary: #dde5ff;
+  --secondary-hover: #cbd7ff;
+  --secondary-foreground: #1c1830;
+  --muted: #f3f2f8;
+  --muted-foreground: #625d74;
+  --accent: #dde5ff;
+  --accent-foreground: #1c1830;
+  --destructive: #8e1238;
+  --destructive-hover: #740d2c;
+  --destructive-foreground: #ffffff;
+  --border: #e6e4ee;
+  --input: #8a8599;
+  --ring: #33449a;
+
+  /* Cores fixas da marca: iguais nos dois temas. */
+  --brand-tomato: #db3a1e;
+  --brand-blue: #86a0ee;
+  --brand-sky: #dde5ff;
+  --brand-ink: #1c1830;
+  --brand-paper: #fff3d9;
+  --brand-yellow: #ffc145;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #15121f;
+  --foreground: #f2f0fa;
+  --card: #1c1830;
+  --card-foreground: #f2f0fa;
+  --popover: #1c1830;
+  --popover-foreground: #f2f0fa;
+  --primary: #db3a1e;
+  --primary-hover: #bf2e15;
+  --primary-foreground: #ffffff;
+  --primary-text: #ff7a5f;
+  --secondary: #2b2a55;
+  --secondary-hover: #38366b;
+  --secondary-foreground: #f2f0fa;
+  --muted: #231f33;
+  --muted-foreground: #a8a2bd;
+  --accent: #2b2a55;
+  --accent-foreground: #f2f0fa;
+  --destructive: #ff9ab0;
+  --destructive-hover: #ffb5c5;
+  --destructive-foreground: #1c1830;
+  --border: #2c2740;
+  --input: #7a7393;
+  --ring: #86a0ee;
 }
 
 @theme inline {
@@ -59,19 +75,31 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-tomato: var(--brand-tomato);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-sky: var(--brand-sky);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-paper: var(--brand-paper);
+  --color-brand-yellow: var(--brand-yellow);
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-gabarito), var(--font-schibsted), sans-serif;
+  --font-handwriting: var(--font-caveat), cursive;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -81,10 +109,41 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+}
+
+/* Estado de carregamento: os olhos procuram de um lado para o outro. */
+@keyframes eyes-search {
+  0%,
+  40% {
+    transform: translateX(0);
+  }
+  50%,
+  90% {
+    transform: translateX(var(--eyes-travel));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.eyes-search {
+  animation: eyes-search 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyes-search {
+    animation: none;
   }
 }

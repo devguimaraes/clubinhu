@@ -73,7 +73,7 @@ export default async function SearchPage({
           name="topico"
           defaultValue={topicSlug ?? ""}
           aria-label="Filtrar por tópico"
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <option value="">Todos os tópicos</option>
           {topics.map((topic) => (

@@ -10,6 +10,7 @@ const ADMIN_ITEMS = [
   { href: "/admin/membros", label: "Membros" },
   { href: "/admin/denuncias", label: "Denúncias" },
   { href: "/admin/topicos", label: "Tópicos" },
+  { href: "/admin/design-system", label: "Design system" },
 ] as const;
 
 export function AdminNav() {
@@ -31,7 +32,7 @@ export function AdminNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
               active
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"

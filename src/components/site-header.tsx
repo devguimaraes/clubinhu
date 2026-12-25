@@ -22,7 +22,7 @@ export function SiteHeader({
         <div className="flex min-w-0 items-center gap-4">
           <Link
             href={homeHref}
-            className="flex shrink-0 items-center gap-2 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex shrink-0 items-center gap-2 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           >
             <span
               aria-hidden="true"

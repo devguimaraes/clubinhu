@@ -208,6 +208,25 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       fullPage: true,
     });
 
+    await page.goto("/admin/design-system");
+    await expect(
+      page.getByRole("heading", { name: "Design system", level: 1 })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "O Grupinho" }).first()
+    ).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.screenshot({
+        path: capturePath(
+          testInfo.project.name,
+          `auth-admin-design-system-${theme}.png`
+        ),
+        fullPage: true,
+      });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+
     await page.goto("/admin/convites");
     await expect(page.getByText("Novo convite")).toBeVisible();
     const adminInviteNote = `E2E Admin ${uniqueSuffix}`;

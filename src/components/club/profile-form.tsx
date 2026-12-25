@@ -231,7 +231,7 @@ export function ProfileForm({
           id="profile-niche"
           value={niche}
           onChange={(event) => setNiche(event.target.value as ProfileNiche)}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           {PROFILE_NICHES.map((slug) => (
             <option key={slug} value={slug}>

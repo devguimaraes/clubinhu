@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ComposeButton } from "@/components/club/compose-button";
+import { ComposePrompt } from "@/components/club/compose-prompt";
+import { EmptyState } from "@/components/club/empty-state";
 import { FeedUpdatesBanner } from "@/components/club/feed-updates-banner";
+import { LiveBar } from "@/components/club/live-bar";
 import { PostCard } from "@/components/club/post-card";
-import { PostComposer } from "@/components/club/post-composer";
-import { Badge } from "@/components/ui/badge";
+import { TopicTabs } from "@/components/club/topic-tabs";
 import { Button } from "@/components/ui/button";
+import { toLiveSummaries } from "@/lib/live-view";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
-import { listActiveTopics, listFeedPosts } from "@/modules/community";
+import { type FeedSort, listActiveTopics, listFeedPosts } from "@/modules/community";
 import { getProfileByUserId } from "@/modules/identity";
-import { cn } from "@/lib/utils";
+import { getCurrentLive } from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +30,25 @@ function readSingleParam(
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
+const SORTS: readonly { value: FeedSort; label: string }[] = [
+  { value: "recent", label: "Mais novos" },
+  { value: "commented", label: "Mais comentados" },
+];
+const COMMENTED_PARAM = "comentados";
+
+function feedHref(options: {
+  topicSlug?: string;
+  sort: FeedSort;
+  cursor?: string;
+}) {
+  const params = new URLSearchParams({
+    ...(options.topicSlug ? { topico: options.topicSlug } : {}),
+    ...(options.sort === "commented" ? { ordem: COMMENTED_PARAM } : {}),
+    ...(options.cursor ? { cursor: options.cursor } : {}),
+  }).toString();
+  return params ? (`/feed?${params}` as const) : ("/feed" as const);
+}
+
 export default async function FeedPage({
   searchParams,
 }: {
@@ -38,26 +61,31 @@ export default async function FeedPage({
   const session = await requireMemberOrRedirect("/feed", runtime);
 
   const selectedTopicSlug = readSingleParam(params.topico);
+  const sort: FeedSort =
+    readSingleParam(params.ordem) === COMMENTED_PARAM ? "commented" : "recent";
   const cursor = readSingleParam(params.cursor);
 
-  const [topics, feedPage, ownProfile] = await Promise.all([
+  const [topics, feedPage, ownProfile, currentLive] = await Promise.all([
     listActiveTopics(runtime.db),
     listFeedPosts(
       runtime.db,
       {
         topicSlug: selectedTopicSlug,
+        sort,
         limit: 20,
         cursor,
       },
       session.user.id
     ),
     getProfileByUserId(runtime.db, session.user.id),
+    getCurrentLive(runtime.db),
   ]);
 
-  const serializedPosts = await serializePostsForClient(
-    runtime,
-    feedPage.items
-  );
+  const [serializedPosts, [live]] = await Promise.all([
+    serializePostsForClient(runtime, feedPage.items),
+    toLiveSummaries(runtime, currentLive ? [currentLive] : []),
+  ]);
+  const selectedTopic = topics.find((topic) => topic.slug === selectedTopicSlug);
 
   const newestTimestampMs = serializedPosts.reduce((max, post) => {
     const ts = new Date(post.createdAt).getTime();
@@ -66,60 +94,18 @@ export default async function FeedPage({
   const initialSinceMs = newestTimestampMs > 0 ? newestTimestampMs : undefined;
 
   const nextCursorHref = feedPage.nextCursor
-    ? `/feed?${new URLSearchParams({
-        ...(selectedTopicSlug ? { topico: selectedTopicSlug } : {}),
+    ? feedHref({
+        topicSlug: selectedTopicSlug,
+        sort,
         cursor: feedPage.nextCursor,
-      }).toString()}`
+      })
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Timeline</h1>
-          <p className="text-sm text-muted-foreground">
-            Trocas, referências e bastidores da comunidade.
-          </p>
-        </div>
-
-        {!ownProfile ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/onboarding">Completar perfil</Link>
-          </Button>
-        ) : null}
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      <div className="-mt-4 md:-mt-6">
+        <TopicTabs topics={topics} selectedSlug={selectedTopicSlug} />
       </div>
-
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        <Link href="/feed">
-          <Badge
-            variant={!selectedTopicSlug ? "default" : "outline"}
-            className={cn("h-7 px-3 text-xs")}
-          >
-            Todos
-          </Badge>
-        </Link>
-        {topics.map((topic) => {
-          const active = selectedTopicSlug === topic.slug;
-          return (
-            <Link
-              key={topic.id}
-              href={`/feed?topico=${encodeURIComponent(topic.slug)}`}
-            >
-              <Badge
-                variant={active ? "default" : "outline"}
-                className="h-7 px-3 text-xs"
-              >
-                {topic.name}
-              </Badge>
-            </Link>
-          );
-        })}
-      </div>
-
-      <PostComposer
-        topics={topics.map((t) => ({ id: t.id, slug: t.slug, name: t.name }))}
-        defaultTopicSlug={selectedTopicSlug}
-      />
 
       <FeedUpdatesBanner
         key={`${selectedTopicSlug ?? "all"}-${initialSinceMs ?? 0}`}
@@ -127,19 +113,60 @@ export default async function FeedPage({
         topicSlug={selectedTopicSlug}
       />
 
+      <div className="space-y-3 pt-4">
+        {selectedTopic ? (
+          <div>
+            <h1 className="text-2xl font-extrabold">{selectedTopic.name}</h1>
+            {selectedTopic.description ? (
+              <p className="text-muted-foreground">
+                {selectedTopic.description}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <h1 className="sr-only">Timeline</h1>
+        )}
+        {live ? <LiveBar live={live} className="xl:hidden" /> : null}
+        {!ownProfile ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent p-4 text-accent-foreground">
+            <p className="font-semibold">Falta dizer quem é você.</p>
+            <Button variant="outline" className="h-11" asChild>
+              <Link href="/onboarding">Completar perfil</Link>
+            </Button>
+          </div>
+        ) : null}
+        <ComposePrompt />
+        <nav aria-label="Ordem dos posts" className="flex gap-4 text-sm">
+          {SORTS.map((option) => (
+            <Link
+              key={option.value}
+              href={feedHref({
+                topicSlug: selectedTopicSlug,
+                sort: option.value,
+              })}
+              aria-current={option.value === sort ? "page" : undefined}
+              className="flex min-h-11 items-center rounded-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:font-bold aria-[current]:text-foreground"
+            >
+              {option.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
       {serializedPosts.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-6 py-12 text-center">
-          <p className="text-sm font-medium">
-            Nenhuma publicação encontrada por aqui
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {selectedTopicSlug
-              ? "Seja o primeiro a iniciar uma conversa neste tópico."
-              : "Use o campo acima para publicar a primeira conversa da timeline."}
-          </p>
-        </div>
+        <EmptyState
+          title="Silêncio. O Prazo agradece."
+          item="coffee"
+          text={
+            selectedTopicSlug === "oportunidades"
+              ? "Ninguém postou aqui ainda. Tem vaga, freela ou parceria? Pode acordar."
+              : "Ninguém postou aqui ainda. Tem alguma coisa para contar? Pode acordar."
+          }
+        >
+          <ComposeButton>Escrever o primeiro post</ComposeButton>
+        </EmptyState>
       ) : (
-        <div className="space-y-4">
+        <div className="border-t">
           {serializedPosts.map((post) => (
             <PostCard
               key={post.id}
@@ -152,9 +179,9 @@ export default async function FeedPage({
       )}
 
       {nextCursorHref ? (
-        <div className="flex justify-center pt-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link href={nextCursorHref}>Carregar publicações anteriores</Link>
+        <div className="flex justify-center py-6">
+          <Button variant="secondary" className="h-11" asChild>
+            <Link href={nextCursorHref}>Ver mais posts</Link>
           </Button>
         </div>
       ) : null}

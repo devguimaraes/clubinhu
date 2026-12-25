@@ -178,7 +178,7 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
               key={gif.id}
               type="button"
               onClick={() => onSelect(gif)}
-              className="group relative aspect-square overflow-hidden rounded-md border bg-muted outline-none transition hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="group relative aspect-square overflow-hidden rounded-md border bg-muted outline-none transition hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
               title={gif.title || "Selecionar GIF"}
             >
               <Image

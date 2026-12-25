@@ -24,6 +24,10 @@ _Avoid_: Subscriber, PaidUser, ActiveUser
 Convite gerado por um `Admin` no beta fechado (link ou código com expiração e limite de usos) que autoriza um `Visitor` a criar conta e entrar no `Club` como `Member`.
 _Avoid_: InviteCode, Ticket, Pass, Referral
 
+**WaitlistEntry**:
+Pedido de entrada deixado no site por quem ainda não tem `Invitation` (nome, e-mail e consentimento), atendido por ordem de chegada quando um `Admin` gera um `Invitation` para a pessoa.
+_Avoid_: Lead, Subscriber, Signup, Request
+
 **Profile**:
 Identidade profissional de um `Member` dentro da comunidade, reunindo nome, `@handle`, bio, avatar, nicho e links de redes sociais ou portfólio.
 _Avoid_: Bio, UserCard, AccountInfo
@@ -43,20 +47,32 @@ Categoria fixa mantida por um `Admin` para classificar e filtrar as publicaçõe
 _Avoid_: Channel, Group, Category, Tag, Space
 
 **Post**:
-Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`.
+Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`. O texto só pode sair do clube se o autor liberar, post a post.
 _Avoid_: Thread, Article, FeedItem
 
 **Comment**:
 Resposta em árvore vinculada a um `Post` ou a outro `Comment` (com múltiplos níveis de aninhamento), publicada por um `Member` ou `Admin`, podendo conter texto, imagem ou GIF (upload ou busca GIPHY).
 _Avoid_: Reply, Subthread, Note
 
+**SavedPost**:
+`Post` guardado por um `Member` para reler depois. Só quem salvou vê.
+_Avoid_: Favorite, Bookmark, Pin
+
+**Notice**:
+Aviso para um `Member` sobre resposta, curtida, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
+_Avoid_: Notification, Alert, Inbox
+
 **Report**:
 Sinalização enviada por um `Member` sobre um `Post` ou `Comment` suspeito de violar as regras da comunidade, encaminhada para fila de análise do `Admin`.
 _Avoid_: Flag, Complaint, Ticket
 
 **LiveSession**:
-Transmissão ao vivo externa agendada por um `Admin` e restrita a `Member`s, passando pelos estados `scheduled`, `live` e `ended`, com replay opcional após o encerramento.
+Transmissão ao vivo externa agendada por um `Admin` e restrita a `Member`s, passando pelos estados `scheduled`, `live` e `ended`, com replay opcional após o encerramento. Só uma fica no ar por vez.
 _Avoid_: Stream, Webinar, Broadcast, Room
+
+**LiveReminder**:
+Pedido de um `Member` para receber um e-mail quando uma `LiveSession` abrir. É apagado depois do envio.
+_Avoid_: Subscription, RSVP, Alert
 
 **LiveChatMessage**:
 Mensagem enviada por um `Member` ou `Admin` durante uma `LiveSession`, preservada como histórico consultável no replay e sujeita à moderação.

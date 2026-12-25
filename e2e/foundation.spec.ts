@@ -62,23 +62,28 @@ test.describe("Clubinhu foundation & public flows", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "A comunidade fechada para quem vive social media.",
+        name: "O Grupinho: O clube de quem vive de social, criação e marca.",
       })
     ).toBeVisible();
-    if (testInfo.project.name === "desktop") {
-      await expect(page.getByText("Beta por convite")).toBeVisible();
-    } else {
-      await expect(
-        page.getByText("Acesso mediante convite de administrador")
-      ).toBeVisible();
-    }
+    await expect(
+      page.getByRole("link", { name: "Já tenho convite" })
+    ).toHaveAttribute("href", "/cadastro");
+    await expect(
+      page.getByRole("link", { name: "Quero um convite" })
+    ).toHaveAttribute("href", "#lista");
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      )
+    ).toBeLessThanOrEqual(0);
     await page.screenshot({
       path: capturePath(testInfo.project.name, "home.png"),
       fullPage: true,
     });
 
     await page.goto("/entrar");
-    await expect(page.getByText("Entrar no Clubinhu")).toBeVisible();
+    await expect(page.getByText("Entrar no Grupinho")).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "entrar.png"),
       fullPage: true,
@@ -92,7 +97,7 @@ test.describe("Clubinhu foundation & public flows", () => {
     });
 
     await page.goto("/verificar-email");
-    await expect(page.getByText("Confirme seu e-mail")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Foi um e-mail pra você" })).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "verificar-email.png"),
       fullPage: true,
@@ -109,6 +114,18 @@ test.describe("Clubinhu foundation & public flows", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("search engines can index only the landing page", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    for (const path of ["/feed", "/posts/", "/membros", "/convite/"]) {
+      expect(robots).toContain(`Disallow: ${path}`);
+    }
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap.match(/<loc>/g)).toHaveLength(1);
+    expect((await request.get("/og.png")).headers()["content-type"]).toBe(
+      "image/png"
+    );
+  });
+
   test("protected routes redirect unauthenticated visitors to /entrar", async ({
     page,
   }) => {
@@ -121,6 +138,6 @@ test.describe("Clubinhu foundation & public flows", () => {
 
   test("login rejects external backslash redirect targets", async ({ page }) => {
     await page.goto("/entrar?next=%2F%5Cevil.com");
-    await expect(page.getByText("Entrar no Clubinhu")).toBeVisible();
+    await expect(page.getByText("Entrar no Grupinho")).toBeVisible();
   });
 });

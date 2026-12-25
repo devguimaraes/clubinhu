@@ -1,38 +1,58 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { ExternalLink, Share2 } from "lucide-react";
+import { MemberCard } from "@/components/brand";
+import { ComposeButton } from "@/components/club/compose-button";
+import { EmptyState } from "@/components/club/empty-state";
+import { MemberAvatar } from "@/components/club/member-avatar";
+import { PageTitle } from "@/components/club/page-title";
+import { PostCard } from "@/components/club/post-card";
+import { ProfileSettings } from "@/components/club/profile-settings";
+import { UnderlineTabs } from "@/components/club/underline-tabs";
+import { ShareButton } from "@/components/share/share-button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import {
   formatShortDate,
-  getInitials,
   isSafeHttpUrl,
+  serializePostsForClient,
   serializeProfilesForClient,
 } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
+import {
+  readPage,
+  readParam,
+  type SearchParams,
+} from "@/lib/search-params";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { cn } from "@/lib/utils";
+import { listPostsByAuthor, listSavedPosts } from "@/modules/community";
 import { getProfileByHandle } from "@/modules/identity";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Perfil do membro",
+  title: "Perfil",
 };
+
+const POSTS_PER_PAGE = 20;
+const SAVED_TAB = "salvos";
 
 export default async function MemberProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string }>;
+  searchParams: SearchParams;
 }) {
-  const [{ handle }, runtime] = await Promise.all([
+  const [{ handle }, query, runtime] = await Promise.all([
     params,
+    searchParams,
     getRuntimeContext(),
   ]);
-  const session = await requireMemberOrRedirect(
+  const { user } = await requireMemberOrRedirect(
     `/membros/${encodeURIComponent(handle)}`,
     runtime
   );
@@ -42,106 +62,185 @@ export default async function MemberProfilePage({
     notFound();
   }
 
-  const [serialized] = await serializeProfilesForClient(runtime, [profile]);
-  if (!serialized) {
+  const isOwn = user.id === profile.userId;
+  const showSaved = isOwn && readParam(query.aba) === SAVED_TAB;
+  const page = readPage(query.pagina);
+  const paging = {
+    limit: POSTS_PER_PAGE,
+    offset: (page - 1) * POSTS_PER_PAGE,
+  };
+
+  const [[member], list] = await Promise.all([
+    serializeProfilesForClient(runtime, [profile]),
+    showSaved
+      ? listSavedPosts(runtime.db, user.id, paging)
+      : listPostsByAuthor(runtime.db, profile.userId, user.id, paging),
+  ]);
+  if (!member) {
     notFound();
   }
+  const posts = await serializePostsForClient(runtime, list.items);
 
-  const socialLinks = [
-    { label: "Instagram", url: serialized.instagramUrl },
-    { label: "TikTok", url: serialized.tiktokUrl },
-    { label: "YouTube", url: serialized.youtubeUrl },
-    { label: "LinkedIn", url: serialized.linkedinUrl },
-    { label: "Site / portfólio", url: serialized.websiteUrl },
-  ].filter(
-    (entry): entry is { label: string; url: string } =>
-      isSafeHttpUrl(entry.url)
+  const baseHref = `/membros/${member.handle}`;
+  const links = [
+    { label: "Instagram", url: member.instagramUrl },
+    { label: "TikTok", url: member.tiktokUrl },
+    { label: "YouTube", url: member.youtubeUrl },
+    { label: "LinkedIn", url: member.linkedinUrl },
+    { label: "Site", url: member.websiteUrl },
+  ].filter((entry): entry is { label: string; url: string } =>
+    isSafeHttpUrl(entry.url)
+  );
+  const nextParams = new URLSearchParams({
+    ...(showSaved ? { aba: SAVED_TAB } : {}),
+    pagina: String(page + 1),
+  });
+
+  const about = (
+    <>
+      {member.bio ? (
+        <p className="break-words whitespace-pre-wrap">{member.bio}</p>
+      ) : null}
+      {links.length > 0 ? (
+        <ul className="flex flex-wrap gap-x-5 text-sm">
+          {links.map((item) => (
+            <li key={item.label}>
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="flex min-h-11 items-center gap-1.5 rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                {item.label}
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 
-  const isOwnProfile = session.user.id === serialized.userId;
-
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/membros">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Voltar ao diretório
-          </Link>
-        </Button>
-        {isOwnProfile ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/onboarding">Editar perfil</Link>
-          </Button>
-        ) : null}
-      </div>
-
-      <Card className="shadow-none">
-        <CardContent className="space-y-6 pt-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <Avatar className="size-20 border">
-              {serialized.avatarUrl ? (
-                <AvatarImage
-                  src={serialized.avatarUrl}
-                  alt={serialized.displayName}
-                />
-              ) : null}
-              <AvatarFallback className="text-xl">
-                {getInitials(serialized.displayName)}
-              </AvatarFallback>
-            </Avatar>
-
-            <div className="min-w-0 space-y-1.5">
-              <h1 className="truncate text-2xl font-semibold tracking-tight">
-                {serialized.displayName}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-sm text-muted-foreground">
-                  @{serialized.handle}
-                </span>
-                <Badge variant="secondary">
-                  {PROFILE_NICHE_LABELS[serialized.niche]}
-                </Badge>
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5">
+      {isOwn ? (
+        <>
+          <PageTitle
+            title="Você"
+            actions={
+              <div className="flex">
+                <div className="md:hidden">
+                  <ThemeToggle />
+                </div>
+                <ProfileSettings isAdmin={user.role === "admin"} />
               </div>
-              <p className="text-xs text-muted-foreground">
-                Membro desde {formatShortDate(serialized.createdAt)}
+            }
+          />
+          <div className="mx-auto w-full max-w-md">
+            <MemberCard
+              name={member.displayName}
+              handle={member.handle}
+              photoUrl={member.avatarUrl ?? undefined}
+            />
+          </div>
+          {about}
+          <div className="flex gap-2">
+            <ShareButton
+              subject={{
+                kind: "member",
+                name: member.displayName,
+                handle: member.handle,
+              }}
+              className={cn(buttonVariants({ size: "lg" }), "flex-1 px-4")}
+            >
+              <Share2 className="size-[1.125rem]" aria-hidden="true" />
+              Mostrar carteirinha
+            </ShareButton>
+            <Button variant="outline" size="lg" asChild>
+              <Link href="/conta/perfil">Editar</Link>
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-4">
+            <MemberAvatar
+              author={member}
+              fallbackSeed={member.userId}
+              className="size-20"
+            />
+            <div className="min-w-0">
+              <h1 className="text-2xl leading-tight font-extrabold break-words">
+                {member.displayName}
+              </h1>
+              <p className="wrap-anywhere text-muted-foreground">
+                @{member.handle} · {PROFILE_NICHE_LABELS[member.niche]}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                No grupinho desde {formatShortDate(member.createdAt)}
               </p>
             </div>
           </div>
+          {about}
+        </>
+      )}
 
-          {serialized.bio ? (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">
-              {serialized.bio}
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Este membro ainda não adicionou uma bio.
-            </p>
-          )}
+      <div className="flex flex-1 flex-col">
+        {isOwn ? (
+          <UnderlineTabs
+            label="Seus posts"
+            tabs={[
+              { href: baseHref, label: "Posts", active: !showSaved },
+              {
+                href: `${baseHref}?aba=${SAVED_TAB}`,
+                label: "Salvos",
+                active: showSaved,
+              },
+            ]}
+          />
+        ) : (
+          <h2 className="border-b pb-3 text-lg font-extrabold">Posts</h2>
+        )}
 
-          {socialLinks.length > 0 ? (
-            <div className="space-y-2 border-t pt-4">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Links profissionais
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {socialLinks.map((item) => (
-                  <Button key={item.label} variant="outline" size="sm" asChild>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                    >
-                      <span>{item.label}</span>
-                      <ExternalLink className="size-3.5" aria-hidden="true" />
-                    </a>
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+        {posts.map((post) => (
+          <PostCard
+            key={post.id}
+            post={post}
+            viewerUserId={user.id}
+            viewerIsAdmin={user.role === "admin"}
+          />
+        ))}
+
+        {posts.length > 0 ? null : showSaved ? (
+          <EmptyState
+            mascot="pauta"
+            title="Nada guardado."
+            text="Salve um post e ele fica aqui. Só você vê."
+          />
+        ) : isOwn ? (
+          <EmptyState
+            title="Você ainda não postou."
+            text="Pode começar pelo que deu errado hoje."
+            item="coffee"
+          >
+            <ComposeButton>Escrever o primeiro post</ComposeButton>
+          </EmptyState>
+        ) : (
+          <p className="py-10 text-center text-muted-foreground">
+            Ainda não postou nada.
+          </p>
+        )}
+
+        {list.hasMore ? (
+          <div className="flex justify-center py-6">
+            <Button variant="secondary" className="h-11" asChild>
+              <Link href={`${baseHref}?${nextParams.toString()}`}>
+                Ver mais posts
+              </Link>
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -171,16 +171,16 @@ export async function createReport(
       const safeDetails = details ? escapeHtml(details) : "Sem detalhes adicionais.";
       await options.emailSender.send({
         to: options.adminAlertEmail,
-        subject: `[Clubinhu] Nova denúncia (${reasonCategory})`,
+        subject: `[O Grupinho] Nova denúncia (${reasonCategory})`,
         text: [
-          "Uma nova denúncia foi registrada no Clubinhu.",
+          "Uma nova denúncia foi registrada no Grupinho.",
           `Tipo: ${targetLabel}`,
           `Motivo: ${reasonCategory}`,
           `ID da denúncia: ${created.id}`,
           `Detalhes: ${details ?? "Sem detalhes adicionais."}`,
         ].join("\n"),
         html: [
-          "<p>Uma nova denúncia foi registrada no Clubinhu.</p>",
+          "<p>Uma nova denúncia foi registrada no Grupinho.</p>",
           "<ul>",
           `<li><strong>Tipo:</strong> ${escapeHtml(targetLabel)}</li>`,
           `<li><strong>Motivo:</strong> ${escapeHtml(reasonCategory)}</li>`,

@@ -78,6 +78,9 @@ export const INITIAL_TOPICS: readonly InitialTopicDefinition[] = [
 export const LIKE_TARGET_TYPES = ["post", "comment"] as const;
 export type LikeTargetType = (typeof LIKE_TARGET_TYPES)[number];
 
+export const LIVE_STATUSES = ["scheduled", "live", "ended"] as const;
+export type LiveStatus = (typeof LIVE_STATUSES)[number];
+
 export const MEDIA_PURPOSES = ["avatar", "post", "comment"] as const;
 export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
 

@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -43,6 +44,10 @@ export const posts = sqliteTable(
       .notNull()
       .references(() => topics.id, { onDelete: "restrict" }),
     body: text("body").notNull().default(""),
+    // Opt-in do autor: sem isso, o texto nunca sai do Club.
+    allowExternalShare: integer("allow_external_share", { mode: "boolean" })
+      .notNull()
+      .default(false),
     pinnedAt: integer("pinned_at", { mode: "timestamp_ms" }),
     editedAt: integer("edited_at", { mode: "timestamp_ms" }),
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
@@ -137,6 +142,26 @@ export const likes = sqliteTable(
       table.targetId
     ),
     index("idx_likes_target").on(table.targetType, table.targetId),
+  ]
+);
+
+export const savedPosts = sqliteTable(
+  "saved_posts",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: text("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.postId] }),
+    index("idx_saved_posts_user_created").on(
+      table.userId,
+      desc(table.createdAt)
+    ),
   ]
 );
 

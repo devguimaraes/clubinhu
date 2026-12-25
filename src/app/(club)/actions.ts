@@ -16,13 +16,19 @@ import {
   createPost,
   deleteComment,
   deletePost,
+  setPostExternalShare,
   setPostPinned,
+  setPostSaved,
   toggleLike,
   updateComment,
   updatePost,
 } from "@/modules/community";
 import { deleteUserAccountLgpd } from "@/modules/compliance";
-import { profileInputSchema, upsertProfile } from "@/modules/identity";
+import {
+  isHandleAvailable,
+  profileInputSchema,
+  upsertProfile,
+} from "@/modules/identity";
 import {
   isAllowedGiphyUrl,
   registerGiphyAsset,
@@ -65,6 +71,12 @@ const createPostActionSchema = z.object({
     .array(giphyAttachmentInputSchema)
     .max(UPLOAD_LIMITS.post.maxFiles)
     .default([]),
+  allowExternalShare: z.boolean().default(false),
+});
+
+const externalShareSchema = z.object({
+  postId: z.string().trim().min(1, "Publicação inválida."),
+  allow: z.boolean(),
 });
 
 const updatePostActionSchema = z.object({
@@ -83,6 +95,11 @@ const postIdSchema = z.object({
 const togglePinSchema = z.object({
   postId: z.string().trim().min(1, "Publicação inválida."),
   pinned: z.boolean(),
+});
+
+const savePostSchema = z.object({
+  postId: z.string().trim().min(1, "Publicação inválida."),
+  saved: z.boolean(),
 });
 
 const toggleLikeActionSchema = z.object({
@@ -146,7 +163,8 @@ export async function upsertProfileAction(
     );
 
     revalidatePath("/onboarding");
-    revalidatePath("/membros");
+    revalidatePath("/conta/perfil");
+    revalidatePath("/busca");
     revalidatePath(`/membros/${profile.handle}`);
     revalidatePath("/feed");
 
@@ -158,6 +176,50 @@ export async function upsertProfileAction(
         error,
         "Não foi possível salvar seu perfil agora."
       ),
+    };
+  }
+}
+
+export async function checkHandleAction(
+  rawHandle: unknown
+): Promise<ActionResult<{ available: boolean }>> {
+  try {
+    const runtime = await getRuntimeContext();
+    const session = await requireServerMember({ runtime });
+    return {
+      ok: true,
+      data: {
+        available:
+          typeof rawHandle === "string" &&
+          (await isHandleAvailable(runtime.db, session.user.id, rawHandle)),
+      },
+    };
+  } catch (error) {
+    return { ok: false, error: getActionErrorMessage(error) };
+  }
+}
+
+export async function setPostSavedAction(
+  rawInput: unknown
+): Promise<ActionResult> {
+  try {
+    const runtime = await getRuntimeContext();
+    const session = await requireServerMember({ runtime });
+    const parsed = savePostSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Publicação inválida." };
+    }
+    await setPostSaved(
+      runtime.db,
+      session.user.id,
+      parsed.data.postId,
+      parsed.data.saved
+    );
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(error, "Não foi possível salvar agora."),
     };
   }
 }
@@ -214,6 +276,7 @@ export async function createPostAction(
         topicId: parsed.data.topicId,
         body: parsed.data.body,
         mediaAssetIds: [...parsed.data.mediaAssetIds, ...registeredGiphyIds],
+        allowExternalShare: parsed.data.allowExternalShare,
       },
       {
         mediaStorage: runtime.mediaStorage,
@@ -271,6 +334,40 @@ export async function updatePostAction(
       error: getActionErrorMessage(
         error,
         "Não foi possível editar a publicação."
+      ),
+    };
+  }
+}
+
+export async function setPostExternalShareAction(
+  rawInput: unknown
+): Promise<ActionResult> {
+  try {
+    const runtime = await getRuntimeContext();
+    const session = await requireServerMember({ runtime });
+
+    const parsed = externalShareSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return { ok: false, error: "Publicação inválida." };
+    }
+
+    await setPostExternalShare(
+      runtime.db,
+      session.user.id,
+      parsed.data.postId,
+      parsed.data.allow
+    );
+
+    revalidatePath("/feed");
+    revalidatePath(`/posts/${parsed.data.postId}`);
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: getActionErrorMessage(
+        error,
+        "Não foi possível mudar a permissão agora."
       ),
     };
   }

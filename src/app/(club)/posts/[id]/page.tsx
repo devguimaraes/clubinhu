@@ -16,7 +16,7 @@ import { getPostById, listCommentTree } from "@/modules/community";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Publicação",
+  title: "Post",
 };
 
 export default async function PostDetailPage({
@@ -49,15 +49,18 @@ export default async function PostDetailPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/feed">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Voltar para a timeline
-          </Link>
-        </Button>
-      </div>
+    <div className="mx-auto -my-4 flex w-full max-w-2xl flex-1 flex-col md:-my-6">
+      <h1 className="sr-only">Post</h1>
+      <Button
+        variant="ghost"
+        className="mt-1 -ml-3 h-11 self-start md:mt-4"
+        asChild
+      >
+        <Link href="/feed">
+          <ArrowLeft aria-hidden="true" />
+          Timeline
+        </Link>
+      </Button>
 
       <PostCard
         post={serializedPost}
@@ -68,6 +71,7 @@ export default async function PostDetailPage({
 
       <CommentTree
         postId={serializedPost.id}
+        postAuthorId={serializedPost.authorId}
         comments={serializedComments}
         viewerUserId={session.user.id}
         viewerIsAdmin={session.user.role === "admin"}

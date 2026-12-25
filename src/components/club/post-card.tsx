@@ -3,63 +3,54 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Bookmark,
+  Ellipsis,
   ExternalLink,
   Flag,
-  Heart,
-  Loader2,
-  MessageSquare,
+  Link as LinkIcon,
+  MessageCircle,
   Pencil,
   Pin,
+  Share,
   Trash2,
 } from "lucide-react";
 import {
   deletePostAction,
-  toggleLikeAction,
+  setPostSavedAction,
   togglePostPinAction,
   updatePostAction,
 } from "@/app/(club)/actions";
+import { Eyes } from "@/components/brand";
+import { ShareButton } from "@/components/share/share-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import type { ClientPostView } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "./confirm-dialog";
+import { LikeButton, pillClasses, useLike } from "./like-button";
+import { MemberAvatar } from "./member-avatar";
+import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
+import { useToast } from "./toast";
+
+const DOUBLE_TAP_MS = 320;
 
 export interface PostCardProps {
   post: ClientPostView;
   viewerUserId: string;
   viewerIsAdmin: boolean;
   isDetailView?: boolean;
-}
-
-function getInitials(name: string | null): string {
-  if (!name) {
-    return "M";
-  }
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return "M";
-  }
-  if (parts.length === 1) {
-    return (parts[0] ?? "M").slice(0, 2).toUpperCase();
-  }
-  return `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase();
-}
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  }).format(new Date(iso));
 }
 
 function getSafeHref(raw: string | null | undefined): string | null {
@@ -83,238 +74,330 @@ export function PostCard({
   isDetailView = false,
 }: PostCardProps) {
   const router = useRouter();
-  const [liked, setLiked] = useState(post.likedByViewer);
-  const [likeCount, setLikeCount] = useState(post.likeCount);
-  const [isLiking, setIsLiking] = useState(false);
+  const showToast = useToast();
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const lastTapRef = useRef(0);
+  const like = useLike({
+    targetType: "post",
+    targetId: post.id,
+    initialLiked: post.likedByViewer,
+    initialCount: post.likeCount,
+  });
 
+  const [loveOverlayKey, setLoveOverlayKey] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [editBody, setEditBody] = useState(post.body);
-  const [isSaving, setIsSaving] = useState(false);
-
   const [showReport, setShowReport] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isPinning, setIsPinning] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(post.savedByViewer);
+  const [savePopping, setSavePopping] = useState(false);
+  const savePendingRef = useRef(false);
 
-  const canEdit = post.authorId === viewerUserId;
-  const canDelete = post.authorId === viewerUserId || viewerIsAdmin;
+  const isOwn = post.authorId === viewerUserId;
+  // Estavel entre renders: a folha recalcula os cards quando ele muda.
+  const shareSubject = useMemo(
+    () => ({ kind: "post" as const, post, isOwn }),
+    [post, isOwn]
+  );
+  const canDelete = isOwn || viewerIsAdmin;
   const authorLabel = post.author.displayName ?? "Membro";
-  const authorHandle = post.author.handle;
+  const postHref = `/posts/${post.id}`;
   const safePreviewHref = getSafeHref(post.linkPreview?.url);
   const safePreviewImage = getSafeHref(post.linkPreview?.imageUrl);
+  const errorMessage = actionError ?? like.errorMessage;
 
-  async function handleToggleLike() {
-    if (isLiking) {
-      return;
-    }
-    setErrorMessage(null);
-    setIsLiking(true);
-
-    const prevLiked = liked;
-    const prevCount = likeCount;
-    setLiked(!prevLiked);
-    setLikeCount(Math.max(0, prevCount + (prevLiked ? -1 : 1)));
-
+  /** Devolve `true` quando a acao deu certo. */
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    fallback: string
+  ): Promise<boolean> {
+    setActionError(null);
+    setIsPending(true);
     try {
-      const result = await toggleLikeAction({
-        targetType: "post",
-        targetId: post.id,
-      });
-      if (!result.ok || !result.data) {
-        setLiked(prevLiked);
-        setLikeCount(prevCount);
-        setErrorMessage(result.error ?? "Não foi possível curtir.");
-        return;
+      const result = await action();
+      if (!result.ok) {
+        setActionError(result.error ?? fallback);
       }
-      setLiked(result.data.liked);
-      setLikeCount(result.data.likeCount);
+      return result.ok;
+    } catch {
+      setActionError(fallback);
+      return false;
     } finally {
-      setIsLiking(false);
+      setIsPending(false);
     }
   }
 
   async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrorMessage(null);
-    setIsSaving(true);
-
-    try {
-      const result = await updatePostAction({
-        postId: post.id,
-        body: editBody.trim(),
-      });
-      if (!result.ok) {
-        setErrorMessage(result.error ?? "Não foi possível salvar edição.");
-        return;
-      }
+    const saved = await run(
+      () => updatePostAction({ postId: post.id, body: editBody.trim() }),
+      "Não foi possível salvar a edição."
+    );
+    if (saved) {
       setIsEditing(false);
       router.refresh();
-    } finally {
-      setIsSaving(false);
     }
   }
 
   async function handleDelete() {
-    if (!window.confirm("Tem certeza de que deseja remover esta publicação?")) {
-      return;
-    }
-    setErrorMessage(null);
-    setIsDeleting(true);
-
-    try {
-      const result = await deletePostAction({ postId: post.id });
-      if (!result.ok) {
-        setErrorMessage(result.error ?? "Não foi possível remover.");
-        return;
-      }
+    const deleted = await run(
+      () => deletePostAction({ postId: post.id }),
+      "Não foi possível apagar."
+    );
+    if (deleted) {
+      showToast("Post apagado.", "idle");
       if (isDetailView) {
         router.push("/feed");
       } else {
         router.refresh();
       }
-    } finally {
-      setIsDeleting(false);
     }
   }
 
   async function handleTogglePin() {
-    setErrorMessage(null);
-    setIsPinning(true);
-
-    try {
-      const result = await togglePostPinAction({
-        postId: post.id,
-        pinned: post.pinnedAt === null,
-      });
-      if (!result.ok) {
-        setErrorMessage(result.error ?? "Não foi possível atualizar fixação.");
-        return;
-      }
+    const updated = await run(
+      () =>
+        togglePostPinAction({
+          postId: post.id,
+          pinned: post.pinnedAt === null,
+        }),
+      "Não foi possível mudar a fixação."
+    );
+    if (updated) {
       router.refresh();
-    } finally {
-      setIsPinning(false);
+    }
+  }
+
+  // Otimista, como a curtida.
+  async function handleToggleSaved() {
+    if (savePendingRef.current) {
+      return;
+    }
+    savePendingRef.current = true;
+    const next = !saved;
+    setSaved(next);
+    setSavePopping(next);
+    const updated = await run(
+      () => setPostSavedAction({ postId: post.id, saved: next }),
+      "Não foi possível salvar agora."
+    );
+    savePendingRef.current = false;
+    if (updated) {
+      showToast(next ? "Salvo no seu perfil." : "Saiu dos seus salvos.");
+    } else {
+      setSaved(!next);
+    }
+  }
+
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(
+        new URL(`/p/${post.id}`, window.location.origin).toString()
+      );
+      showToast("Link copiado.");
+    } catch {
+      setActionError("O navegador não deixou copiar o link.");
+    }
+  }
+
+  // Dois toques na imagem so curtem, nunca descurtem.
+  function handleMediaTap() {
+    const now = Date.now();
+    if (now - lastTapRef.current > DOUBLE_TAP_MS) {
+      lastTapRef.current = now;
+      return;
+    }
+    lastTapRef.current = 0;
+    setLoveOverlayKey((key) => key + 1);
+    if (!like.liked) {
+      void like.toggle();
     }
   }
 
   return (
-    <Card className="shadow-none">
-      <CardContent className="space-y-4 pt-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar className="size-9 shrink-0">
-              {post.author.avatarUrl ? (
-                <AvatarImage src={post.author.avatarUrl} alt={authorLabel} />
-              ) : null}
-              <AvatarFallback className="text-xs">
-                {getInitials(post.author.displayName)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {authorHandle ? (
-                  <Link
-                    href={`/membros/${authorHandle}`}
-                    className="truncate text-sm font-medium hover:underline"
-                  >
-                    {authorLabel}
-                  </Link>
-                ) : (
-                  <span className="truncate text-sm font-medium">
-                    {authorLabel}
-                  </span>
-                )}
-                {authorHandle ? (
-                  <span className="truncate font-mono text-xs text-muted-foreground">
-                    @{authorHandle}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>{formatDate(post.createdAt)}</span>
-                {post.editedAt ? <span>editado</span> : null}
-              </div>
-            </div>
-          </div>
+    <article
+      aria-label={`Post de ${authorLabel}`}
+      className="flex gap-3 border-b py-4"
+    >
+      <MemberAvatar
+        author={post.author}
+        fallbackSeed={post.authorId}
+        loving={like.bursting}
+      />
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {post.pinnedAt ? (
-              <Badge variant="default" className="gap-1">
-                <Pin className="size-3" aria-hidden="true" />
-                <span>Fixado</span>
-              </Badge>
-            ) : null}
-            <Badge variant="secondary" asChild>
-              <Link href={`/feed?topico=${encodeURIComponent(post.topic.slug)}`}>
+      <div className="min-w-0 flex-1">
+        <header className="flex items-start gap-1">
+          <div className="min-w-0 flex-1 leading-snug">
+            <p className="flex items-center gap-2 text-[0.9375rem] font-bold">
+              {post.author.handle ? (
+                <Link
+                  href={`/membros/${post.author.handle}`}
+                  className="truncate rounded-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                  {authorLabel}
+                </Link>
+              ) : (
+                <span className="truncate">{authorLabel}</span>
+              )}
+              {post.pinnedAt ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
+                  <Pin className="size-3" aria-hidden="true" />
+                  Fixado
+                </span>
+              ) : null}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {post.author.niche ? (
+                <>{PROFILE_NICHE_LABELS[post.author.niche]} · </>
+              ) : null}
+              <RelativeTime iso={post.createdAt} />
+              {post.editedAt ? " · editado" : null} em{" "}
+              <Link
+                href={`/feed?topico=${encodeURIComponent(post.topic.slug)}`}
+                className="rounded-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
                 {post.topic.name}
               </Link>
-            </Badge>
+            </p>
           </div>
-        </div>
+
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              ref={menuTriggerRef}
+              aria-label={`Mais opções do post de ${authorLabel}`}
+              disabled={isPending}
+              className="-mt-2 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+              <Ellipsis className="size-5" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                className="md:hidden"
+                onSelect={() => void handleToggleSaved()}
+              >
+                <Bookmark
+                  className={cn(saved && "fill-current")}
+                  aria-hidden="true"
+                />
+                {saved ? "Tirar dos salvos" : "Salvar"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handleCopyLink()}>
+                <LinkIcon aria-hidden="true" />
+                Copiar link
+              </DropdownMenuItem>
+              {viewerIsAdmin ? (
+                <DropdownMenuItem onSelect={() => void handleTogglePin()}>
+                  <Pin aria-hidden="true" />
+                  {post.pinnedAt ? "Desafixar" : "Fixar no topo"}
+                </DropdownMenuItem>
+              ) : null}
+              {isOwn ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setEditBody(post.body);
+                    setIsEditing(true);
+                  }}
+                >
+                  <Pencil aria-hidden="true" />
+                  Editar
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={() => setShowReport(true)}>
+                  <Flag aria-hidden="true" />
+                  Denunciar
+                </DropdownMenuItem>
+              )}
+              {canDelete ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setConfirmDelete(true)}
+                >
+                  <Trash2 aria-hidden="true" />
+                  Apagar
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
 
         {errorMessage ? (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="mt-2">
             <AlertCircle aria-hidden="true" />
             <AlertDescription>{errorMessage}</AlertDescription>
           </Alert>
         ) : null}
 
         {isEditing ? (
-          <form onSubmit={handleSaveEdit} className="space-y-2">
+          <form onSubmit={handleSaveEdit} className="mt-2 space-y-2">
             <Textarea
+              aria-label="Editar post"
               value={editBody}
               onChange={(event) => setEditBody(event.target.value)}
               maxLength={5000}
               rows={4}
-              required
+              required={post.media.length === 0}
+              className="md:text-base"
             />
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setIsEditing(false);
-                  setEditBody(post.body);
-                }}
+                className="h-11"
+                onClick={() => setIsEditing(false)}
               >
                 Cancelar
               </Button>
-              <Button type="submit" size="sm" disabled={isSaving}>
-                {isSaving ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : null}
+              <Button type="submit" className="h-11" loading={isPending}>
                 Salvar
               </Button>
             </div>
           </form>
         ) : post.body ? (
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-            {post.body}
-          </p>
+          isDetailView ? (
+            <p className="mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">
+              {post.body}
+            </p>
+          ) : (
+            <Link
+              href={postHref}
+              className="mt-1.5 block rounded-sm leading-normal break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+              {post.body}
+            </Link>
+          )
         ) : null}
 
         {post.media.length > 0 ? (
           <div
+            onClick={handleMediaTap}
             className={cn(
-              "grid gap-2",
-              post.media.length === 1 ? "grid-cols-1" : "grid-cols-2"
+              "relative mt-2.5 grid touch-manipulation gap-2 select-none",
+              post.media.length > 1 && "grid-cols-2"
             )}
           >
             {post.media.map((item) => (
-              <div
+              <Image
                 key={item.id}
-                className="overflow-hidden rounded-lg border bg-muted"
-              >
-                <Image
-                  src={item.url}
-                  alt={item.source === "giphy" ? "GIF anexado" : "Imagem anexada"}
-                  width={item.width ?? 800}
-                  height={item.height ?? 600}
-                  unoptimized
-                  className="max-h-96 w-full object-cover"
-                />
-              </div>
+                src={item.url}
+                alt={item.source === "giphy" ? "GIF anexado" : "Imagem anexada"}
+                width={item.width ?? 800}
+                height={item.height ?? 600}
+                unoptimized
+                draggable={false}
+                className="max-h-[32rem] w-full rounded-xl bg-muted object-cover"
+              />
             ))}
+            {loveOverlayKey > 0 ? (
+              <span
+                key={loveOverlayKey}
+                aria-hidden="true"
+                className="love-overlay pointer-events-none absolute inset-0 flex items-center justify-center"
+              >
+                <Eyes mood="love" className="w-40 text-brand-ink" />
+              </span>
+            ) : null}
           </div>
         ) : null}
 
@@ -323,125 +406,68 @@ export function PostCard({
             href={safePreviewHref}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="flex flex-col overflow-hidden rounded-lg border bg-muted/20 transition-colors hover:bg-muted/40 sm:flex-row"
+            className="mt-2.5 flex flex-col overflow-hidden rounded-xl border transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring sm:flex-row"
           >
             {safePreviewImage ? (
-              <div className="relative aspect-video w-full shrink-0 bg-muted sm:aspect-auto sm:w-40">
+              <span className="relative aspect-video w-full shrink-0 bg-muted sm:aspect-auto sm:w-40">
                 <Image
                   src={safePreviewImage}
-                  alt={post.linkPreview.title ?? "Preview do link"}
+                  alt=""
                   fill
                   unoptimized
                   sizes="160px"
                   className="object-cover"
                 />
-              </div>
-            ) : null}
-            <div className="min-w-0 flex-1 space-y-1 p-3">
-              {post.linkPreview.siteName ? (
-                <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  {post.linkPreview.siteName}
-                </p>
-              ) : null}
-              <p className="line-clamp-2 text-sm font-medium">
-                {post.linkPreview.title ?? safePreviewHref}
-              </p>
-              {post.linkPreview.description ? (
-                <p className="line-clamp-2 text-xs text-muted-foreground">
-                  {post.linkPreview.description}
-                </p>
-              ) : null}
-              <span className="inline-flex items-center gap-1 pt-0.5 text-[11px] text-muted-foreground">
-                <ExternalLink className="size-3" aria-hidden="true" />
-                Abrir link externo
               </span>
-            </div>
+            ) : null}
+            <span className="min-w-0 flex-1 space-y-1 p-3">
+              <span className="line-clamp-2 text-sm font-bold">
+                {post.linkPreview.title ?? safePreviewHref}
+              </span>
+              {post.linkPreview.description ? (
+                <span className="line-clamp-2 text-sm text-muted-foreground">
+                  {post.linkPreview.description}
+                </span>
+              ) : null}
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ExternalLink className="size-3" aria-hidden="true" />
+                {post.linkPreview.siteName ?? new URL(safePreviewHref).hostname}
+              </span>
+            </span>
           </a>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleToggleLike}
-              disabled={isLiking}
-              className={cn(liked && "text-foreground")}
-              aria-pressed={liked}
-            >
-              <Heart
-                className={cn("size-4", liked && "fill-current")}
-                aria-hidden="true"
-              />
-              <span className="font-mono text-xs">{likeCount}</span>
-            </Button>
-
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={`/posts/${post.id}`}>
-                <MessageSquare className="size-4" aria-hidden="true" />
-                <span className="font-mono text-xs">{post.commentCount}</span>
-              </Link>
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-1">
-            {viewerIsAdmin ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleTogglePin}
-                disabled={isPinning}
-                title={post.pinnedAt ? "Desafixar" : "Fixar no topo"}
-              >
-                <Pin className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {post.pinnedAt ? "Desafixar" : "Fixar"}
-                </span>
-              </Button>
-            ) : null}
-
-            {canEdit ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsEditing((prev) => !prev)}
-                title="Editar"
-              >
-                <Pencil className="size-3.5" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Editar</span>
-              </Button>
-            ) : null}
-
-            {canDelete ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                title="Remover"
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Apagar</span>
-              </Button>
-            ) : null}
-
-            {post.authorId !== viewerUserId ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowReport((prev) => !prev)}
-                title="Denunciar"
-              >
-                <Flag className="size-3.5" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Denunciar</span>
-              </Button>
-            ) : null}
-          </div>
+        <div className="mt-2.5 flex items-center gap-1.5">
+          <LikeButton like={like} targetLabel={`post de ${authorLabel}`} />
+          <Link
+            href={isDetailView ? "#comentarios" : `${postHref}#comentarios`}
+            aria-label={`${post.commentCount} ${post.commentCount === 1 ? "comentário" : "comentários"}`}
+            className={pillClasses}
+          >
+            <MessageCircle className="size-[1.125rem]" aria-hidden="true" />
+            <span className="tabular-nums">{post.commentCount}</span>
+          </Link>
+          <ShareButton
+            subject={shareSubject}
+            label={`Compartilhar post de ${authorLabel}`}
+            className={pillClasses}
+          >
+            <Share className="size-[1.125rem]" aria-hidden="true" />
+            Compartilhar
+          </ShareButton>
+          <button
+            type="button"
+            aria-pressed={saved}
+            aria-label={`Salvar post de ${authorLabel}`}
+            onClick={() => void handleToggleSaved()}
+            className="ml-auto hidden size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring md:flex"
+          >
+            <Bookmark
+              key={String(saved)}
+              className={cn("size-5", saved && "fill-current", savePopping && "save-pop")}
+              aria-hidden="true"
+            />
+          </button>
         </div>
 
         {showReport ? (
@@ -451,7 +477,16 @@ export function PostCard({
             onClose={() => setShowReport(false)}
           />
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        description="O post some junto com os comentários. Não dá para desfazer."
+        confirmLabel="Apagar post"
+        onConfirm={() => void handleDelete()}
+        returnFocusRef={menuTriggerRef}
+      />
+    </article>
   );
 }

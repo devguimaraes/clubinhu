@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { CommunityError } from "@/modules/community";
 import { IdentityError } from "@/modules/identity";
+import { LiveError } from "@/modules/lives";
 import { MediaError } from "@/modules/media";
 
 export const PRIVATE_NO_STORE_HEADER = "private, no-store";
@@ -69,7 +70,7 @@ export function handleApiError(error: unknown): NextResponse {
       { status: error.status, headers: extraHeaders }
     );
   }
-  if (error instanceof CommunityError) {
+  if (error instanceof CommunityError || error instanceof LiveError) {
     return jsonNoStore(
       { error: error.code, message: error.message },
       { status: error.status }

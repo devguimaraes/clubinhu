@@ -1,11 +1,26 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
-import { ClubNav } from "@/components/club-nav";
+import {
+  ClubSidebar,
+  ClubTabBar,
+  type ClubViewer,
+} from "@/components/club-nav";
+import { ComposeProvider } from "@/components/club/compose-provider";
+import { ClubRail } from "@/components/club/club-rail";
+import {
+  NoticeBell,
+  NoticesProvider,
+} from "@/components/club/notices-provider";
 import { SignOutButton } from "@/components/club/sign-out-button";
+import { ToastProvider } from "@/components/club/toast";
 import { SiteHeader } from "@/components/site-header";
-import { Button } from "@/components/ui/button";
+import { toLiveSummaries } from "@/lib/live-view";
+import { serializeProfilesForClient } from "@/lib/presentation";
+import { getRuntimeContext } from "@/lib/runtime";
 import { requireUserOrRedirect } from "@/lib/server-guards";
+import { listActiveTopics } from "@/modules/community";
+import { getProfileByUserId, searchDirectory } from "@/modules/identity";
+import { getCurrentLive } from "@/modules/lives";
+import { countNewNotices } from "@/modules/notices";
 
 export const dynamic = "force-dynamic";
 
@@ -14,34 +29,80 @@ export default async function ClubLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const session = await requireUserOrRedirect("/feed");
-  const isAdmin = session.user.role === "admin";
-  const isSuspended = session.suspensionReason !== null;
+  const runtime = await getRuntimeContext();
+  const session = await requireUserOrRedirect("/feed", runtime);
+
+  if (session.suspensionReason !== null) {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <SiteHeader
+          homeHref="/conta/suspensa"
+          badgeText="Conta suspensa"
+          actions={<SignOutButton />}
+        />
+        <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  const [topics, ownProfile, newest, currentLive, noticeCount] = await Promise.all([
+    listActiveTopics(runtime.db),
+    getProfileByUserId(runtime.db, session.user.id),
+    searchDirectory(runtime.db, { sort: "newest", limit: 3 }),
+    getCurrentLive(runtime.db),
+    countNewNotices(runtime.db, session.user.id),
+  ]);
+  const [newestMembers, [ownMember], [live]] = await Promise.all([
+    serializeProfilesForClient(runtime, newest),
+    serializeProfilesForClient(runtime, ownProfile ? [ownProfile] : []),
+    toLiveSummaries(runtime, currentLive ? [currentLive] : []),
+  ]);
+
+  const viewer: ClubViewer = {
+    id: session.user.id,
+    isAdmin: session.user.role === "admin",
+    author: {
+      handle: ownMember?.handle ?? null,
+      displayName: ownMember?.displayName ?? null,
+      avatarUrl: ownMember?.avatarUrl ?? null,
+    },
+  };
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <SiteHeader
-        homeHref={isSuspended ? "/conta/suspensa" : "/feed"}
-        badgeText={isSuspended ? "Conta suspensa" : undefined}
-        navigation={isSuspended ? undefined : <ClubNav isAdmin={isAdmin} />}
-        actions={
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/conta/privacidade">
-                <ShieldCheck className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Privacidade</span>
-              </Link>
-            </Button>
-            <SignOutButton />
+    <ToastProvider>
+      <NoticesProvider initialCount={noticeCount}>
+        <ComposeProvider
+          topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
+        >
+          <div className="mx-auto flex min-h-dvh w-full max-w-7xl md:px-4">
+            <ClubSidebar viewer={viewer} topics={topics} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="sticky top-0 z-40 md:hidden">
+                <SiteHeader
+                  homeHref="/feed"
+                  actions={<NoticeBell />}
+                  showThemeToggle={false}
+                />
+              </div>
+              <main className="flex w-full flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
+                {children}
+              </main>
+              <ClubTabBar viewer={viewer} />
+            </div>
+            <ClubRail
+              live={live ?? null}
+              newest={newestMembers}
+              own={
+                ownMember
+                  ? { name: ownMember.displayName, handle: ownMember.handle }
+                  : null
+              }
+            />
           </div>
-        }
-      />
-
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-12">
-        {children}
-      </main>
-
-      {isSuspended ? null : <ClubNav isAdmin={isAdmin} variant="mobile" />}
-    </div>
+        </ComposeProvider>
+      </NoticesProvider>
+    </ToastProvider>
   );
 }

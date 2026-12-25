@@ -12,8 +12,12 @@ export interface EmailSendResult {
   id: string;
 }
 
+export const EMAIL_BATCH_SIZE = 100;
+
 export interface EmailSender {
   send(message: EmailMessage): Promise<EmailSendResult>;
+  /** Uma chamada para ate `EMAIL_BATCH_SIZE` mensagens; ou vao todas, ou nenhuma. */
+  sendBatch(messages: readonly EmailMessage[]): Promise<void>;
 }
 
 export interface ResendAdapterConfig {
@@ -53,6 +57,22 @@ export class ResendAdapter implements EmailSender {
 
     return { id: data.id };
   }
+
+  async sendBatch(messages: readonly EmailMessage[]): Promise<void> {
+    const { error } = await this.client.batch.send(
+      messages.map((message) => ({
+        from: this.from,
+        to: typeof message.to === "string" ? message.to : [...message.to],
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+      }))
+    );
+    if (error) {
+      throw new Error(`Failed to send batch via Resend (${error.name})`);
+    }
+  }
 }
 
 export class InMemoryEmailSender implements EmailSender {
@@ -65,5 +85,11 @@ export class InMemoryEmailSender implements EmailSender {
     }
     this.sent.push(message);
     return { id: `mem_${this.sent.length}` };
+  }
+
+  async sendBatch(messages: readonly EmailMessage[]): Promise<void> {
+    for (const message of messages) {
+      await this.send(message);
+    }
   }
 }

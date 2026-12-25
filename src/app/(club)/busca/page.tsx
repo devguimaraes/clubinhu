@@ -1,122 +1,263 @@
 import type { Metadata } from "next";
-import { Search } from "lucide-react";
+import Link from "next/link";
+import { Search, X } from "lucide-react";
+import { EmptyState } from "@/components/club/empty-state";
+import { MemberRow } from "@/components/club/member-row";
 import { PostCard } from "@/components/club/post-card";
+import {
+  TopicIcon,
+  topicHref,
+  topicTint,
+} from "@/components/club/topic-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { serializePostsForClient } from "@/lib/presentation";
+import {
+  PROFILE_NICHE_LABELS,
+  PROFILE_NICHES,
+  type ProfileNiche,
+} from "@/db/constants";
+import {
+  serializePostsForClient,
+  serializeProfilesForClient,
+} from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
+import {
+  readPage,
+  readParam,
+  type SearchParams,
+} from "@/lib/search-params";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { cn } from "@/lib/utils";
 import { listActiveTopics, searchPostsFts } from "@/modules/community";
+import { searchDirectory } from "@/modules/identity";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Busca",
+  title: "Explorar",
 };
 
-function readParam(raw: string | string[] | undefined): string {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.trim() ?? "";
+const PEOPLE_PER_PAGE = 24;
+const PEOPLE_PREVIEW = 6;
+
+interface ExploreParams {
+  q?: string;
+  nicho?: ProfileNiche;
+  ver?: "pessoas";
+  pagina?: number;
 }
 
-export default async function SearchPage({
+function exploreHref(params: ExploreParams): string {
+  const entries = Object.entries(params).flatMap(([key, value]) =>
+    value ? [[key, String(value)]] : []
+  );
+  const query = new URLSearchParams(entries).toString();
+  return query ? `/busca?${query}` : "/busca";
+}
+
+function parseNiche(value: string): ProfileNiche | undefined {
+  return PROFILE_NICHES.find((niche) => niche === value);
+}
+
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: SearchParams;
 }) {
   const [params, runtime] = await Promise.all([
     searchParams,
     getRuntimeContext(),
   ]);
-  const session = await requireMemberOrRedirect("/busca", runtime);
+  const { user } = await requireMemberOrRedirect("/busca", runtime);
 
-  const query = readParam(params.q);
-  const topicSlug = readParam(params.topico) || undefined;
-  const topics = await listActiveTopics(runtime.db);
+  const query = readParam(params.q).slice(0, 100);
+  const niche = parseNiche(readParam(params.nicho));
+  const onlyPeople = readParam(params.ver) === "pessoas" || Boolean(niche);
+  const page = onlyPeople ? readPage(params.pagina) : 1;
+  const peopleLimit = onlyPeople ? PEOPLE_PER_PAGE : PEOPLE_PREVIEW;
 
-  const results =
-    query.length > 0
-      ? await searchPostsFts(
-          runtime.db,
-          { query, topicSlug, limit: 20, offset: 0 },
-          session.user.id
-        )
-      : [];
+  const [allTopics, people, posts] = await Promise.all([
+    listActiveTopics(runtime.db),
+    searchDirectory(runtime.db, {
+      query: query || undefined,
+      niche,
+      sort: query || onlyPeople ? "name" : "newest",
+      limit: peopleLimit + 1,
+      offset: (page - 1) * PEOPLE_PER_PAGE,
+    }),
+    query && !onlyPeople
+      ? searchPostsFts(runtime.db, { query, limit: 20, offset: 0 }, user.id)
+      : [],
+  ]);
+  const [members, postViews] = await Promise.all([
+    serializeProfilesForClient(runtime, people.slice(0, peopleLimit)),
+    serializePostsForClient(runtime, posts),
+  ]);
 
-  const serializedResults = await serializePostsForClient(runtime, results);
+  const topics = allTopics
+    .map((topic, index) => ({ ...topic, tint: topicTint(index) }))
+    .filter(
+      (topic) =>
+        !onlyPeople && (!query || fold(topic.name).includes(fold(query)))
+    );
+  const hasMorePeople = people.length > peopleLimit;
+  const isEmpty =
+    topics.length === 0 && members.length === 0 && postViews.length === 0;
+  const shared: ExploreParams = {
+    q: query || undefined,
+    ver: onlyPeople ? "pessoas" : undefined,
+  };
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Busca</h1>
-        <p className="text-sm text-muted-foreground">
-          Encontre publicações por palavras-chave na timeline da comunidade.
-        </p>
-      </div>
-
-      <form action="/busca" method="get" className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-7">
+      <div className="space-y-3">
+        <h1 className="text-[1.625rem] leading-tight font-extrabold">
+          Explorar
+        </h1>
+        <form action="/busca" method="get" role="search" className="relative">
+          {onlyPeople ? (
+            <input type="hidden" name="ver" value="pessoas" />
+          ) : null}
+          {niche ? <input type="hidden" name="nicho" value={niche} /> : null}
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
+            key={query}
             type="search"
             name="q"
+            aria-label="Buscar"
             defaultValue={query}
-            placeholder="Ex.: roteiro, alcance, cliente..."
-            maxLength={200}
-            className="pl-9"
+            placeholder="Post, pessoa ou tópico"
+            maxLength={100}
+            enterKeyHint="search"
+            className="h-12 rounded-full pr-12 pl-11 [&::-webkit-search-cancel-button]:hidden"
           />
-        </div>
-        <select
-          name="topico"
-          defaultValue={topicSlug ?? ""}
-          aria-label="Filtrar por tópico"
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <option value="">Todos os tópicos</option>
-          {topics.map((topic) => (
-            <option key={topic.id} value={topic.slug}>
-              {topic.name}
-            </option>
-          ))}
-        </select>
-        <Button type="submit">Buscar</Button>
-      </form>
+          {query ? (
+            <Link
+              href={exploreHref({ ...shared, q: undefined, nicho: niche })}
+              aria-label="Limpar busca"
+              className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+              <X className="size-[1.1875rem]" aria-hidden="true" />
+            </Link>
+          ) : null}
+        </form>
+      </div>
 
-      {query.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-6 py-12 text-center">
-          <p className="text-sm font-medium">Digite um termo para começar</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            A busca indexa o texto das publicações ativas no Clubinhu.
-          </p>
-        </div>
-      ) : serializedResults.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-6 py-12 text-center">
-          <p className="text-sm font-medium">Nenhum resultado encontrado</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Não encontramos publicações para &ldquo;{query}&rdquo;.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <p className="text-xs text-muted-foreground">
-            {serializedResults.length}{" "}
-            {serializedResults.length === 1
-              ? "resultado encontrado"
-              : "resultados encontrados"}
-          </p>
-          {serializedResults.map((post) => (
+      {topics.length > 0 ? (
+        <section aria-labelledby="explore-topics" className="space-y-3">
+          <h2 id="explore-topics" className="text-lg font-extrabold">
+            Tópicos
+          </h2>
+          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {topics.map((topic) => (
+              <li key={topic.id}>
+                <Link
+                  href={topicHref(topic.slug)}
+                  className={cn(
+                    "flex h-full min-h-24 flex-col justify-between gap-3 rounded-2xl p-3.5 text-brand-ink outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none",
+                    topic.tint
+                  )}
+                >
+                  <TopicIcon slug={topic.slug} className="size-6" />
+                  <span className="leading-tight font-bold">{topic.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {!query || onlyPeople || members.length > 0 ? (
+        <section aria-labelledby="explore-people" className="space-y-3">
+          <h2 id="explore-people" className="text-lg font-extrabold">
+            {query ? "Pessoas" : "Quem tá aqui"}
+          </h2>
+          {!query || onlyPeople ? (
+            <nav
+              aria-label="Filtrar por área"
+              className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+            >
+              {[undefined, ...PROFILE_NICHES].map((option) => (
+                <Link
+                  key={option ?? "all"}
+                  href={exploreHref({ ...shared, nicho: option })}
+                  scroll={false}
+                  aria-current={option === niche ? "true" : undefined}
+                  className="flex h-11 shrink-0 items-center rounded-full border border-input px-4 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background"
+                >
+                  {option ? PROFILE_NICHE_LABELS[option] : "Todos"}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          {members.length > 0 ? (
+            <ul className="grid sm:grid-cols-2 sm:gap-x-6">
+              {members.map((member) => (
+                <li key={member.userId} className="min-w-0">
+                  <MemberRow member={member} showHandle />
+                </li>
+              ))}
+            </ul>
+          ) : !isEmpty || !query ? (
+            <p className="text-muted-foreground">Ninguém dessa área ainda.</p>
+          ) : null}
+          {hasMorePeople ? (
+            <Button variant="secondary" className="h-11" asChild>
+              <Link
+                href={exploreHref({
+                  ...shared,
+                  nicho: niche,
+                  ver: "pessoas",
+                  pagina: onlyPeople ? page + 1 : undefined,
+                })}
+              >
+                {onlyPeople ? "Ver mais pessoas" : "Ver todo mundo"}
+              </Link>
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+
+      {postViews.length > 0 ? (
+        <section aria-labelledby="explore-posts">
+          <h2
+            id="explore-posts"
+            className="border-b pb-3 text-lg font-extrabold"
+          >
+            Posts
+          </h2>
+          {postViews.map((post) => (
             <PostCard
               key={post.id}
               post={post}
-              viewerUserId={session.user.id}
-              viewerIsAdmin={session.user.role === "admin"}
+              viewerUserId={user.id}
+              viewerIsAdmin={user.role === "admin"}
             />
           ))}
-        </div>
-      )}
+        </section>
+      ) : null}
+
+      {isEmpty && query ? (
+        <EmptyState
+          mascot="pauta"
+          mood="searching"
+          title="Nada com esse nome."
+          text="Tenta uma palavra só ou olha os tópicos."
+        >
+          <Button variant="secondary" size="lg" asChild>
+            <Link href="/busca">Ver os tópicos</Link>
+          </Button>
+        </EmptyState>
+      ) : null}
     </div>
   );
 }

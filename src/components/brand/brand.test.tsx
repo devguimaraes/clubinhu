@@ -1,7 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { EYE_MOODS, Eyes, Logo, Mascot, MemberCard } from ".";
+import {
+  cardColorOf,
+  EYE_MOODS,
+  Eyes,
+  Logo,
+  Mascot,
+  MemberCard,
+  MemberCardBack,
+} from ".";
 import { pickEyesAvatar } from "./eyes-avatar";
+import { CARD_THEMES, cardNameSize } from "./member-card";
 
 describe("brand components", () => {
   it("keeps SVG ids unique and every reference resolvable on one page", () => {
@@ -13,6 +22,7 @@ describe("brand components", () => {
         ))}
         <MemberCard />
         <MemberCard />
+        <MemberCardBack color="ink" />
       </>
     );
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
@@ -41,5 +51,31 @@ describe("brand components", () => {
       })
     );
     expect(looks.size).toBe(16);
+  });
+
+  it("gives the member card the color of the member avatar", () => {
+    const colors = Array.from({ length: 200 }, (_, i) =>
+      cardColorOf(`member${i}`)
+    );
+    expect(new Set(colors)).toEqual(new Set(Object.keys(CARD_THEMES)));
+    expect(pickEyesAvatar("ritanunes").background).toBe(
+      `bg-brand-${cardColorOf("ritanunes")}`
+    );
+  });
+
+  it("shrinks long names and never goes below a readable size", () => {
+    expect(cardNameSize("Teo")).toBe(54);
+    expect(cardNameSize("Maria Eduarda Vasconcelos")).toBeLessThan(
+      cardNameSize("Rita Nunes")
+    );
+    expect(cardNameSize("a".repeat(80))).toBe(20);
+  });
+
+  it("shows the verified seal only on a stamped card", () => {
+    const label = 'aria-label="Membro verificado"';
+    expect(renderToStaticMarkup(<MemberCard />)).toContain(label);
+    expect(renderToStaticMarkup(<MemberCard stamped={false} />)).not.toContain(
+      label
+    );
   });
 });

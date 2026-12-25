@@ -20,7 +20,7 @@ import {
   Share,
 } from "lucide-react";
 import { setPostExternalShareAction } from "@/app/(club)/actions";
-import { Eyes, EyesLoader } from "@/components/brand";
+import { cardColorOf, Eyes, EyesLoader } from "@/components/brand";
 import { GifPicker } from "@/components/club/gif-picker";
 import type { SelectedGiphyGif } from "@/components/club/media-upload-helper";
 import { useToast } from "@/components/club/toast";
@@ -49,7 +49,13 @@ const COPIED_MS = 2_200;
 
 export type ShareSubject =
   | { kind: "post"; post: ClientPostView; isOwn: boolean }
-  | { kind: "member"; name: string; handle: string };
+  | {
+      kind: "member";
+      name: string;
+      handle: string;
+      niche?: string;
+      since?: string;
+    };
 
 type VideoState =
   | { step: "idle" }
@@ -69,7 +75,7 @@ function describe(subject: ShareSubject, allowText: boolean): CardContent {
       name: subject.name,
       detail: `@${subject.handle}`,
       avatarSeed: subject.handle,
-      handle: subject.handle,
+      member: subject,
     };
   }
   const { post } = subject;
@@ -140,7 +146,14 @@ export function ShareSheet({
 
   const styles = subject.kind === "post" ? POST_STYLES : MEMBER_STYLES;
   const [styleIndex, setStyleIndex] = useState(0);
-  const [colorIndex, setColorIndex] = useState(0);
+  // A carteirinha ja abre na cor de quem e dona dela.
+  const [colorIndex, setColorIndex] = useState(() =>
+    subject.kind === "member"
+      ? CARD_COLORS.findIndex(
+          (item) => item.background === cardColorOf(subject.handle)
+        )
+      : 0
+  );
   const [media, setMedia] = useState<CardMedia | null>(null);
   const [isLoadingMedia, setIsLoadingMedia] = useState(false);
   const [showGifs, setShowGifs] = useState(false);
@@ -436,7 +449,9 @@ export function ShareSheet({
 
           <div
             role="group"
-            aria-label="Cor do card"
+            aria-label={
+              subject.kind === "post" ? "Cor do card" : "Cor da carteirinha"
+            }
             className="flex justify-center gap-1"
           >
             {CARD_COLORS.map((item, index) => (

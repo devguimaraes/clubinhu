@@ -11,9 +11,10 @@ O nome público da marca é **O Grupinho**. É o nome que `Visitor` e `Member` v
 | Cores, cantos e fontes | `src/app/globals.css` |
 | Componentes base (`shadcn/ui`) | `src/components/ui/` |
 | Logo, olhos, mascotes, carteirinha e avatar padrão | `src/components/brand/` |
-| Landing | `src/app/(landing)/` |
+| Landing | `src/app/(landing)/` e `src/components/landing/` |
 | Logos de terceiros | `public/logos/` |
 | Imagem de compartilhamento do site | `public/og.png` |
+| Licenças de peças adaptadas | `THIRD_PARTY_NOTICES.md` |
 
 ## Cores
 
@@ -31,7 +32,6 @@ Os tópicos do Explorar usam um fundo por posição (`topicTint`): céu, amarelo
 - `font-heading` (Gabarito): títulos. `h1`, `h2`, `h3` e `CardTitle` já usam.
 - `font-sans` (Schibsted Grotesk): todo o resto.
 - `font-mono` (Geist Mono): códigos e números tabulares.
-- `font-handwriting` (Caveat): só na carteirinha.
 
 ## Olhos
 
@@ -51,6 +51,39 @@ Os dois "o" do logo são os olhos do Pauta. Cada expressão tem um significado n
 
 Os olhos reforçam o estado, não o substituem: sempre há um texto junto. O movimento para quando a pessoa pede menos animação no sistema.
 
+## Carteirinha
+
+É o objeto mais importante da marca: vertical, holográfica e feita para mostrar.
+
+- `MemberCard` é a frente, `MemberCardBack` é o verso e `TiltCard` dá a inclinação, a luz e o giro. As medidas ficam em `CARD` e valem também para o vídeo de compartilhar (`src/components/share/member-card-art.ts`).
+- São quatro cores, iguais nos dois temas. Cada `Member` tem a cor do seu avatar padrão (`cardColorOf`), então o mesmo arroba sempre dá a mesma cor.
+- Sem foto, os olhos gigantes ocupam o lugar dela. No verso, eles dormem.
+- `VerifiedSeal` quer dizer que o e-mail foi confirmado. Como todo `Member` confirma o e-mail, o selo fica só na carteirinha: ao lado de cada nome na timeline ele não diria nada.
+- Enquanto a pessoa preenche o cadastro, a carteirinha fica sem selo (`stamped={false}`). O selo bate no fim.
+- `CardStage` é o palco: a cor que contrasta (`CARD_STAGES`) e os anéis saindo de trás. Vale no perfil e no vídeo.
+- Use `alive` só dentro de `TiltCard`, e no máximo uma por tela.
+
+## Fundos
+
+- `.rings`: anéis que saem de um ponto, a mesma onda da carteirinha. O centro vem de `--rings-at` e a cor de `--rings-color`. Vai em tela de marca, nunca atrás de texto corrido do clube.
+- `EyeField`: plateia de olhos em canvas que encara o ponteiro. É o fecho da landing, uma vez só. Para fora da tela e com menos movimento, fica parada.
+
+## Movimento na landing
+
+O movimento é preso à rolagem com CSS (`animation-timeline: view()`), sem biblioteca. Navegador sem suporte e quem pede menos movimento veem tudo no lugar final.
+
+| Classe | O que faz |
+| --- | --- |
+| `.scroll-settle` | O painel sobe e assenta reto |
+| `.scroll-drop` | O item cai no lugar |
+| `.light-words` | A frase acende palavra por palavra |
+| `.fan-card` | As carteirinhas abrem em leque |
+| `.strip` | As frases do ofício andam, uma linha para cada lado |
+
+Dentro de um elemento animado, corte com `overflow-clip`. `overflow-hidden` vira a rolagem de referência e para a animação.
+
+O que ainda não está no ar leva etiqueta ("Em breve") no painel. Ao lançar, tire a etiqueta em `src/components/landing/features.tsx`.
+
 ## Microinterações
 
 As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por menos movimento.
@@ -62,10 +95,12 @@ As classes ficam em `src/app/globals.css`. Todas respeitam a preferência por me
 | Novo comentário | Entra na posição e fica destacado | 2,4 s |
 | Compartilhar | Card animado de 6 s em 9:16; só o card escolhido se mexe | loop |
 | Salvar post | O marcador dá um pulo e preenche. Aviso "Salvo no seu perfil." | 450 ms |
-| Aviso novo | Com a aba aberta, o app confere a cada minuto e mostra "Você tem 1 aviso novo." | 4 s |
+| Aviso novo | Com a aba aberta, o app confere a cada minuto e mostra "Você tem 1 aviso novo.". O sino balança e o contador pula | 4 s, sino 900 ms |
 | Reagir na live | Olhos felizes ou apaixonados sobem ao lado do chat, para todo mundo na sala | 1,8 s |
 | Carteirinha no convite | Cai na tela e assenta torta | 750 ms |
-| Carimbo | Desce grande e bate na carteirinha | 450 ms |
+| Selo | Desce grande e bate na carteirinha | 450 ms |
+| Carteirinha | Segue o ponteiro, o dedo ou, no Android, a mão. Um toque vira para o verso | enquanto toca |
+| Botão | Afunda um pouco ao apertar | 150 ms |
 | Recolher respostas | O trilho fecha com a altura do conteúdo | 260 ms |
 
 A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
@@ -87,11 +122,11 @@ O código fica em `src/components/share/`. A prévia e o vídeo usam o mesmo des
 | O Pauta entrega | O balão chega e o Pauta balança com o envelope |
 | Os olhos reparam | Os olhos varrem a tela e piscam |
 | Com a sua foto ou GIF | A mídia escolhida na hora por quem compartilha |
-| Carteirinha | O Pauta segura e o carimbo bate |
+| Carteirinha | Começa pelo verso, gira, o selo bate, o Pauta espia e ela vira de novo |
 
 - 1080 × 1920, 30 quadros por segundo, MP4 em H.264, gravado no aparelho. Se o navegador não grava, sai uma imagem e a tela avisa.
 - Texto e autor ficam fora das faixas que o Instagram cobre (240 px em cima, 320 px embaixo).
-- Quatro cores: Tomate, Azul, Nanquim e Amarelo.
+- Quatro cores: Tomate, Azul, Nanquim e Amarelo. Na carteirinha, a cor escolhida é a dela e o fundo contrasta.
 - O autor aparece com nome e olhos. A foto do perfil nunca vai para o card.
 
 ## Mascotes

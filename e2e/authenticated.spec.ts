@@ -47,7 +47,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     // 0. Visitante sem convite entra na lista de espera
     const waitingEmail = `espera.${uniqueSuffix}@clubinhu.test`;
     await page.goto("/");
-    await page.getByRole("link", { name: "Quero um convite" }).click();
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: "Quero um convite" })
+      .click();
     await page.getByLabel("Nome", { exact: true }).fill("Joana Espera");
     await page.getByRole("textbox", { name: "E-mail" }).fill(waitingEmail);
     await page.getByRole("checkbox", { name: /Pode guardar meu nome/ }).check();
@@ -294,18 +297,22 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(page.getByText(`@${handle}`)).toBeVisible();
     await page.goto(`/membros/${handle}`);
     await expect(
-      page.getByRole("definition").filter({ hasText: "Marina Strategist" })
+      page.getByRole("main").getByText("Marina Strategist", { exact: true }).first()
     ).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-perfil.png"),
       fullPage: true,
     });
 
+    const flip = page.getByRole("button", { name: "Virar a carteirinha" });
+    await flip.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+
     await page.getByRole("button", { name: "Mostrar carteirinha" }).click();
     await expect(
       page
         .getByRole("dialog", { name: "Mostrar carteirinha" })
-        .getByRole("button", { name: "O Pauta segura a carteirinha" })
+        .getByRole("button", { name: "A carteirinha gira e carimba" })
     ).toBeVisible();
     await page.keyboard.press("Escape");
 

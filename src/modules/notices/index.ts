@@ -31,6 +31,14 @@ export type Notice = NoticeBase &
         toComment: boolean;
       }
     | {
+        kind: "mention";
+        actor: NoticeActor;
+        postId: string;
+        /** Nulo quando a mencao esta no proprio Post. */
+        commentId: string | null;
+        excerpt: string;
+      }
+    | {
         kind: "like";
         /** Quem curtiu por ultimo primeiro. */
         actors: NoticeActor[];
@@ -56,6 +64,18 @@ interface ReplyRow {
   body: string;
   created_at: number;
   to_comment: number;
+  author_id: string;
+  name: string | null;
+  handle: string | null;
+  avatar: string | null;
+}
+
+interface MentionRow {
+  id: string;
+  post_id: string;
+  comment_id: string | null;
+  body: string;
+  created_at: number;
   author_id: string;
   name: string | null;
   handle: string | null;
@@ -92,7 +112,7 @@ const actorOf = (
 
 /**
  * Os avisos nao tem tabela propria: saem do que ja existe (comentarios,
- * curtidas e lives). Assim, apagou o comentario, o aviso some junto.
+ * mencoes, curtidas e lives). Assim, apagou o comentario, o aviso some junto.
  */
 export async function listNotices(
   db: Database,
@@ -104,7 +124,7 @@ export async function listNotices(
     .where(eq(profiles.userId, userId))
     .limit(1);
 
-  const [replies, likes, lives] = await Promise.all([
+  const [replies, mentions, likes, lives] = await Promise.all([
     db.all<ReplyRow>(sql`
       SELECT r.*, pr.display_name AS name, pr.handle AS handle, pr.avatar_media_id AS avatar
       FROM (
@@ -124,6 +144,24 @@ export async function listNotices(
       LEFT JOIN profiles pr ON pr.user_id = r.author_id
       WHERE ${notSuspended("r.author_id")}
       ORDER BY r.created_at DESC, r.id DESC
+      LIMIT ${MAX_NOTICES}
+    `),
+    db.all<MentionRow>(sql`
+      SELECT m.id, m.post_id, m.comment_id, m.created_at,
+        CASE WHEN c.id IS NULL THEN p.body ELSE c.body END AS body,
+        a.user_id AS author_id, a.display_name AS name, a.handle, a.avatar_media_id AS avatar
+      FROM mentions m
+      JOIN posts p ON p.id = m.post_id AND p.deleted_at IS NULL
+      LEFT JOIN comments c ON c.id = m.comment_id
+      LEFT JOIN comments parent ON parent.id = c.parent_comment_id
+      JOIN profiles a
+        ON a.user_id = CASE WHEN m.comment_id IS NULL THEN p.author_id ELSE c.author_id END
+      WHERE m.user_id = ${userId} AND a.user_id <> ${userId}
+        AND c.deleted_at IS NULL
+        -- Resposta para a pessoa ja gera aviso: nao avisa duas vezes.
+        AND (c.id IS NULL OR coalesce(parent.author_id, CASE WHEN c.parent_comment_id IS NULL THEN p.author_id END, '') <> ${userId})
+        AND ${notSuspended("a.user_id")}
+      ORDER BY m.created_at DESC, m.id DESC
       LIMIT ${MAX_NOTICES}
     `),
     db.all<LikeRow>(sql`
@@ -206,6 +244,14 @@ export async function listNotices(
       commentId: row.id,
       excerpt: row.body,
       toComment: Number(row.to_comment) === 1,
+    })),
+    ...mentions.map((row) => ({
+      ...base(`mention:${row.id}`, Number(row.created_at)),
+      kind: "mention" as const,
+      actor: actorOf(row.author_id, row),
+      postId: row.post_id,
+      commentId: row.comment_id,
+      excerpt: row.body,
     })),
     ...likeNotices.values(),
     ...lives.map((row) => ({

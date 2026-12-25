@@ -79,12 +79,21 @@ pnpm db:generate --name=descricao_curta
 ```bash
 # Local (Wrangler / Miniflare)
 pnpm db:migrate:local
-
-# Remoto (produção)
-pnpm db:migrate:remote
 ```
 
-Aplique as migrations remotas **antes** do deploy. A `0003_external_share_waitlist` adiciona uma coluna em `posts` que a timeline lê: sem ela, o feed quebra. A `0004_saved_notices_lives` cria salvos, lives e a marca de avisos vistos: sem ela, o clube inteiro quebra.
+Em produção **não precisa rodar nada**: o deploy da `main` aplica as migrations pendentes antes de publicar a versão nova. Se uma falhar, o deploy para e a versão que está no ar continua.
+
+Por alguns segundos, a versão antiga roda com o banco novo. Por isso, migration só **acrescenta** (tabela, coluna, índice). Para apagar ou renomear algo:
+
+1. Publique uma versão que não usa mais a tabela ou coluna.
+2. Em outra release, crie a migration que apaga. É o padrão *expand and contract*.
+
+### Voltar o banco no tempo
+O resumo de cada deploy no GitHub Actions traz o ponto de retorno de antes das migrations. O D1 guarda 7 dias no plano gratuito e 30 no pago. Restaurar **apaga o que os membros fizeram depois daquele ponto**, então prefira corrigir com uma migration nova:
+
+```bash
+pnpm exec wrangler d1 time-travel restore clubinhu-db --bookmark=PONTO_DE_RETORNO
+```
 
 ### Seed inicial idempotente (6 `Topic`s)
 O arquivo [drizzle/seeds/seed.sql](../drizzle/seeds/seed.sql) fica propositalmente fora da raiz `drizzle/` para não ser confundido com migration pelo Wrangler:
@@ -114,12 +123,12 @@ pnpm admin:promote -- --email seu@email.com --remote
 ## 6. CI/CD (GitHub Actions)
 
 O workflow [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) segue o modelo GitFlow:
-- **PRs para `develop` ou `main` e push na `develop`:** executa `typecheck`, `lint`, `test` e `build:cf`.
-- **Push na `main` (ou `workflow_dispatch`):** executa todos os checks e, se todos passarem, publica com `pnpm exec wrangler deploy`.
+- **PRs para `develop` ou `main` e push na `develop`:** executa `typecheck`, `lint`, `test`, migrations em um banco descartável e `build:cf`.
+- **Push na `main` (ou `workflow_dispatch` na `main`):** executa todos os checks e, se todos passarem, registra o ponto de retorno do banco, aplica as migrations pendentes e publica com `pnpm exec wrangler deploy`. Rodar o workflow à mão em outra branch só executa os checks.
 
 Secrets necessários no repositório GitHub (**Settings -> Secrets and variables -> Actions**):
 - `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers* restrito à conta)
+- `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers* restrito à conta, mais a permissão **Account > D1 > Edit**, usada nas migrations)
 
 ---
 

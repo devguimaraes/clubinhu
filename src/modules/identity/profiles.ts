@@ -372,6 +372,56 @@ export async function getProfileByHandle(
   return row ?? null;
 }
 
+const MAX_SUGGESTIONS = 5;
+
+export interface MemberSuggestion {
+  userId: string;
+  handle: string;
+  displayName: string;
+  avatarMediaId: string | null;
+}
+
+/** Quem combina com o que ja foi digitado depois do @. */
+export async function suggestMembers(
+  db: Database,
+  viewerUserId: string,
+  query: string
+): Promise<MemberSuggestion[]> {
+  const prefix = `${escapeLikePattern(query.toLowerCase())}%`;
+  const handleMatches = sql`${profiles.handle} LIKE ${prefix} ESCAPE '\\'`;
+  return db
+    .select({
+      userId: profiles.userId,
+      handle: profiles.handle,
+      displayName: profiles.displayName,
+      avatarMediaId: profiles.avatarMediaId,
+    })
+    .from(profiles)
+    .where(
+      and(
+        ne(profiles.userId, viewerUserId),
+        or(
+          handleMatches,
+          sql`lower(${profiles.displayName}) LIKE ${prefix} ESCAPE '\\'`,
+          sql`lower(${profiles.displayName}) LIKE ${`% ${prefix}`} ESCAPE '\\'`
+        ),
+        notExists(
+          db
+            .select({ id: suspensions.id })
+            .from(suspensions)
+            .where(
+              and(
+                eq(suspensions.userId, profiles.userId),
+                eq(suspensions.active, true)
+              )
+            )
+        )
+      )
+    )
+    .orderBy(desc(handleMatches), asc(profiles.displayName), asc(profiles.handle))
+    .limit(MAX_SUGGESTIONS);
+}
+
 export async function searchDirectory(
   db: Database,
   rawParams: DirectorySearchParams = {}

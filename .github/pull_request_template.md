@@ -14,7 +14,7 @@ Closes #
 
 ## Impacto em banco e segurança
 
-- [ ] Inclui nova migration em `drizzle/` (lembrar de rodar `pnpm db:migrate:remote` na release)
+- [ ] Inclui nova migration em `drizzle/` (o deploy da `main` aplica sozinho; ela só acrescenta, não apaga nem renomeia)
 - [ ] Altera variáveis de ambiente ou secrets (documentar em `.env.example`, `.dev.vars.example` e `docs/OPERATIONS.md`)
 - [ ] Altera auth, permissões, dados de usuário ou contrato de API
 

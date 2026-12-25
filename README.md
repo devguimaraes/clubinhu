@@ -119,7 +119,7 @@ pnpm admin:promote -- --email seu@email.com --local --verify-email
 | `pnpm test:e2e` | Executa testes E2E Playwright (desktop e mobile) contra `wrangler dev --local` |
 | `pnpm db:generate` | Gera nova migration SQL a partir de `src/db/schema/` |
 | `pnpm db:migrate:local` | Aplica migrations pendentes no D1 local |
-| `pnpm db:migrate:remote` | Aplica migrations pendentes no D1 remoto (produção) |
+| `pnpm db:migrate:remote` | Aplica migrations pendentes no D1 remoto (o deploy da `main` já faz isso) |
 | `pnpm db:seed:local` | Executa seed idempotente dos 6 `Topic`s iniciais no D1 local |
 | `pnpm db:seed:remote` | Executa seed idempotente no D1 remoto |
 | `pnpm admin:invite` | Gera `Invitation` via CLI (`--local` padrão ou `--remote`) |
@@ -131,7 +131,7 @@ pnpm admin:promote -- --email seu@email.com --local --verify-email
 ## Fluxo de trabalho (GitFlow)
 
 O repositório segue **GitFlow** simplificado:
-- `main`: branch de produção. Todo push/merge em `main` executa CI completo e faz deploy automático no Cloudflare Workers.
+- `main`: branch de produção. Todo push/merge em `main` executa CI completo, aplica as migrations e faz deploy automático no Cloudflare Workers.
 - `develop`: branch de integração do desenvolvimento contínuo. Todo push/PR em `develop` executa os gates de qualidade sem publicar em produção.
 - `feat/*`, `fix/*`, `chore/*`, `docs/*`: branches de trabalho criadas a partir de `develop` e integradas via Pull Request.
 

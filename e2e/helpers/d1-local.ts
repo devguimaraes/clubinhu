@@ -126,35 +126,76 @@ export function seedLocalOpenReport(params: {
   });
 }
 
-/** Resposta de outro membro, para gerar um aviso. */
+function insertMember(db: DatabaseSync, name: string): { id: string; handle: string } {
+  const id = randomUUID();
+  const suffix = id.slice(0, 8);
+  const handle = `${name.split(" ")[0]!.toLowerCase()}_${suffix}`;
+  const now = Date.now();
+  db.prepare(
+    `INSERT INTO users (id, name, email, email_verified, role, created_at, updated_at)
+     VALUES (?, ?, ?, 1, 'member', ?, ?)`
+  ).run(id, name, `${handle}@clubinhu.test`, now, now);
+  db.prepare(
+    `INSERT INTO profiles (user_id, handle, display_name, bio, niche, created_at, updated_at)
+     VALUES (?, ?, ?, '', 'creator', ?, ?)`
+  ).run(id, handle, name, now, now);
+  return { id, handle };
+}
+
+/** Cria um membro e devolve o @ dele. */
+export function seedLocalMember(name: string): string {
+  return withLocalDb((db) => insertMember(db, name).handle);
+}
+
+/** Resposta de outro membro e um post dele com mencao, para gerar avisos. */
 export function seedLocalReply(params: {
   postBodySnippet: string;
   body: string;
+  mentionHandle: string;
 }): void {
   withLocalDb((db) => {
     const post = db
       .prepare(
-        `SELECT id FROM posts WHERE deleted_at IS NULL AND body LIKE ? ORDER BY created_at DESC LIMIT 1`
+        `SELECT id, topic_id FROM posts WHERE deleted_at IS NULL AND body LIKE ? ORDER BY created_at DESC LIMIT 1`
       )
-      .get(`%${params.postBodySnippet}%`) as { id: string } | undefined;
-    if (!post?.id) {
-      throw new Error("Could not find target post for E2E reply");
+      .get(`%${params.postBodySnippet}%`) as
+      | { id: string; topic_id: string }
+      | undefined;
+    const target = db
+      .prepare(`SELECT user_id FROM profiles WHERE handle = ?`)
+      .get(params.mentionHandle) as { user_id: string } | undefined;
+    if (!post?.id || !target) {
+      throw new Error("Could not find target post or member for E2E reply");
     }
 
-    const userId = randomUUID();
-    const suffix = userId.slice(0, 8);
+    const author = insertMember(db, "Teo Prado");
     const now = Date.now();
-    db.prepare(
-      `INSERT INTO users (id, name, email, email_verified, role, created_at, updated_at)
-       VALUES (?, 'Teo Prado', ?, 1, 'member', ?, ?)`
-    ).run(userId, `teo.${suffix}@clubinhu.test`, now, now);
-    db.prepare(
-      `INSERT INTO profiles (user_id, handle, display_name, bio, niche, created_at, updated_at)
-       VALUES (?, ?, 'Teo Prado', '', 'creator', ?, ?)`
-    ).run(userId, `teo_${suffix}`, now, now);
     db.prepare(
       `INSERT INTO comments (id, post_id, author_id, parent_comment_id, root_comment_id, depth, body, created_at, updated_at)
        VALUES (?, ?, ?, NULL, NULL, 0, ?, ?, ?)`
-    ).run(randomUUID(), post.id, userId, params.body, now, now);
+    ).run(randomUUID(), post.id, author.id, params.body, now, now);
+
+    const mentionPostId = randomUUID();
+    db.prepare(
+      `INSERT INTO posts (id, author_id, topic_id, body, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(
+      mentionPostId,
+      author.id,
+      post.topic_id,
+      `Vem ver, @${params.mentionHandle}`,
+      now,
+      now
+    );
+    db.prepare(
+      `INSERT INTO mentions (id, user_id, post_id, comment_id, handle, created_at)
+       VALUES (?, ?, ?, NULL, ?, ?)`
+    ).run(
+      `${mentionPostId}:${target.user_id}`,
+      target.user_id,
+      mentionPostId,
+      params.mentionHandle,
+      now
+    );
   });
 }

@@ -84,7 +84,7 @@ pnpm db:migrate:local
 pnpm db:migrate:remote
 ```
 
-Aplique as migrations remotas **antes** do deploy. A `0003_external_share_waitlist` adiciona uma coluna em `posts` que a timeline lê: sem ela, o feed quebra. A `0004_saved_notices_lives` cria salvos, lives e a marca de avisos vistos: sem ela, o clube inteiro quebra.
+Aplique as migrations remotas **antes** do deploy. A `0003_external_share_waitlist` adiciona uma coluna em `posts` que a timeline lê: sem ela, o feed quebra. A `0004_saved_notices_lives` cria salvos, lives e a marca de avisos vistos: sem ela, o clube inteiro quebra. A `0005_mentions` cria as menções, que a timeline e os avisos leem: sem ela, o clube também quebra.
 
 ### Seed inicial idempotente (6 `Topic`s)
 O arquivo [drizzle/seeds/seed.sql](../drizzle/seeds/seed.sql) fica propositalmente fora da raiz `drizzle/` para não ser confundido com migration pelo Wrangler:

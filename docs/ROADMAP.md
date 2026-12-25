@@ -133,7 +133,7 @@ flowchart LR
 | --- | --- | --- |
 | 1 | **Cadastro aberto (`open`)** | Ativar `ACCESS_MODE=open` permitindo cadastro direto sem `Invitation`, mantendo verificação de e-mail e moderação |
 | 2 | **Vitrine / Ranking** | Membros publicam projetos, serviços ou portfólios com status e voto único por `Member` |
-| 3 | **Notificações** | Avisos no app e e-mail de live começando já existem. Faltam menções e e-mail configurável |
+| 3 | **Notificações** | Avisos no app, menções com `@` e e-mail de live começando já existem. Falta e-mail configurável |
 | 4 | **Moderação avançada** | Papel `Moderator` separado de `Admin` e trilha de auditoria das remoções e suspensões |
 | 5 | **Eventos e Analytics** | Agenda de encontros com RSVP e painel interno de métricas direto do D1 |
 | 6 | **Monetização (opcional)** | Caso o clube passe a cobrar no futuro, reativar o desenho de billing desacoplado ([ADR-0003](./adr/0003-decoupled-payment-gateway-abacatepay.md)) |

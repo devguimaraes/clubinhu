@@ -14,7 +14,6 @@ import { createPostAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { UPLOAD_LIMITS } from "@/db/constants";
 import { useDraft } from "@/lib/draft";
 import { GifPicker } from "./gif-picker";
@@ -23,6 +22,7 @@ import {
   type SelectedGiphyGif,
   uploadImageToR2,
 } from "./media-upload-helper";
+import { MentionTextarea } from "./mention-textarea";
 
 export interface ComposerTopicOption {
   id: string;
@@ -176,11 +176,11 @@ export function PostComposer({
         </Alert>
       ) : null}
 
-      <Textarea
+      <MentionTextarea
         aria-label="Texto do post"
         placeholder="Conta pra gente. Fica entre nós."
         value={body}
-        onChange={(event) => setBody(event.target.value)}
+        onValueChange={setBody}
         maxLength={5000}
         rows={4}
         autoFocus

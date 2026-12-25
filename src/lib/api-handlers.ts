@@ -7,6 +7,7 @@ import {
   withPrivateNoStore,
 } from "@/lib/api-response";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
+import { resolveAvatarUrls } from "@/lib/presentation";
 import { createD1RateLimiter } from "@/lib/rate-limit";
 import type { RuntimeContext } from "@/lib/runtime";
 import { countNewPostsSince, topicSlugSchema } from "@/modules/community";
@@ -15,6 +16,7 @@ import {
   invitationCodeSchema,
   requireMember,
   requireUser,
+  suggestMembers,
   type SessionResolver,
   validatePublicInvitation,
 } from "@/modules/identity";
@@ -48,6 +50,8 @@ const gifSearchQuerySchema = z.object({
     .max(500, "O offset máximo é 500.")
     .default(0),
 });
+
+const memberSuggestionsQuerySchema = z.string().trim().min(1).max(30);
 
 const noticesSeenSchema = z.object({
   until: z.number().int().positive().max(MAX_TIMESTAMP_MS),
@@ -244,6 +248,46 @@ export async function handleFeedUpdatesGet(
     return jsonNoStore({
       count,
       checkedAt: Date.now(),
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** Sugestoes enquanto a pessoa digita um @. */
+export async function handleMemberSuggestionsGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db" | "mediaStorage"> & {
+    auth: SessionResolver;
+  }
+): Promise<Response> {
+  try {
+    const { user } = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    const parsed = memberSuggestionsQuerySchema.safeParse(
+      new URL(request.url).searchParams.get("q")
+    );
+    if (!parsed.success) {
+      return jsonNoStore(
+        { error: "INVALID_INPUT", message: "Dados inválidos." },
+        { status: 400 }
+      );
+    }
+    const members = await suggestMembers(runtime.db, user.id, parsed.data);
+    const avatars = await resolveAvatarUrls(
+      runtime,
+      members.map((member) => member.avatarMediaId)
+    );
+    return jsonNoStore({
+      members: members.map(({ userId, handle, displayName, avatarMediaId }) => ({
+        userId,
+        handle,
+        displayName,
+        avatarUrl: avatarMediaId ? (avatars.get(avatarMediaId) ?? null) : null,
+      })),
     });
   } catch (error) {
     return handleApiError(error);

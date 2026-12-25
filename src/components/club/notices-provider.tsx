@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -12,8 +13,10 @@ import {
   useState,
 } from "react";
 import { Bell } from "lucide-react";
+import { useToast } from "./toast";
 
 const REFRESH_AFTER_MS = 30_000;
+const POLL_MS = 60_000;
 
 interface NoticesState {
   count: number;
@@ -38,32 +41,69 @@ export function NoticesProvider({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const showToast = useToast();
   const [count, setCount] = useState(initialCount);
+  const countRef = useRef(initialCount);
   const checkedAtRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const now = Date.now();
-    if (checkedAtRef.current === null) {
-      checkedAtRef.current = now;
-      return;
-    }
-    if (pathname === "/avisos" || now - checkedAtRef.current < REFRESH_AFTER_MS) {
-      return;
-    }
-    checkedAtRef.current = now;
-    const controller = new AbortController();
-    fetch("/api/avisos", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (response.ok) {
-          const payload = (await response.json()) as { count: number };
-          setCount(payload.count);
-        }
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [pathname]);
+  const update = useCallback((next: number) => {
+    countRef.current = next;
+    setCount(next);
+  }, []);
+  const clear = useCallback(() => update(0), [update]);
 
-  const value = useMemo(() => ({ count, clear: () => setCount(0) }), [count]);
+  // Confere ao navegar, ao voltar para a aba e a cada minuto com ela visivel.
+  useEffect(() => {
+    checkedAtRef.current ??= Date.now();
+    if (pathname === "/avisos") {
+      return;
+    }
+    const controller = new AbortController();
+
+    async function check() {
+      const now = Date.now();
+      if (
+        document.visibilityState !== "visible" ||
+        now - (checkedAtRef.current ?? 0) < REFRESH_AFTER_MS
+      ) {
+        return;
+      }
+      checkedAtRef.current = now;
+      try {
+        const response = await fetch("/api/avisos", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          return;
+        }
+        const payload = (await response.json()) as { count: number };
+        if (payload.count > countRef.current) {
+          showToast(
+            payload.count === 1
+              ? "Você tem 1 aviso novo."
+              : `Você tem ${payload.count} avisos novos.`,
+            "awake"
+          );
+        }
+        update(payload.count);
+      } catch {
+        // Sem conexao: tenta de novo na proxima vez.
+      }
+    }
+
+    const onVisible = () => void check();
+    void check();
+    const timer = window.setInterval(onVisible, POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [pathname, showToast, update]);
+
+  const value = useMemo(() => ({ count, clear }), [count, clear]);
   return <NoticesContext value={value}>{children}</NoticesContext>;
 }
 

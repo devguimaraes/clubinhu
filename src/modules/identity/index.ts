@@ -28,6 +28,7 @@ export {
 export {
   directorySearchSchema,
   getProfileByHandle,
+  suggestMembers,
   getProfileByUserId,
   isHandleAvailable,
   handleSchema,

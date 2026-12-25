@@ -20,7 +20,6 @@ import {
 import { createCommentAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { useDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { GifPicker } from "./gif-picker";
@@ -29,6 +28,7 @@ import {
   type SelectedGiphyGif,
   uploadImageToR2,
 } from "./media-upload-helper";
+import { MentionTextarea } from "./mention-textarea";
 
 export interface ReplyTarget {
   id: string;
@@ -212,10 +212,11 @@ export function CommentComposer({
       ) : null}
 
       <div className="flex items-end gap-0.5">
-        <Textarea
+        <MentionTextarea
+          listClassName="absolute inset-x-4 bottom-full mb-2 sm:inset-x-0"
           ref={textareaRef}
           value={body}
-          onChange={(event) => setBody(event.target.value)}
+          onValueChange={setBody}
           onKeyDown={(event) => {
             if (event.key === "Escape" && replyTo) {
               onCancelReply();

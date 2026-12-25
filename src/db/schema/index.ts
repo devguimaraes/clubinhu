@@ -3,6 +3,7 @@ export {
   comments,
   likes,
   mediaAssets,
+  mentions,
   postLinkPreviews,
   posts,
   savedPosts,

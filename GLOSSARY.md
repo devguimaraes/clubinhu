@@ -58,8 +58,12 @@ _Avoid_: Reply, Subthread, Note
 `Post` guardado por um `Member` para reler depois. Só quem salvou vê.
 _Avoid_: Favorite, Bookmark, Pin
 
+**Mention**:
+`Member` citado com `@handle` em um `Post` ou `Comment`. Vira link para o `Profile` e gera um `Notice`, menos para quem escreveu e para quem já recebeu aviso daquela mesma resposta. Cada texto avisa até 10 pessoas.
+_Avoid_: Tag, Marcação
+
 **Notice**:
-Aviso para um `Member` sobre resposta, curtida, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
+Aviso para um `Member` sobre resposta, `Mention`, curtida, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
 _Avoid_: Notification, Alert, Inbox
 
 **Report**:

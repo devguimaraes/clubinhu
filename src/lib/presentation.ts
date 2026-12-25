@@ -5,6 +5,7 @@ import type {
   ProfileNiche,
 } from "@/db/constants";
 import { mediaAssets } from "@/db/schema";
+import type { MentionRef } from "@/lib/mentions";
 import type { RuntimeContext } from "@/lib/runtime";
 import {
   CommunityError,
@@ -44,6 +45,7 @@ export interface ClientPostView {
     name: string;
   };
   body: string;
+  mentions: MentionRef[];
   allowExternalShare: boolean;
   pinnedAt: string | null;
   editedAt: string | null;
@@ -66,6 +68,7 @@ export interface ClientCommentNode {
   rootCommentId: string | null;
   depth: number;
   body: string;
+  mentions: MentionRef[];
   isDeleted: boolean;
   editedAt: string | null;
   deletedAt: string | null;
@@ -286,6 +289,7 @@ export async function serializePostsForClient(
       },
       topic: post.topic,
       body: post.body,
+      mentions: post.mentions,
       allowExternalShare: post.allowExternalShare,
       pinnedAt: post.pinnedAt ? post.pinnedAt.toISOString() : null,
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
@@ -343,6 +347,7 @@ function mapCommentNode(
     rootCommentId: node.rootCommentId,
     depth: node.depth,
     body: node.body,
+    mentions: node.mentions,
     isDeleted: node.isDeleted,
     editedAt: node.editedAt ? node.editedAt.toISOString() : null,
     deletedAt: node.deletedAt ? node.deletedAt.toISOString() : null,

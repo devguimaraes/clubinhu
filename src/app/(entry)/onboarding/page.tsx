@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { OnboardingFlow } from "@/components/auth/onboarding-flow";
-import { serializeProfilesForClient } from "@/lib/presentation";
+import { formatMonthYear, serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { hasPinnedPost } from "@/modules/community";
@@ -28,7 +28,11 @@ export default async function OnboardingPage() {
 
   return (
     <OnboardingFlow
-      profile={profile ?? null}
+      profile={
+        profile
+          ? { ...profile, since: formatMonthYear(profile.createdAt) }
+          : null
+      }
       defaultName={isPlaceholderName ? "" : user.name}
       hasPinnedPost={pinned}
     />

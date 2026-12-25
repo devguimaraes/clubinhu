@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
+import { TabLabel } from "@/components/link-pending";
 import { ComposeButton } from "@/components/club/compose-button";
 import { ComposePrompt } from "@/components/club/compose-prompt";
 import { EmptyState } from "@/components/club/empty-state";
@@ -136,7 +137,7 @@ export default async function FeedPage({
           </div>
         ) : null}
         <ComposePrompt />
-        <nav aria-label="Ordem dos posts" className="flex gap-4 text-sm">
+        <nav aria-label="Ordem dos posts" className="glide flex gap-4 text-sm">
           {SORTS.map((option) => (
             <Link
               key={option.value}
@@ -145,9 +146,9 @@ export default async function FeedPage({
                 sort: option.value,
               })}
               aria-current={option.value === sort ? "page" : undefined}
-              className="flex min-h-11 items-center rounded-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:font-bold aria-[current]:text-foreground"
+              className="flex min-h-11 items-center rounded-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:font-bold aria-[current]:text-foreground has-[[data-pending]]:font-bold has-[[data-pending]]:text-foreground"
             >
-              {option.label}
+              <TabLabel>{option.label}</TabLabel>
             </Link>
           ))}
         </nav>

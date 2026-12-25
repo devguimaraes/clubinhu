@@ -9,6 +9,8 @@ import {
   Logo,
   Mascot,
   MemberCard,
+  MemberCardBack,
+  TiltCard,
   type EyeMood,
 } from "@/components/brand";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,6 +36,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Design system",
 };
+
+const CARD_COLORS = ["tomato", "blue", "ink", "yellow"] as const;
 
 const BRAND_COLORS = [
   { name: "Tomate", className: "bg-brand-tomato text-white", use: "Ação principal e convite" },
@@ -122,9 +126,18 @@ export default async function DesignSystemPage() {
       </Section>
 
       <Section title="Carteirinha">
-        <div className="grid items-start gap-6 sm:grid-cols-2">
-          <MemberCard />
-          <MemberCard name="Rita Nunes" handle="ritanunes" className="max-w-64" />
+        <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-4">
+          {CARD_COLORS.map((color) => (
+            <TiltCard key={color} back={<MemberCardBack color={color} />}>
+              <MemberCard
+                color={color}
+                name="Rita Nunes"
+                handle="ritanunes"
+                niche="Social Media"
+                since="dez 2026"
+              />
+            </TiltCard>
+          ))}
         </div>
       </Section>
 

@@ -68,9 +68,19 @@ test.describe("Clubinhu foundation & public flows", () => {
     await expect(
       page.getByRole("link", { name: "Já tenho convite" })
     ).toHaveAttribute("href", "/cadastro");
+    // Hero, barra fixa e fim da pagina levam para a mesma lista.
+    const invites = page.getByRole("link", { name: "Quero um convite" });
+    await expect(invites).toHaveCount(3);
+    for (const invite of await invites.all()) {
+      await expect(invite).toHaveAttribute("href", "#lista");
+    }
+    const demoLike = page.getByRole("button", {
+      name: "Curtir o post de Rita",
+    });
+    await demoLike.click();
     await expect(
-      page.getByRole("link", { name: "Quero um convite" })
-    ).toHaveAttribute("href", "#lista");
+      page.getByRole("table", { name: /comparado com grupo de mensagem/ })
+    ).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(
       await page.evaluate(

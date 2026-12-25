@@ -34,6 +34,9 @@ export interface OnboardingFlowProps {
     displayName: string;
     handle: string;
     avatarUrl: string | null;
+    niche: ProfileNiche;
+    /** Mes e ano da entrada. */
+    since: string;
   } | null;
   defaultName: string;
   hasPinnedPost: boolean;
@@ -65,6 +68,8 @@ export function OnboardingFlow({
         name={profile.displayName}
         handle={profile.handle}
         photoUrl={profile.avatarUrl ?? undefined}
+        niche={PROFILE_NICHE_LABELS[profile.niche]}
+        since={profile.since}
         stamped
         stamping={stamping}
       >
@@ -85,6 +90,8 @@ export function OnboardingFlow({
               kind: "member",
               name: profile.displayName,
               handle: profile.handle,
+              niche: PROFILE_NICHE_LABELS[profile.niche],
+              since: profile.since,
             }}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-white font-semibold outline-none hover:bg-white/15 focus-visible:ring-[3px] focus-visible:ring-white"
           >
@@ -167,6 +174,9 @@ export function OnboardingFlow({
       mood={isPending ? "searching" : "idle"}
       name={name.trim() || undefined}
       handle={handle || undefined}
+      niche={niche ? PROFILE_NICHE_LABELS[niche] : undefined}
+      // A cor dela so aparece na hora do selo.
+      color="blue"
     >
       {step === "name" ? (
         <form

@@ -6,7 +6,7 @@ import {
   joinWaitlistAction,
   type WaitlistFormState,
 } from "@/app/(landing)/actions";
-import { Eyes, MemberCard } from "@/components/brand";
+import { Eyes, MemberCard, TiltCard } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,8 +27,20 @@ export function WaitlistForm() {
 
   return (
     <>
-      <div className="w-full max-w-[31rem] -rotate-3 lg:flex-1">
-        <MemberCard name={name.trim() || undefined} />
+      <div
+        aria-hidden="true"
+        className="flex w-full justify-center lg:flex-1"
+      >
+        <TiltCard className="max-w-64 -rotate-3 lg:max-w-88">
+          <MemberCard
+            name={name.trim() || undefined}
+            color="tomato"
+            mood={isDone ? "happy" : isPending ? "searching" : "idle"}
+            alive
+            stamped={isDone}
+            stamping={isDone}
+          />
+        </TiltCard>
       </div>
 
       <div className="w-full space-y-5 lg:flex-1">

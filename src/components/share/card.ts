@@ -1,8 +1,18 @@
 import { EYE_PATH_RADIUS, EYE_SHAPES, HAPPY_EYE } from "@/components/brand/eyes";
 import { pickEyesAvatar } from "@/components/brand/eyes-avatar";
-import { GUILLOCHE } from "@/components/brand/member-card";
+import { CARD_STAGES } from "@/components/brand/member-card";
+import {
+  clamp01,
+  type Context,
+  drawLine,
+  drawText,
+  easeBack,
+  easeOut,
+  fitText,
+} from "./canvas";
 import type { BrandColor, ShareKit } from "./kit";
 import type { CardMedia } from "./media";
+import { createMemberArt } from "./member-card-art";
 
 /** Formato dos stories. */
 export const CARD_WIDTH = 1080;
@@ -34,7 +44,7 @@ export const POST_STYLES = [
   { id: "gif", label: "Com a sua foto ou GIF" },
 ] as const;
 export const MEMBER_STYLES = [
-  { id: "carteirinha", label: "O Pauta segura a carteirinha" },
+  { id: "carteirinha", label: "A carteirinha gira e carimba" },
 ] as const;
 export type CardStyle =
   | (typeof POST_STYLES)[number]["id"]
@@ -46,10 +56,9 @@ export interface CardContent {
   detail: string;
   /** Sorteia os olhos; nulo quando o autor nao aparece. */
   avatarSeed: string | null;
-  handle?: string;
+  /** So na carteirinha. */
+  member?: { handle: string; niche?: string; since?: string };
 }
-
-type Context = CanvasRenderingContext2D;
 
 export interface ShareCard {
   draw: (context: Context, seconds: number) => void;
@@ -57,122 +66,9 @@ export interface ShareCard {
   stillAt: number;
 }
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-const easeOut = (value: number) => 1 - (1 - clamp01(value)) ** 3;
-/** Passa um pouco do ponto e volta. */
-const easeBack = (value: number) => {
-  const x = clamp01(value) - 1;
-  return 1 + 2.4 * x ** 3 + 1.4 * x ** 2;
-};
 /** Vai e volta sem emenda: o video repete em loop. */
 const sway = (seconds: number, turns: number) =>
   Math.sin((seconds / CARD_SECONDS) * Math.PI * 2 * turns);
-
-interface TextWord {
-  text: string;
-  x: number;
-  line: number;
-}
-interface TextBlock {
-  font: string;
-  lineHeight: number;
-  height: number;
-  words: TextWord[];
-}
-
-function breakLongWord(context: Context, word: string, maxWidth: number) {
-  const parts: string[] = [];
-  let part = "";
-  for (const char of word) {
-    if (part !== "" && context.measureText(part + char).width > maxWidth) {
-      parts.push(part);
-      part = "";
-    }
-    part += char;
-  }
-  return [...parts, part];
-}
-
-/** Maior corpo que cabe na caixa, com a posicao de cada palavra. */
-function fitText(
-  context: Context,
-  text: string,
-  family: string,
-  box: { width: number; height: number; max: number }
-): TextBlock {
-  for (let size = box.max; ; size -= 4) {
-    const font = `800 ${size}px ${family}`;
-    const lineHeight = size * 1.08;
-    const isLast = size <= 36;
-    context.font = font;
-    const space = context.measureText(" ").width;
-    const source = text.split(" ");
-    const isTooWide = source.some(
-      (word) => context.measureText(word).width > box.width
-    );
-    if (isTooWide && !isLast && size > 64) {
-      continue;
-    }
-    const words: TextWord[] = [];
-    let line = 0;
-    let x = 0;
-    for (const word of source.flatMap((item) =>
-      breakLongWord(context, item, box.width)
-    )) {
-      const width = context.measureText(word).width;
-      if (x > 0 && x + width > box.width) {
-        line += 1;
-        x = 0;
-      }
-      words.push({ text: word, x, line });
-      x += width + space;
-    }
-    const height = (line + 1) * lineHeight;
-    if (height <= box.height || isLast) {
-      return { font, lineHeight, height, words };
-    }
-  }
-}
-
-function drawText(
-  context: Context,
-  block: TextBlock,
-  x: number,
-  y: number,
-  alphaOf?: (index: number) => number
-) {
-  context.save();
-  context.font = block.font;
-  context.textBaseline = "alphabetic";
-  block.words.forEach((word, index) => {
-    context.globalAlpha = alphaOf ? alphaOf(index) : 1;
-    context.fillText(
-      word.text,
-      x + word.x,
-      y + (word.line + 0.79) * block.lineHeight
-    );
-  });
-  context.restore();
-}
-
-/** Uma linha que encolhe em vez de vazar. */
-function drawLine(
-  context: Context,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  weight: number,
-  size: number,
-  family: string
-) {
-  context.font = `${weight} ${size}px ${family}`;
-  const width = context.measureText(text).width;
-  if (width > maxWidth) {
-    context.font = `${weight} ${Math.max(20, (size * maxWidth) / width)}px ${family}`;
-  }
-  context.fillText(text, x, y, maxWidth);
-}
 
 function drawCover(
   context: Context,
@@ -200,11 +96,16 @@ function drawCover(
 export function createCard(
   kit: ShareKit,
   style: CardStyle,
-  color: CardColor,
+  picked: CardColor,
   content: CardContent,
   media: CardMedia | null
 ): ShareCard {
   const { colors, fonts, pieces } = kit;
+  // Na carteirinha a cor escolhida e a dela, e o fundo contrasta.
+  const stage = CARD_COLORS.find(
+    (item) => item.background === CARD_STAGES[picked.background]
+  );
+  const color = style === "carteirinha" && stage ? stage : picked;
   const background = colors[color.background];
   const text = color.text === "light" ? "#ffffff" : colors.ink;
   const logo = color.text === "light" ? pieces.logoLight : pieces.logoDark;
@@ -430,133 +331,56 @@ export function createCard(
     },
 
     carteirinha: () => {
-      const block = fit({ width: INNER, height: 150, max: 128 });
-      const guilloche = new Path2D(GUILLOCHE);
-      const paw = new Path2D(
-        "M4 0H56V22C56 32 42 34 39 24C37 36 23 36 21 24C18 34 4 32 4 22Z"
-      );
-      const unit = INNER / 342;
-      const field = (
-        context: Context,
-        label: string,
-        value: string,
-        y: number
-      ) => {
-        context.fillStyle = "#6b5d43";
-        drawLine(context, label, 124, y, 202, 500, 12, fonts.body);
-        context.fillStyle = "#2b4a9b";
-        drawLine(context, value, 124, y + 23, 202, 600, 25, fonts.handwriting);
-        context.fillStyle = "#c2b08a";
-        context.fillRect(124, y + 30, 202, 1);
-      };
+      const block = fit({ width: INNER, height: 150, max: 132 });
+      const art = createMemberArt(kit, picked.background, {
+        name: content.name,
+        handle: content.member?.handle ?? "",
+        niche: content.member?.niche,
+        since: content.member?.since,
+      });
+      const width = 650;
+      const centerY = 1078;
+      const peek = 300;
 
       return (context, seconds) => {
-        paintLogo(context, MARGIN, SAFE_TOP, 460);
-        context.fillStyle = text;
-        drawText(context, block, MARGIN, SAFE_TOP + 160);
-
-        const enter = easeBack(seconds / 0.8);
-        context.save();
-        context.translate(CARD_WIDTH / 2, 1290 + (1 - enter) * 900);
-        context.rotate((sway(seconds, 3) * 2.4 * Math.PI) / 180);
-        context.scale(unit, unit);
-        context.translate(-171, -108);
-        const peek = 232;
-        context.drawImage(pieces.peek, 55, 3 - peek * 0.6375, peek, peek * 0.6375);
-
-        context.shadowColor = "rgb(28 24 48 / 0.3)";
-        context.shadowBlur = 40;
-        context.shadowOffsetY = 20;
-        context.fillStyle = colors.paper;
-        context.beginPath();
-        context.roundRect(0, 0, 342, 216, 14);
-        context.fill();
-        context.shadowColor = "transparent";
-
-        context.save();
-        context.clip();
-        context.globalAlpha = 0.35;
-        context.strokeStyle = colors.blue;
-        context.lineWidth = 0.6;
-        context.stroke(guilloche);
-        context.restore();
-
-        context.drawImage(pieces.logoDark, 16, 13, 116, 26.3);
-        context.fillStyle = colors.ink;
-        context.textAlign = "right";
-        drawLine(
-          context,
-          "Carteirinha de membro",
-          326,
-          30,
-          180,
-          600,
-          12,
-          fonts.body
-        );
-        context.textAlign = "start";
-
-        context.fillStyle = "#ffffff";
-        context.fillRect(16, 54, 92, 114);
-        context.fillStyle = colors.sky;
-        context.fillRect(20, 58, 84, 106);
-        context.save();
-        context.beginPath();
-        context.rect(20, 58, 84, 106);
-        context.clip();
-        context.fillStyle = colors.blue;
-        context.beginPath();
-        context.arc(62, 104, 27, 0, Math.PI * 2);
-        context.fill();
-        context.fill(
-          new Path2D("M22 168C22 142 40 134 62 134C84 134 102 142 102 168Z")
-        );
-        context.restore();
-        const blink = 1 - Math.abs(seconds - 3.4) / 0.12;
-        paintEyes(context, 50.3, 102.5, 11.3, {
-          rim: "#ffffff",
-          mood: "searching",
-          look: Math.max(-0.5, Math.min(0.5, sway(seconds, 2) * 1.6)),
-          lid: 0.72 * (1 - clamp01(blink)),
+        art.paintStage(context, seconds, text, {
+          x: CARD_WIDTH / 2,
+          y: centerY - 130,
         });
+        context.fillStyle = text;
+        drawText(context, block, MARGIN, SAFE_TOP);
 
-        field(context, "Nome", content.name, 66);
-        field(context, "Arroba", `@${content.handle ?? ""}`, 113);
-        context.fillStyle = "#6b5d43";
-        drawLine(
-          context,
-          "Pessoal e sem palestrinha.",
-          16,
-          204,
-          200,
-          500,
-          12,
-          fonts.body
-        );
-
-        // O carimbo bate depois que a carteirinha chega.
-        const hit = clamp01((seconds - 1.2) / 0.22);
-        if (hit > 0) {
-          const scale = 2.4 - 1.4 * easeOut(hit);
-          context.save();
-          context.globalAlpha = hit;
-          context.globalCompositeOperation = "multiply";
-          context.translate(289, 167);
-          context.rotate((-14 * Math.PI) / 180);
-          context.scale(scale, scale);
-          context.drawImage(pieces.stamp, -41, -41, 82, 82);
-          context.restore();
+        // O Pauta sobe atras da carteirinha e se esconde antes de ela virar.
+        const up =
+          easeBack((seconds - 1.9) / 0.5) * (1 - easeOut((seconds - 4.7) / 0.3));
+        if (up > 0) {
+          const height = peek * 0.6375;
+          const top = centerY - (width * art.ratio) / 2;
+          context.drawImage(
+            pieces.peek,
+            CARD_WIDTH / 2 + 10,
+            top + 14 - height * up,
+            peek,
+            height
+          );
         }
 
-        context.fillStyle = "#5b76d6";
-        [44, 264].forEach((x) => {
-          context.save();
-          context.translate(x, -4);
-          context.scale(34 / 60, 34 / 60);
-          context.fill(paw);
-          context.restore();
+        // Comeca pelo verso, vira, balanca e volta para o verso: loop sem corte.
+        const arrive = easeBack(seconds / 1.4);
+        const leave = clamp01((seconds - 5.1) / 0.9) ** 3;
+        const rest = clamp01((seconds - 1) / 0.8) * (1 - clamp01((seconds - 4.6) / 0.5));
+        const angle =
+          (arrive - 1 + leave) * Math.PI + sway(seconds, 2) * 0.2 * rest;
+        const blink = 1 - Math.abs(seconds - 3.4) / 0.12;
+        art.paintCard(context, {
+          x: CARD_WIDTH / 2,
+          y: centerY + 10 * sway(seconds, 2) * rest,
+          width,
+          angle,
+          look: Math.max(-1, Math.min(1, sway(seconds, 2) * 1.6)),
+          lid: 1 - clamp01(blink),
+          stamp: clamp01((seconds - 1.5) / 0.22),
         });
-        context.restore();
       };
     },
   };

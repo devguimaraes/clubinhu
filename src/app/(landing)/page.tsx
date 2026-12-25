@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import type { ReactNode } from "react";
 import {
   BRAND_DESCRIPTION,
   BRAND_NAME,
-  Eyes,
-  EyesAvatar,
   Logo,
-  Mascot,
   MemberCard,
+  MemberCardBack,
+  TiltCard,
 } from "@/components/brand";
+import { Comparison } from "@/components/landing/comparison";
+import { Features } from "@/components/landing/features";
+import { FinalCall } from "@/components/landing/final-call";
 import { HeroLogo } from "@/components/landing/hero-logo";
+import { JobStrip } from "@/components/landing/job-strip";
+import { Manifesto } from "@/components/landing/manifesto";
 import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
 import { getRuntimeAccessMode, getRuntimeSiteOrigin } from "@/lib/runtime";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -46,23 +48,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const CONVERSATION = [
-  { seed: "ritanunes", name: "Rita", text: "Confere se ele abriu o arquivo." },
-  {
-    seed: "caioandrade",
-    name: "Caio",
-    text: "Abriu. Respondeu “show”. Só “show”.",
-    reply: true,
-    isAuthor: true,
-  },
-  {
-    seed: "teoprado",
-    name: "Teo",
-    text: "“Show” sem exclamação é alteração na sexta às 18h.",
-    reply: true,
-  },
-] as const;
-
 function faq(isInviteOnly: boolean) {
   return [
     {
@@ -89,30 +74,28 @@ function faq(isInviteOnly: boolean) {
   ];
 }
 
-function Panel({
-  title,
-  text,
+const ANCHORS = [
+  { href: "#o-que-tem", label: "O que tem" },
+  { href: "#diferenca", label: "Diferença" },
+  { href: "#duvidas", label: "Dúvidas" },
+] as const;
+
+/** Chamada principal: muda com o modo de acesso, em toda a pagina. */
+function JoinButton({
+  isInviteOnly,
   className,
-  children,
 }: {
-  title: string;
-  text: string;
-  className: string;
-  children: ReactNode;
+  isInviteOnly: boolean;
+  className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        "flex min-h-[30rem] flex-col gap-3 overflow-hidden rounded-[1.75rem] px-6 pt-8 sm:px-8 sm:pt-9",
-        className
+    <Button className={className} asChild>
+      {isInviteOnly ? (
+        <a href="#lista">Quero um convite</a>
+      ) : (
+        <Link href="/cadastro">Criar conta</Link>
       )}
-    >
-      <h2 className="text-3xl leading-[1.1] font-extrabold text-balance">
-        {title}
-      </h2>
-      <p className="text-[1.0625rem]">{text}</p>
-      <div className="flex flex-1 items-end justify-center pt-5">{children}</div>
-    </section>
+    </Button>
   );
 }
 
@@ -145,7 +128,7 @@ export default async function LandingPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <div id="topo" className="landing flex min-h-dvh flex-col overflow-x-clip">
       {/* Bloco de dados: o navegador nao executa, entao nao precisa de nonce. */}
       <script
         type="application/ld+json"
@@ -154,7 +137,7 @@ export default async function LandingPage() {
         }}
       />
 
-      <header className="bg-brand-tomato text-white">
+      <header className="relative isolate overflow-clip bg-brand-tomato text-white">
         <div className="mx-auto max-w-[77.5rem] px-4 pb-10 sm:px-6 sm:pb-14">
           <nav
             aria-label="Principal"
@@ -169,21 +152,21 @@ export default async function LandingPage() {
           </nav>
           <HeroLogo />
           <div className="mt-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 sm:mt-9">
-            <h1 className="max-w-[45rem] text-[clamp(1.875rem,4.4vw,3.25rem)] leading-[1.08] font-bold text-balance">
-              <span className="sr-only">{BRAND_NAME}: </span>O clube de quem
-              vive de social, criação e marca.
-            </h1>
+            <div className="max-w-[45rem] space-y-3">
+              <h1 className="text-[clamp(1.875rem,4.4vw,3.25rem)] leading-[1.08] font-bold text-balance">
+                <span className="sr-only">{BRAND_NAME}: </span>O clube de quem
+                vive de social, criação e marca.
+              </h1>
+              <p className="max-w-xl text-lg text-pretty">
+                Conversa por tópico, live com quem faz e gente boa para indicar.
+                Fechado para membros, sem guru.
+              </p>
+            </div>
             <div className="flex flex-wrap gap-3 max-sm:w-full">
-              <Button
+              <JoinButton
+                isInviteOnly={isInviteOnly}
                 className="h-15 bg-white px-7 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-ink max-sm:w-full"
-                asChild
-              >
-                {isInviteOnly ? (
-                  <a href="#lista">Quero um convite</a>
-                ) : (
-                  <Link href="/cadastro">Criar conta</Link>
-                )}
-              </Button>
+              />
               {isInviteOnly ? (
                 <Button
                   variant="ghost"
@@ -198,88 +181,53 @@ export default async function LandingPage() {
         </div>
       </header>
 
+      <div className="sticky top-0 z-40 border-b bg-background">
+        <nav
+          aria-label="Nesta página"
+          className="mx-auto flex h-16 max-w-[77.5rem] items-center gap-2 px-4 sm:px-6"
+        >
+          <a
+            href="#topo"
+            aria-label="Voltar ao topo"
+            className="mr-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            <Logo className="w-32" />
+          </a>
+          {ANCHORS.map((anchor) => (
+            <a
+              key={anchor.href}
+              href={anchor.href}
+              className="flex min-h-11 items-center rounded-lg px-3 font-semibold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring max-md:hidden"
+            >
+              {anchor.label}
+            </a>
+          ))}
+          <JoinButton isInviteOnly={isInviteOnly} className="ml-2 h-11 px-5" />
+        </nav>
+      </div>
+
       <main>
-        <div className="mx-auto grid max-w-[77.5rem] gap-5 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-3">
-          <Panel
-            title="Conversa que dá para acompanhar."
-            text="Resposta embaixo de resposta, por tópico, sem se perder."
-            className="bg-brand-yellow text-brand-ink"
-          >
-            <ul className="w-full rounded-t-[1.25rem] bg-white px-4 pt-5 pb-3">
-              {CONVERSATION.map((item, index) => (
-                <li
-                  key={item.seed}
-                  className={cn(
-                    "relative flex gap-3 pb-4 text-[0.9375rem] leading-snug",
-                    "reply" in item && "ml-8"
-                  )}
-                >
-                  {"reply" in item ? (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "absolute -left-4.5 w-3.5 rounded-bl-xl border-b-2 border-l-2 border-brand-blue",
-                        index === 1 ? "-top-6 h-10" : "-top-14 h-18"
-                      )}
-                    />
-                  ) : null}
-                  <span className="size-8 shrink-0">
-                    <EyesAvatar seed={item.seed} />
-                  </span>
-                  <p>
-                    <strong>{item.name}</strong>
-                    {"isAuthor" in item ? (
-                      <span className="ml-1.5 rounded-full bg-brand-yellow px-2 py-px text-xs font-bold">
-                        Autor
-                      </span>
-                    ) : null}
-                    <br />
-                    {item.text}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
-          <Panel
-            title="O que rola aqui fica aqui."
-            text="Só membro lê. Pode perguntar o que você não perguntaria no feed."
-            className="bg-brand-ink text-white"
-          >
-            <div className="flex w-full flex-col items-center gap-8 pb-14">
-              <Eyes mood="searching" animated className="w-40 text-brand-blue" />
-              <p className="rounded-2xl bg-white px-5 py-3 text-center font-bold text-brand-ink">
-                “Quanto vocês cobram por isso?”
-              </p>
-            </div>
-          </Panel>
-
-          <Panel
-            title="Live com quem faz. Em breve."
-            text="Gente do mercado, assunto difícil e pergunta de membro. Ainda estamos montando o palco."
-            className="bg-brand-sky text-brand-ink"
-          >
-            <Mascot
-              name="pauta"
-              mood="happy"
-              item="microphone"
-              className="-mb-4 w-64"
-              decorative
-            />
-          </Panel>
-        </div>
+        <JobStrip />
+        <Manifesto />
+        <Features />
+        <Comparison />
 
         <section
           id="lista"
-          className="overflow-hidden bg-brand-blue text-brand-ink"
+          className="rings scroll-mt-16 overflow-clip bg-brand-blue text-brand-ink [--rings-at:50%_12rem] [--rings-color:rgb(28_24_48/0.06)] lg:[--rings-at:25%_50%]"
         >
           <div className="mx-auto flex max-w-[77.5rem] flex-col items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:flex-row lg:gap-18">
             {isInviteOnly ? (
               <WaitlistForm />
             ) : (
               <>
-                <div className="w-full max-w-[31rem] -rotate-3 lg:flex-1">
-                  <MemberCard />
+                <div className="flex w-full justify-center lg:flex-1">
+                  <TiltCard
+                    className="max-w-72 lg:max-w-88"
+                    back={<MemberCardBack color="tomato" />}
+                  >
+                    <MemberCard color="tomato" alive />
+                  </TiltCard>
                 </div>
                 <div className="w-full space-y-4 lg:flex-1">
                   <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
@@ -300,8 +248,11 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-[77.5rem] gap-8 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_2fr]">
-          <h2 className="text-4xl leading-none font-extrabold">
+        <section
+          id="duvidas"
+          className="mx-auto grid max-w-[77.5rem] scroll-mt-16 gap-8 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_1.6fr]"
+        >
+          <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
             Antes de você perguntar.
           </h2>
           <dl className="divide-y border-y">
@@ -317,9 +268,16 @@ export default async function LandingPage() {
             ))}
           </dl>
         </section>
+
+        <FinalCall>
+          <JoinButton
+            isInviteOnly={isInviteOnly}
+            className="h-15 bg-white px-8 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-blue"
+          />
+        </FinalCall>
       </main>
 
-      <footer className="mt-auto bg-brand-ink text-white">
+      <footer className="mt-auto border-t border-white/15 bg-brand-ink text-white">
         <div className="mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-5 px-4 py-9 sm:px-6">
           <Logo className="w-36" />
           <p>Sem guru e sem palestrinha.</p>

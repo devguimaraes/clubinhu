@@ -20,7 +20,7 @@ import {
   Share,
 } from "lucide-react";
 import { setPostExternalShareAction } from "@/app/(club)/actions";
-import { Eyes, EyesLoader } from "@/components/brand";
+import { cardColorOf, Eyes, EyesLoader } from "@/components/brand";
 import { GifPicker } from "@/components/club/gif-picker";
 import type { SelectedGiphyGif } from "@/components/club/media-upload-helper";
 import { useToast } from "@/components/club/toast";
@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
+import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
 import { shareQuote } from "@/lib/share-quote";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,13 @@ const COPIED_MS = 2_200;
 
 export type ShareSubject =
   | { kind: "post"; post: ClientPostView; isOwn: boolean }
-  | { kind: "member"; name: string; handle: string };
+  | {
+      kind: "member";
+      name: string;
+      handle: string;
+      niche?: string;
+      since?: string;
+    };
 
 type VideoState =
   | { step: "idle" }
@@ -69,7 +76,7 @@ function describe(subject: ShareSubject, allowText: boolean): CardContent {
       name: subject.name,
       detail: `@${subject.handle}`,
       avatarSeed: subject.handle,
-      handle: subject.handle,
+      member: subject,
     };
   }
   const { post } = subject;
@@ -140,7 +147,14 @@ export function ShareSheet({
 
   const styles = subject.kind === "post" ? POST_STYLES : MEMBER_STYLES;
   const [styleIndex, setStyleIndex] = useState(0);
-  const [colorIndex, setColorIndex] = useState(0);
+  // A carteirinha ja abre na cor de quem e dona dela.
+  const [colorIndex, setColorIndex] = useState(() =>
+    subject.kind === "member"
+      ? CARD_COLORS.findIndex(
+          (item) => item.background === cardColorOf(subject.handle)
+        )
+      : 0
+  );
   const [media, setMedia] = useState<CardMedia | null>(null);
   const [isLoadingMedia, setIsLoadingMedia] = useState(false);
   const [showGifs, setShowGifs] = useState(false);
@@ -224,9 +238,7 @@ export function ShareSheet({
     if (rail && child) {
       rail.scrollTo({
         left: child.offsetLeft + child.offsetWidth / 2 - rail.clientWidth / 2,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
+        behavior: softScroll(),
       });
     }
   }
@@ -436,7 +448,9 @@ export function ShareSheet({
 
           <div
             role="group"
-            aria-label="Cor do card"
+            aria-label={
+              subject.kind === "post" ? "Cor do card" : "Cor da carteirinha"
+            }
             className="flex justify-center gap-1"
           >
             {CARD_COLORS.map((item, index) => (
@@ -616,7 +630,7 @@ export function ShareSheet({
                 label={copied ? "Copiado" : "Copiar link"}
                 icon={
                   copied ? (
-                    <Check className="size-5" aria-hidden="true" />
+                    <Check className="check-draw size-5" aria-hidden="true" />
                   ) : (
                     <LinkIcon className="size-5" aria-hidden="true" />
                   )

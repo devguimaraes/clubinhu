@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { Bell } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useToast } from "./toast";
 
 const REFRESH_AFTER_MS = 30_000;
@@ -20,17 +21,16 @@ const POLL_MS = 60_000;
 
 interface NoticesState {
   count: number;
+  /** Quantas vezes chegou coisa nova com a tela aberta. */
+  arrivals: number;
   clear: () => void;
 }
 
 const NoticesContext = createContext<NoticesState>({
   count: 0,
+  arrivals: 0,
   clear: () => undefined,
 });
-
-export function useNoticeCount(): number {
-  return useContext(NoticesContext).count;
-}
 
 /** O layout nao renderiza de novo ao navegar, entao a contagem vem da API. */
 export function NoticesProvider({
@@ -43,6 +43,7 @@ export function NoticesProvider({
   const pathname = usePathname();
   const showToast = useToast();
   const [count, setCount] = useState(initialCount);
+  const [arrivals, setArrivals] = useState(0);
   const countRef = useRef(initialCount);
   const checkedAtRef = useRef<number | null>(null);
 
@@ -79,6 +80,7 @@ export function NoticesProvider({
         }
         const payload = (await response.json()) as { count: number };
         if (payload.count > countRef.current) {
+          setArrivals((previous) => previous + 1);
           showToast(
             payload.count === 1
               ? "Você tem 1 aviso novo."
@@ -103,7 +105,10 @@ export function NoticesProvider({
     };
   }, [pathname, showToast, update]);
 
-  const value = useMemo(() => ({ count, clear }), [count, clear]);
+  const value = useMemo(
+    () => ({ count, arrivals, clear }),
+    [count, arrivals, clear]
+  );
   return <NoticesContext value={value}>{children}</NoticesContext>;
 }
 
@@ -137,14 +142,18 @@ const label = (count: number) =>
   count === 0 ? "Avisos" : `Avisos, ${count} ${count === 1 ? "novo" : "novos"}`;
 
 export function NoticeBell() {
-  const count = useNoticeCount();
+  const { count, arrivals } = useContext(NoticesContext);
   return (
     <Link
       href="/avisos"
       aria-label={label(count)}
       className="relative -mr-2 flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
     >
-      <Bell className="size-[1.375rem]" aria-hidden="true" />
+      <Bell
+        key={arrivals}
+        className={cn("size-[1.375rem]", arrivals > 0 && "bell-ring")}
+        aria-hidden="true"
+      />
       {count > 0 ? (
         <span className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-background bg-primary" />
       ) : null}
@@ -153,9 +162,15 @@ export function NoticeBell() {
 }
 
 export function NoticeBadge() {
-  const count = useNoticeCount();
+  const { count, arrivals } = useContext(NoticesContext);
   return count > 0 ? (
-    <span className="ml-auto flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[0.8125rem] font-bold text-primary-foreground tabular-nums">
+    <span
+      key={arrivals}
+      className={cn(
+        "ml-auto flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[0.8125rem] font-bold text-primary-foreground tabular-nums",
+        arrivals > 0 && "save-pop"
+      )}
+    >
       {count > 9 ? "9+" : count}
       <span className="sr-only">{count === 1 ? " novo" : " novos"}</span>
     </span>

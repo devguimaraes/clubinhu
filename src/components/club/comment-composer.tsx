@@ -13,7 +13,6 @@ import {
   AlertCircle,
   ImagePlus,
   Loader2,
-  SendHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
@@ -28,7 +27,11 @@ import {
   type SelectedGiphyGif,
   uploadImageToR2,
 } from "./media-upload-helper";
+import { LimitRing } from "./limit-ring";
 import { MentionTextarea } from "./mention-textarea";
+import { SendPlane } from "./send-plane";
+
+const COMMENT_MAX = 3_000;
 
 export interface ReplyTarget {
   id: string;
@@ -226,7 +229,7 @@ export function CommentComposer({
             replyTo ? `Resposta para ${replyTo.authorLabel}` : "Comentário"
           }
           placeholder="Dá o seu pitaco"
-          maxLength={3000}
+          maxLength={COMMENT_MAX}
           readOnly={isSubmitting}
           rows={1}
           className="max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-3xl px-4 py-2.5 md:text-base"
@@ -242,7 +245,8 @@ export function CommentComposer({
           type="button"
           variant="ghost"
           size="icon"
-          className="ml-1 size-11 rounded-full"
+          data-tip="Imagem"
+          className="tip ml-1 size-11 rounded-full"
           disabled={isUploading}
           aria-label="Anexar imagem"
           onClick={() => fileInputRef.current?.click()}
@@ -257,29 +261,35 @@ export function CommentComposer({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 rounded-full"
+          data-tip="GIF"
+          className="tip size-11 rounded-full"
           aria-label="Anexar GIF"
           aria-expanded={showGifPicker}
           onClick={() => setShowGifPicker((previous) => !previous)}
         >
           <Sparkles className="size-5" aria-hidden="true" />
         </Button>
-        <Button
-          type="submit"
-          size="icon"
-          aria-label="Comentar"
-          disabled={!hasContent || isSubmitting || isUploading}
-          className={cn(
-            "size-11 rounded-full transition-[background-color,transform] duration-200 ease-spring",
-            !hasContent && "scale-90"
-          )}
-        >
-          {isSubmitting ? (
-            <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-          ) : (
-            <SendHorizontal className="size-5" aria-hidden="true" />
-          )}
-        </Button>
+        <div className="relative shrink-0">
+          <LimitRing
+            length={body.length}
+            max={COMMENT_MAX}
+            className="absolute bottom-full left-1 mb-2"
+          />
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Comentar"
+            disabled={!hasContent || isSubmitting || isUploading}
+            className={cn(
+              "size-11 overflow-clip rounded-full transition-[background-color,opacity,scale] duration-200 ease-spring",
+              isSubmitting
+                ? "disabled:opacity-100"
+                : !hasContent && "scale-90"
+            )}
+          >
+            <SendPlane sending={isSubmitting} className="size-5" />
+          </Button>
+        </div>
       </div>
     </form>
   );

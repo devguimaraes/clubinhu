@@ -47,7 +47,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     // 0. Visitante sem convite entra na lista de espera
     const waitingEmail = `espera.${uniqueSuffix}@clubinhu.test`;
     await page.goto("/");
-    await page.getByRole("link", { name: "Quero um convite" }).click();
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: "Quero um convite" })
+      .click();
     await page.getByLabel("Nome", { exact: true }).fill("Joana Espera");
     await page.getByRole("textbox", { name: "E-mail" }).fill(waitingEmail);
     await page.getByRole("checkbox", { name: /Pode guardar meu nome/ }).check();
@@ -149,6 +152,35 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page
       .getByRole("textbox", { name: "Texto do post" })
       .fill(postBody);
+
+    // No celular, puxar o topo da folha fecha, e o texto continua guardado
+    if (testInfo.project.name === "mobile") {
+      const sheet = page.getByRole("dialog", { name: "Novo post" });
+      const pullDown = async (distance: number) => {
+        const top = await sheet
+          .getByRole("heading", { name: "Novo post" })
+          .boundingBox();
+        const x = (top?.x ?? 0) + 10;
+        const y = (top?.y ?? 0) + 10;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + distance, { steps: 5 });
+        // Parado antes de soltar: conta a distancia, nao o puxao.
+        await page.mouse.move(x, y + distance + 1);
+        await page.waitForTimeout(100);
+        await page.mouse.move(x, y + distance);
+        await page.mouse.up();
+      };
+      await pullDown(50);
+      await expect(sheet).toHaveCSS("translate", "0px");
+      await pullDown(160);
+      await expect(sheet).toBeHidden();
+      await page.getByRole("button", { name: "Novo post" }).click();
+      await expect(
+        page.getByRole("textbox", { name: "Texto do post" })
+      ).toHaveValue(postBody);
+    }
+
     await page.getByRole("button", { name: "Publicar" }).click();
 
     await expect(page.getByText("Publicado. Agora é com eles.")).toBeVisible();
@@ -294,18 +326,22 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(page.getByText(`@${handle}`)).toBeVisible();
     await page.goto(`/membros/${handle}`);
     await expect(
-      page.getByRole("definition").filter({ hasText: "Marina Strategist" })
+      page.getByRole("main").getByText("Marina Strategist", { exact: true }).first()
     ).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-perfil.png"),
       fullPage: true,
     });
 
+    const flip = page.getByRole("button", { name: "Virar a carteirinha" });
+    await flip.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+
     await page.getByRole("button", { name: "Mostrar carteirinha" }).click();
     await expect(
       page
         .getByRole("dialog", { name: "Mostrar carteirinha" })
-        .getByRole("button", { name: "O Pauta segura a carteirinha" })
+        .getByRole("button", { name: "A carteirinha gira e carimba" })
     ).toBeVisible();
     await page.keyboard.press("Escape");
 

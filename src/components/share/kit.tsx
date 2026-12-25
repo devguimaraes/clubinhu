@@ -2,7 +2,6 @@
 
 import { useEffect, useEffectEvent, useRef } from "react";
 import { Logo, Mascot } from "@/components/brand";
-import { Stamp } from "@/components/brand/member-card";
 
 const COLOR_NAMES = [
   "tomato",
@@ -11,6 +10,9 @@ const COLOR_NAMES = [
   "ink",
   "paper",
   "yellow",
+  "coral",
+  "mint",
+  "lilac",
 ] as const;
 export type BrandColor = (typeof COLOR_NAMES)[number];
 
@@ -19,14 +21,13 @@ const PIECES = {
   logoDark: { width: 931, height: 211 },
   courier: { width: 880, height: 1000 },
   peek: { width: 640, height: 408 },
-  stamp: { width: 360, height: 360 },
 } as const;
 type PieceName = keyof typeof PIECES;
 
 /** Tudo o que o card precisa e que so existe dentro da pagina. */
 export interface ShareKit {
   colors: Record<BrandColor, string>;
-  fonts: { heading: string; body: string; handwriting: string };
+  fonts: { heading: string; body: string };
   pieces: Record<PieceName, HTMLImageElement>;
 }
 
@@ -73,9 +74,6 @@ export function ShareKitSource({
       <span data-piece="peek">
         <Mascot name="pauta" crop="peek" decorative />
       </span>
-      <span data-piece="stamp">
-        <Stamp />
-      </span>
     </div>
   );
 }
@@ -115,7 +113,6 @@ async function buildKit(source: HTMLElement): Promise<ShareKit> {
   const fonts = {
     heading: `${read("--font-gabarito")}, sans-serif`,
     body: `${read("--font-schibsted")}, sans-serif`,
-    handwriting: `${read("--font-caveat")}, cursive`,
   };
 
   const [entries] = await Promise.all([
@@ -141,9 +138,7 @@ async function buildKit(source: HTMLElement): Promise<ShareKit> {
       `800 100px ${fonts.heading}`,
       `500 40px ${fonts.body}`,
       `700 40px ${fonts.body}`,
-      `600 60px ${fonts.handwriting}`,
-    ].map((font) => document.fonts.load(font, "ação").catch(() => [])
-    ),
+    ].map((font) => document.fonts.load(font, "ação").catch(() => [])),
   ]);
 
   return {

@@ -144,6 +144,18 @@ export function formatShortDate(date: Date | string): string {
   }).format(value);
 }
 
+/** Mes e ano da carteirinha, como "dez 2026". */
+export function formatMonthYear(date: Date | string): string {
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    month: "short",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  }).formatToParts(typeof date === "string" ? new Date(date) : date);
+  const read = (type: "month" | "year") =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${read("month").replace(".", "")} ${read("year")}`;
+}
+
 export function formatDateTime(date: Date | string): string {
   const value = typeof date === "string" ? new Date(date) : date;
   return new Intl.DateTimeFormat("pt-BR", {

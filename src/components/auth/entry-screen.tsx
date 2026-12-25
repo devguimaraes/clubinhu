@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "@/components/link";
 import { ArrowLeft } from "lucide-react";
-import { type EyeMood, Mascot, MemberCard } from "@/components/brand";
+import {
+  type CardColor,
+  type EyeMood,
+  Mascot,
+  MemberCard,
+  TiltCard,
+} from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 /** Botoes sobre o fundo tomate. */
@@ -17,7 +23,7 @@ function Claw({ className }: { className: string }) {
     <svg
       viewBox="0 0 60 44"
       aria-hidden="true"
-      className={cn("absolute top-[-1.6%] z-10 w-[10%]", className)}
+      className={cn("absolute top-[-0.8%] z-10 w-[13%]", className)}
     >
       <path
         d="M4 0H56V22C56 32 42 34 39 24C37 36 23 36 21 24C18 34 4 32 4 22Z"
@@ -34,8 +40,12 @@ export interface EntryScreenProps {
   name?: string;
   handle?: string;
   photoUrl?: string;
+  niche?: string;
+  since?: string;
+  /** Sem ela, vale a cor do arroba. */
+  color?: CardColor;
   stamped?: boolean;
-  /** Bate o carimbo ao entrar na tela. */
+  /** Bate o selo ao entrar na tela. */
   stamping?: boolean;
   children: ReactNode;
 }
@@ -47,6 +57,9 @@ export function EntryScreen({
   name,
   handle,
   photoUrl,
+  niche,
+  since,
+  color = handle ? undefined : "blue",
   stamped = false,
   stamping = false,
   children,
@@ -62,14 +75,21 @@ export function EntryScreen({
       <div
         aria-hidden="true"
         className={cn(
-          "flex shrink-0 justify-center overflow-hidden bg-brand-tomato px-6 pb-6 lg:sticky lg:top-0 lg:h-dvh lg:flex-1 lg:items-center lg:pt-32 lg:pb-0",
-          full ? "pt-44" : "pt-32"
+          "relative isolate flex shrink-0 justify-center overflow-hidden bg-brand-tomato px-6 pb-7 lg:sticky lg:top-0 lg:h-dvh lg:flex-1 lg:items-center lg:pt-32 lg:pb-8",
+          full ? "pt-34" : "pt-24"
         )}
       >
+        <span
+          className={cn(
+            "rings absolute inset-0 -z-10 lg:[--rings-at:50%_56%]",
+            // No convite o fundo continua igual ao lado: a onda some antes.
+            full && "[mask-image:radial-gradient(closest-side,#000_45%,transparent)]"
+          )}
+        />
         <div
           className={cn(
-            "card-fall w-full lg:max-w-[min(76%,32.5rem)]",
-            full ? "max-w-[21.5rem]" : "max-w-60"
+            "card-fall w-full lg:max-w-[min(62%,24rem,40dvh)]",
+            full ? "max-w-52" : "max-w-34"
           )}
         >
           <div className="relative -rotate-2">
@@ -77,17 +97,24 @@ export function EntryScreen({
               mood={mood}
               crop="peek"
               decorative
-              className="absolute bottom-[calc(100%-3px)] left-[16%] w-[68%]"
+              className="absolute bottom-[calc(100%-3px)] left-[9%] w-[82%]"
             />
-            <MemberCard
-              name={name}
-              handle={handle}
-              photoUrl={photoUrl}
-              stamped={stamped}
-              stamping={stamping}
-            />
-            <Claw className="left-[13%]" />
-            <Claw className="right-[13%]" />
+            <TiltCard>
+              <MemberCard
+                name={name}
+                handle={handle}
+                photoUrl={photoUrl}
+                niche={niche}
+                since={since}
+                color={color}
+                mood={mood}
+                stamped={stamped}
+                stamping={stamping}
+                alive
+              />
+            </TiltCard>
+            <Claw className="left-[11%]" />
+            <Claw className="right-[11%]" />
           </div>
         </div>
       </div>

@@ -325,7 +325,7 @@ export function WordsManager({ rounds }: { rounds: readonly AdminRound[] }) {
                       : `, ${round.players} membros jogaram`}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-sm:-ml-3">
                 <Button
                   variant="ghost"
                   className="h-11"

@@ -2,12 +2,13 @@ import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import { MESSAGE_MAX } from "@/db/constants";
+import { notSuspended } from "@/db/filters";
 import {
   conversations,
   directMessages,
   memberBlocks,
-  profiles,
 } from "@/db/schema";
+import { findActiveMembers } from "@/modules/identity";
 import { MessageError } from "./errors";
 
 export { MessageError, type MessageErrorCode } from "./errors";
@@ -60,11 +61,6 @@ export interface UnreadMessages {
   from: string | null;
   lastAt: number | null;
 }
-
-const notSuspended = (column: string) =>
-  sql.raw(
-    `NOT EXISTS (SELECT 1 FROM suspensions s WHERE s.user_id = ${column} AND s.active = 1)`
-  );
 
 function orderPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
@@ -127,29 +123,30 @@ async function readBlocks(db: Database, userId: string, otherId: string) {
   };
 }
 
+/** Vale nos dois sentidos, sem dizer de quem partiu. */
+export async function isBlockedBetween(
+  db: Database,
+  userId: string,
+  otherId: string
+): Promise<boolean> {
+  return (await readBlocks(db, userId, otherId)).any;
+}
+
 /** Os dois lados precisam de carteirinha: e ela que diz com quem se fala. */
 async function assertCanMeet(
   db: Database,
   userId: string,
   otherId: string
 ): Promise<void> {
-  const rows = await db
-    .select({ userId: profiles.userId })
-    .from(profiles)
-    .where(
-      and(
-        inArray(profiles.userId, [userId, otherId]),
-        notSuspended("profiles.user_id")
-      )
-    );
-  if (!rows.some((row) => row.userId === userId)) {
+  const active = await findActiveMembers(db, [userId, otherId]);
+  if (!active.has(userId)) {
     throw new MessageError(
       "FORBIDDEN",
       403,
       "Faça a sua carteirinha antes de mandar mensagem."
     );
   }
-  if (!rows.some((row) => row.userId === otherId)) {
+  if (!active.has(otherId)) {
     throw new MessageError(
       "NOT_FOUND",
       404,

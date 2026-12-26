@@ -332,11 +332,11 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     seedLocalProject(otherProject);
     await page.goto("/vitrine");
     const voteButton = page.getByRole("button", {
-      name: new RegExp(`^Votar .* em ${otherProject}`),
+      name: `Votar em ${otherProject}`,
     });
     await voteButton.click();
     await expect(voteButton).toHaveAttribute("aria-pressed", "true");
-    await expect(voteButton).toHaveAccessibleName(/^Votar \(1 voto\)/);
+    await expect(voteButton).toHaveAccessibleName(/, 1 voto$/);
     await expect(page).toHaveURL(/\/vitrine$/);
 
     await page.getByRole("button", { name: "Publicar projeto" }).click();
@@ -350,9 +350,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(page.getByText("Projeto publicado.")).toBeVisible();
     await expect(page.getByRole("link", { name: ownProject })).toBeVisible();
     await expect(
-      page.getByRole("button", {
-        name: new RegExp(`^Votar .* em ${ownProject}`),
-      })
+      page.getByRole("button", { name: `Votar em ${ownProject}` })
     ).toHaveCount(0);
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-vitrine.png"),

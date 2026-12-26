@@ -36,8 +36,9 @@ export interface LikeButtonProps {
   vote?: "icon" | "text";
 }
 
-const votesLabel = (count: number) =>
-  `${count} ${count === 1 ? "voto" : "votos"}`;
+const votesUnit = (count: number) => (count === 1 ? "voto" : "votos");
+const likesUnit = (count: number) => (count === 1 ? "curtida" : "curtidas");
+const votesLabel = (count: number) => `${count} ${votesUnit(count)}`;
 
 export function LikeButton({
   like,
@@ -53,11 +54,6 @@ export function LikeButton({
       type="button"
       onClick={() => void toggle()}
       aria-pressed={liked}
-      aria-label={
-        vote
-          ? `Votar (${votesLabel(count)}) em ${targetLabel}`
-          : `Curtir ${targetLabel}, ${count} ${count === 1 ? "curtida" : "curtidas"}`
-      }
       className={cn(
         pillClasses,
         size === "sm" && smallPillClasses,
@@ -85,7 +81,11 @@ export function LikeButton({
         />
       </span>
       {vote === "text" ? "Votar" : null}
-      <span className="overflow-hidden tabular-nums" aria-hidden="true">
+      {/* Nome em texto, e nao em aria-label, para conter o que se ve. */}
+      <span className="sr-only">
+        {vote === "text" ? "em" : vote ? "Votar em" : "Curtir"} {targetLabel},
+      </span>
+      <span className="overflow-hidden tabular-nums">
         <span
           key={count}
           className={cn(
@@ -97,6 +97,7 @@ export function LikeButton({
           {count}
         </span>
       </span>
+      <span className="sr-only">{vote ? votesUnit(count) : likesUnit(count)}</span>
     </button>
   );
 }

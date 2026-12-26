@@ -21,6 +21,13 @@ const TARGET_LABELS: Record<ReportableType, string> = {
   post: "publicação",
   comment: "comentário",
   message: "mensagem",
+  goal: "meta",
+};
+
+/** O que a moderacao passa a ler, quando o texto nao e aberto ao clube. */
+const PRIVACY_NOTES: Partial<Record<ReportableType, string>> = {
+  message: "A moderação lê só esta mensagem.",
+  goal: "A moderação lê a meta e os registros que você vê.",
 };
 
 export interface ReportInlineProps {
@@ -71,8 +78,10 @@ export function ReportInline({
     return (
       <Alert variant="muted" className="mt-3">
         <CheckCircle2 aria-hidden="true" />
-        <AlertDescription className="flex w-full items-center justify-between gap-2">
-          <span>Denúncia enviada para análise da moderação.</span>
+        <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="min-w-40 flex-1">
+            Denúncia enviada para análise da moderação.
+          </span>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Fechar
           </Button>
@@ -103,8 +112,8 @@ export function ReportInline({
         </Button>
       </div>
 
-      {targetType === "message" ? (
-        <p className="text-sm">A moderação lê só esta mensagem.</p>
+      {PRIVACY_NOTES[targetType] ? (
+        <p className="text-sm">{PRIVACY_NOTES[targetType]}</p>
       ) : null}
 
       {errorMessage ? (

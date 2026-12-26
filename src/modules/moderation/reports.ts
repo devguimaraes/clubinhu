@@ -4,6 +4,7 @@ import type { Database } from "@/db";
 import {
   REPORT_REASON_CATEGORIES,
   REPORTABLE_TYPES,
+  type PrivateReportType,
   type ReportableType,
   type ReportReasonCategory,
   type ReportStatus,
@@ -12,6 +13,7 @@ import {
   comments,
   conversations,
   directMessages,
+  goals,
   messageReports,
   posts,
   profiles,
@@ -26,6 +28,7 @@ import {
   deletePost,
 } from "@/modules/community";
 import { recordAccessLog } from "@/modules/compliance";
+import { readGoalForReport, removeGoal } from "@/modules/goals";
 import { removeMessage } from "@/modules/messages";
 import { ModerationError } from "./errors";
 import { escapeHtml } from "./html";
@@ -88,7 +91,7 @@ export interface ReportRecord {
 export interface OpenReportView extends ReportRecord {
   targetPreview: string | null;
   targetExists: boolean;
-  /** So em mensagem direta: o Admin nao tem outra pagina onde ver quem escreveu. */
+  /** So em mensagem e meta: o Admin nao tem outra pagina onde ver quem escreveu. */
   targetAuthorHandle: string | null;
 }
 
@@ -126,6 +129,24 @@ async function findReceivedMessage(
       )
     )
     .limit(1);
+  return message ?? null;
+}
+
+/** O texto que so algumas pessoas veem, e que por isso vai copiado na denuncia. */
+async function readPrivateTarget(
+  db: Database,
+  reporterId: string,
+  targetType: PrivateReportType,
+  targetId: string
+): Promise<{ authorId: string; body: string }> {
+  if (targetType === "goal") {
+    const goal = await readGoalForReport(db, reporterId, targetId);
+    if (!goal) {
+      throw new ModerationError("NOT_FOUND", 404, "Meta não encontrada.");
+    }
+    return { authorId: goal.authorId, body: goal.text };
+  }
+  const message = await findReceivedMessage(db, reporterId, targetId);
   if (!message) {
     throw new ModerationError("NOT_FOUND", 404, "Mensagem não encontrada.");
   }
@@ -136,6 +157,7 @@ const TARGET_LABELS: Record<ReportableType, string> = {
   post: "publicação",
   comment: "comentário",
   message: "mensagem direta",
+  goal: "meta",
 };
 
 export async function createReport(
@@ -168,13 +190,19 @@ export async function createReport(
   };
   const created: ReportRecord = { ...base, targetType, targetId };
 
-  if (targetType === "message") {
-    const message = await findReceivedMessage(db, reporterUserId, targetId);
+  if (targetType === "message" || targetType === "goal") {
+    const target = await readPrivateTarget(
+      db,
+      reporterUserId,
+      targetType,
+      targetId
+    );
     await db.insert(messageReports).values({
       ...base,
+      targetType,
       messageId: targetId,
-      authorUserId: message.authorId,
-      body: message.body,
+      authorUserId: target.authorId,
+      body: target.body,
     });
   } else {
     const table = targetType === "post" ? posts : comments;
@@ -272,21 +300,23 @@ export async function listOpenReports(
     db
       .select({
         report: messageReports,
-        existingId: directMessages.id,
+        messageId: directMessages.id,
+        goalId: goals.id,
         handle: profiles.handle,
       })
       .from(messageReports)
       .leftJoin(directMessages, eq(directMessages.id, messageReports.messageId))
+      .leftJoin(goals, eq(goals.id, messageReports.messageId))
       .leftJoin(profiles, eq(profiles.userId, messageReports.authorUserId))
       .where(eq(messageReports.status, "open"))
       .orderBy(desc(messageReports.createdAt))
       .limit(offset + limit),
   ]);
   const messageViews = messageRows.map(
-    ({ report, existingId, handle }): OpenReportView => ({
+    ({ report, messageId, goalId, handle }): OpenReportView => ({
       id: report.id,
       reporterUserId: report.reporterUserId,
-      targetType: "message",
+      targetType: report.targetType,
       targetId: report.messageId,
       reasonCategory: report.reasonCategory,
       details: report.details,
@@ -294,7 +324,7 @@ export async function listOpenReports(
       resolvedByAdminId: report.resolvedByAdminId,
       resolvedAt: report.resolvedAt,
       createdAt: report.createdAt,
-      targetExists: existingId !== null,
+      targetExists: messageId !== null || goalId !== null,
       targetPreview: report.body,
       targetAuthorHandle: handle,
     })
@@ -361,8 +391,8 @@ interface ResolvedReport {
   contentRemoved: boolean;
 }
 
-/** Nulo quando a denuncia nao e de mensagem. */
-async function resolveMessageReport(
+/** Nulo quando a denuncia nao e de mensagem nem de meta. */
+async function resolvePrivateReport(
   db: Database,
   reportId: string,
   resolution: ReportResolution,
@@ -381,7 +411,10 @@ async function resolveMessageReport(
   const contentRemoved =
     existing.status === "open" &&
     resolution === "resolved_removed" &&
-    (await removeMessage(db, existing.messageId));
+    (await (existing.targetType === "goal" ? removeGoal : removeMessage)(
+      db,
+      existing.messageId
+    ));
   const [updated] = await db
     .update(messageReports)
     .set({
@@ -407,7 +440,7 @@ async function resolveMessageReport(
     report: {
       id: updated.id,
       reporterUserId: updated.reporterUserId,
-      targetType: "message",
+      targetType: updated.targetType,
       targetId: updated.messageId,
       reasonCategory: updated.reasonCategory,
       details: updated.details,
@@ -542,7 +575,7 @@ export async function resolveReport(
   const now = options.now ?? new Date();
   const { resolution } = parsed.data;
   const { report, contentRemoved } =
-    (await resolveMessageReport(db, reportId, resolution, actor.userId, now)) ??
+    (await resolvePrivateReport(db, reportId, resolution, actor.userId, now)) ??
     (await resolveContentReport(db, reportId, resolution, actor.userId, now));
 
   await recordAccessLog(db, {

@@ -1,10 +1,13 @@
-import { and, eq, getTableColumns, inArray } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "@/db";
 import {
   accounts,
   comments,
   directMessages,
+  goalCheckIns,
+  goalPairs,
+  goals,
   likes,
   liveChatMessages,
   liveReminders,
@@ -53,7 +56,13 @@ export interface ExportedMediaAssetMetadata {
 /** Sem a copia do texto, que e de outra pessoa. */
 type ExportedMessageReport = Pick<
   typeof messageReports.$inferSelect,
-  "id" | "messageId" | "reasonCategory" | "details" | "status" | "createdAt"
+  | "id"
+  | "targetType"
+  | "messageId"
+  | "reasonCategory"
+  | "details"
+  | "status"
+  | "createdAt"
 >;
 
 export interface UserDataExport {
@@ -85,6 +94,10 @@ export interface UserDataExport {
   directMessages: (typeof directMessages.$inferSelect)[];
   memberBlocks: (typeof memberBlocks.$inferSelect)[];
   messageReports: ExportedMessageReport[];
+  goals: (typeof goals.$inferSelect)[];
+  goalCheckIns: (typeof goalCheckIns.$inferSelect)[];
+  /** Convites e duplas, dos dois lados. A meta da outra pessoa fica de fora. */
+  goalPairs: (typeof goalPairs.$inferSelect)[];
   waitlistEntry: { name: string; email: string; createdAt: Date } | null;
 }
 
@@ -140,6 +153,9 @@ export async function exportUserData(
     messageRows,
     blockRows,
     messageReportRows,
+    goalRows,
+    checkInRows,
+    pairRows,
   ] = await Promise.all([
       db
         .select()
@@ -199,6 +215,7 @@ export async function exportUserData(
       db
         .select({
           id: messageReports.id,
+          targetType: messageReports.targetType,
           messageId: messageReports.messageId,
           reasonCategory: messageReports.reasonCategory,
           details: messageReports.details,
@@ -207,6 +224,18 @@ export async function exportUserData(
         })
         .from(messageReports)
         .where(eq(messageReports.reporterUserId, userId)),
+      db.select().from(goals).where(eq(goals.userId, userId)),
+      db
+        .select(getTableColumns(goalCheckIns))
+        .from(goalCheckIns)
+        .innerJoin(goals, eq(goals.id, goalCheckIns.goalId))
+        .where(eq(goals.userId, userId)),
+      db
+        .select()
+        .from(goalPairs)
+        .where(
+          or(eq(goalPairs.inviterId, userId), eq(goalPairs.inviteeId, userId))
+        ),
     ]);
 
   return {
@@ -227,6 +256,9 @@ export async function exportUserData(
     directMessages: messageRows,
     memberBlocks: blockRows,
     messageReports: messageReportRows,
+    goals: goalRows,
+    goalCheckIns: checkInRows,
+    goalPairs: pairRows,
     waitlistEntry: waitlistRows[0] ?? null,
   };
 }
@@ -513,8 +545,8 @@ export async function deleteUserAccountLgpd(
   batchStatements.push(db.delete(posts).where(eq(posts.authorId, userId)));
   batchStatements.push(db.delete(sessions).where(eq(sessions.userId, userId)));
   batchStatements.push(db.delete(accounts).where(eq(accounts.userId, userId)));
-  // Projetos, salvos, mencoes, lembretes, conversas e mensagens de live saem em
-  // cascata com o User.
+  // Projetos, salvos, mencoes, lembretes, conversas, metas e mensagens de live
+  // saem em cascata com o User.
   // Nao toca em access_logs (retencao legal de 6 meses).
   batchStatements.push(db.delete(users).where(eq(users.id, userId)));
 

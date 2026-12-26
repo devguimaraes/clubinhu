@@ -8,7 +8,11 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { REPORT_REASON_CATEGORIES, REPORT_STATUSES } from "../constants";
+import {
+  PRIVATE_REPORT_TYPES,
+  REPORT_REASON_CATEGORIES,
+  REPORT_STATUSES,
+} from "../constants";
 import { users } from "./auth";
 
 /** Sempre duas pessoas, com o menor id em `first`: assim a dupla e unica. */
@@ -82,8 +86,8 @@ export const memberBlocks = sqliteTable(
 );
 
 /**
- * Denuncia de mensagem. Guarda uma copia do texto porque quem escreveu pode
- * apagar, e porque o Admin nao abre a conversa dos outros.
+ * Denuncia de texto que o Admin nao tem onde ver: mensagem direta e meta.
+ * Guarda uma copia porque quem escreveu pode apagar.
  */
 export const messageReports = sqliteTable(
   "message_reports",
@@ -96,6 +100,10 @@ export const messageReports = sqliteTable(
     authorUserId: text("author_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    targetType: text("target_type", { enum: PRIVATE_REPORT_TYPES })
+      .notNull()
+      .default("message"),
+    // Id da mensagem ou da meta, conforme `targetType`.
     messageId: text("message_id").notNull(),
     body: text("body").notNull(),
     reasonCategory: text("reason_category", {

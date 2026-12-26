@@ -27,6 +27,7 @@ const TARGET_LABEL: Record<ReportableType, string> = {
   post: "Publicação",
   comment: "Comentário",
   message: "Mensagem direta",
+  goal: "Meta em dupla",
 };
 
 const REASON_LABEL: Record<ReportReasonCategory, string> = {

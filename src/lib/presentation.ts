@@ -17,6 +17,7 @@ import {
   type PostView,
   type ProjectFields,
 } from "@/modules/community";
+import { GoalError } from "@/modules/goals";
 import { IdentityError, type PublicProfile } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
 import { getSignedMediaReadUrls, MediaError } from "@/modules/media";
@@ -117,6 +118,7 @@ export function getActionErrorMessage(
   if (
     error instanceof IdentityError ||
     error instanceof CommunityError ||
+    error instanceof GoalError ||
     error instanceof LiveError ||
     error instanceof MediaError ||
     error instanceof MessageError ||

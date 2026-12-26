@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { RateLimitError } from "@/lib/rate-limit";
 import { CommunityError } from "@/modules/community";
+import { GoalError } from "@/modules/goals";
 import { IdentityError } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
 import { MediaError } from "@/modules/media";
@@ -83,6 +84,7 @@ export function handleApiError(error: unknown): NextResponse {
   }
   if (
     error instanceof CommunityError ||
+    error instanceof GoalError ||
     error instanceof LiveError ||
     error instanceof MessageError
   ) {

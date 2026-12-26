@@ -75,6 +75,8 @@ export const USAGE_LIMITS = {
   message: { maxRequests: 60, windowMs: 5 * MINUTE_MS },
   // Escrever para muita gente que nunca respondeu e o jeito do spam.
   conversation: { maxRequests: 20, windowMs: 24 * 60 * MINUTE_MS },
+  goal: { maxRequests: 30, windowMs: 60 * MINUTE_MS },
+  pairInvite: { maxRequests: 10, windowMs: 24 * 60 * MINUTE_MS },
 } as const;
 
 /** `subject` e o id do Member ou o hash do IP. */

@@ -11,6 +11,7 @@ export {
   topics,
 } from "./community";
 export { accessLogs, rateLimits } from "./compliance";
+export { goalCheckIns, goalPairs, goals } from "./goals";
 export {
   invitations,
   profiles,

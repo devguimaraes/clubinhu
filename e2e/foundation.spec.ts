@@ -168,6 +168,9 @@ test.describe("Clubinhu foundation & public flows", () => {
     await page.goto("/feed");
     await expect(page).toHaveURL(/\/entrar(\?|$)/);
 
+    await page.goto("/metas");
+    await expect(page).toHaveURL(/\/entrar(\?|$)/);
+
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/entrar(\?|$)/);
   });

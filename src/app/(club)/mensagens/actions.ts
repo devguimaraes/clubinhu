@@ -5,6 +5,7 @@ import type { ActionResult } from "@/app/(club)/actions";
 import { asMember } from "@/lib/member-action";
 import { type ClientMessage, toClientMessages } from "@/lib/message-view";
 import { enforceUsageLimit } from "@/lib/rate-limit";
+import { endPairsBetween } from "@/modules/goals";
 import {
   deleteOwnMessage,
   hasConversation,
@@ -54,7 +55,11 @@ export async function setMemberBlockedAction(
     blockSchema,
     rawInput,
     "Não foi possível mudar o bloqueio.",
-    ({ memberId, blocked }, { runtime, user }) =>
-      setMemberBlocked(runtime.db, user.id, memberId, blocked)
+    async ({ memberId, blocked }, { runtime, user }) => {
+      await setMemberBlocked(runtime.db, user.id, memberId, blocked);
+      if (blocked) {
+        await endPairsBetween(runtime.db, user.id, memberId);
+      }
+    }
   );
 }

@@ -50,9 +50,9 @@ export function PrivacyControls() {
           <CardTitle className="text-base">Exportar seus dados</CardTitle>
           <CardDescription>
             Baixe uma cópia em formato JSON com seu perfil, publicações,
-            comentários, curtidas, mensagens que você escreveu e metadados de
-            mídia vinculados à sua conta
-            (sem chaves internas ou URLs assinadas).
+            comentários, curtidas, mensagens que você escreveu, metas e
+            metadados de mídia vinculados à sua conta (sem chaves internas ou
+            URLs assinadas).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -72,7 +72,7 @@ export function PrivacyControls() {
           </CardTitle>
           <CardDescription>
             Esta ação é permanente e remove seu perfil, publicações, conversas
-            por mensagem, sessões e arquivos de mídia vinculados no
+            por mensagem, metas, sessões e arquivos de mídia vinculados no
             armazenamento. As conversas somem também para a outra pessoa.
             Comentários com
             respostas de outros membros são anonimizados para preservar o

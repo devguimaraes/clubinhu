@@ -15,6 +15,7 @@ import {
   Search,
   Shield,
   SpellCheck,
+  Target,
   UserRound,
 } from "lucide-react";
 import { useCompose } from "@/components/club/compose-provider";
@@ -46,6 +47,7 @@ const WORD_GAME: NavItem = {
   label: "Palavrinha",
   icon: SpellCheck,
 };
+const GOALS: NavItem = { href: "/metas", label: "Metas", icon: Target };
 const LIVES: NavItem = { href: "/lives", label: "Lives", icon: Radio };
 const MESSAGES: NavItem = {
   href: "/mensagens",
@@ -115,6 +117,7 @@ export function ClubSidebar({
     SEARCH,
     SHOWCASE,
     ...(hasWordGame ? [WORD_GAME] : []),
+    GOALS,
     LIVES,
     MESSAGES,
     NOTICES,
@@ -206,8 +209,12 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
     return null;
   }
 
-  // No celular a Vitrine nao tem aba propria: a porta dela e o Explorar.
-  const place = pathname.startsWith(SHOWCASE.href) ? SEARCH.href : pathname;
+  // No celular a Vitrine e as Metas nao tem aba propria: a porta e o Explorar.
+  const place = [SHOWCASE.href, GOALS.href].some((href) =>
+    pathname.startsWith(href)
+  )
+    ? SEARCH.href
+    : pathname;
   const current = (href: string) =>
     isActiveRoute(place, href, ownHref) ? ("page" as const) : undefined;
   const tab = (item: NavItem) => (

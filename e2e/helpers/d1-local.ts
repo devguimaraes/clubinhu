@@ -253,6 +253,27 @@ export function seedLocalMessage(params: {
   });
 }
 
+/** Meta de outro membro e o convite dele para a dupla. */
+export function seedLocalGoalInvite(params: {
+  from: string;
+  to: string;
+  month: string;
+  body: string;
+}): void {
+  withLocalDb((db) => {
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO goals (id, user_id, month, body, visibility, created_at, updated_at)
+       SELECT ?, user_id, ?, ?, 'pair', ?, ? FROM profiles WHERE handle = ?`
+    ).run(randomUUID(), params.month, params.body, now, now, params.from);
+    db.prepare(
+      `INSERT INTO goal_pairs (id, month, inviter_id, invitee_id, created_at)
+       SELECT ?, ?, a.user_id, b.user_id, ? FROM profiles a, profiles b
+       WHERE a.handle = ? AND b.handle = ?`
+    ).run(randomUUID(), params.month, now, params.from, params.to);
+  });
+}
+
 /** Uma palavra que ja comecou nao sai pela tela, entao a limpeza e no banco. */
 export function clearLocalWords(): void {
   withLocalDb((db) => {

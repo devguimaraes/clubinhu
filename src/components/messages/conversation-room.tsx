@@ -439,7 +439,7 @@ export function ConversationRoom({
         open={confirmBlock}
         onOpenChange={setConfirmBlock}
         title={`Bloquear ${name}?`}
-        description="Vocês param de trocar mensagens. Os posts continuam aparecendo para os dois lados."
+        description="Vocês param de trocar mensagens e, se forem dupla de metas, a dupla termina. Os posts continuam aparecendo para os dois lados."
         confirmLabel="Bloquear"
         onConfirm={() => void handleBlock(true)}
         returnFocusRef={menuRef}

@@ -7,7 +7,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { PROFILE_NICHES } from "../constants";
+import { PROFILE_NICHES, type Segment } from "../constants";
 import { users } from "./auth";
 import { mediaAssets } from "./community";
 
@@ -66,6 +66,11 @@ export const profiles = sqliteTable(
     displayName: text("display_name").notNull(),
     bio: text("bio"),
     niche: text("niche", { enum: PROFILE_NICHES }).notNull(),
+    // Lista curta em JSON: sai junto com o Profile na exportacao e na exclusao.
+    segments: text("segments", { mode: "json" })
+      .$type<Segment[]>()
+      .notNull()
+      .default([]),
     avatarMediaId: text("avatar_media_id").references(() => mediaAssets.id, {
       onDelete: "set null",
     }),

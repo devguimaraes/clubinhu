@@ -29,7 +29,7 @@ Pedido de entrada deixado no site por quem ainda não tem `Invitation` (nome, e-
 _Avoid_: Lead, Subscriber, Signup, Request
 
 **Profile**:
-Identidade profissional de um `Member` dentro da comunidade, reunindo nome, `@handle`, bio, avatar, nicho e links de redes sociais ou portfólio.
+Identidade profissional de um `Member` dentro da comunidade, reunindo nome, `@handle`, bio, avatar, área de atuação (`niche`), `Segment`s atendidos e links de redes sociais ou portfólio.
 _Avoid_: Bio, UserCard, AccountInfo
 
 **Admin**:
@@ -45,6 +45,10 @@ _Avoid_: Ban, Block, Deactivation
 **Topic**:
 Categoria fixa mantida por um `Admin` para classificar e filtrar as publicações da timeline.
 _Avoid_: Channel, Group, Category, Tag, Space
+
+**Segment**:
+Mercado que um `Member` atende (vários por `Profile`) ou de que um `Post` trata (no máximo um), como saúde ou moda. Serve de filtro na timeline, na Vitrine e no Explorar, e complementa o `Topic`, sem criar espaço separado. Não confundir com `niche`, que é o que a pessoa faz.
+_Avoid_: Niche, Industry, Vertical, Group
 
 **Post**:
 Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`. O texto só pode sair do clube se o autor liberar, post a post.

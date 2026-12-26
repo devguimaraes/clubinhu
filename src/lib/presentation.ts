@@ -3,6 +3,7 @@ import type {
   AllowedImageMimeType,
   MediaSource,
   ProfileNiche,
+  Segment,
 } from "@/db/constants";
 import { mediaAssets } from "@/db/schema";
 import type { MentionRef } from "@/lib/mentions";
@@ -46,6 +47,7 @@ export interface ClientPostView {
     slug: string;
     name: string;
   };
+  segment: Segment | null;
   /** Preenchido quando o Post e um projeto da Vitrine. */
   project: ProjectFields | null;
   body: string;
@@ -307,6 +309,7 @@ export async function serializePostsForClient(
           : null,
       },
       topic: post.topic,
+      segment: post.segment,
       project: post.project,
       body: post.body,
       mentions: post.mentions,
@@ -421,6 +424,7 @@ export async function serializeProfilesForClient(
     displayName: profile.displayName,
     bio: profile.bio,
     niche: profile.niche,
+    segments: profile.segments,
     avatarMediaId: profile.avatarMediaId,
     avatarUrl: profile.avatarMediaId
       ? (avatarUrlMap.get(profile.avatarMediaId) ?? null)

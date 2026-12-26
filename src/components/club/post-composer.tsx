@@ -1,16 +1,11 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import {
-  AlertCircle,
-  ImagePlus,
-  Loader2,
-  Send,
-  Sparkles,
-} from "lucide-react";
+import { AlertCircle, ImagePlay, ImagePlus, Loader2, Send } from "lucide-react";
 import { createPostAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import type { Segment } from "@/db/constants";
 import { useDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { AttachmentGrid } from "./attachment-grid";
@@ -18,6 +13,7 @@ import { GifPicker } from "./gif-picker";
 import type { SelectedGiphyGif } from "./media-upload-helper";
 import { LimitRing } from "./limit-ring";
 import { MentionTextarea } from "./mention-textarea";
+import { SegmentSelect } from "./segment-picker";
 import { SendPlane } from "./send-plane";
 import { SwitchRow } from "./switch-row";
 import { useAttachments } from "./use-attachments";
@@ -46,6 +42,7 @@ export function PostComposer({
     topics.find((t) => t.slug === defaultTopicSlug)?.id ?? topics[0]?.id ?? "";
 
   const [topicId, setTopicId] = useState(initialTopic);
+  const [segment, setSegment] = useState<Segment | null>(null);
   const [body, setBody] = useDraft("post");
   const [allowExternalShare, setAllowExternalShare] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
@@ -101,6 +98,7 @@ export function PostComposer({
 
       const result = await createPostAction({
         topicId,
+        segment,
         body: body.trim(),
         mediaAssetIds,
         giphyAttachments,
@@ -178,6 +176,12 @@ export function PostComposer({
               </option>
             ))}
           </select>
+          <SegmentSelect
+            label="Segmento do post"
+            value={segment}
+            onValueChange={setSegment}
+            className="max-w-36"
+          />
 
           <input
             ref={fileInputRef}
@@ -212,7 +216,7 @@ export function PostComposer({
             disabled={remainingSlots === 0}
             onClick={() => setShowGifPicker((prev) => !prev)}
           >
-            <Sparkles aria-hidden="true" />
+            <ImagePlay aria-hidden="true" />
             <span>GIF</span>
           </Button>
         </div>

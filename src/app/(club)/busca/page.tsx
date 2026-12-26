@@ -4,6 +4,7 @@ import { GalleryVerticalEnd, Search, X } from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
 import { MemberRow } from "@/components/club/member-row";
 import { PostCard } from "@/components/club/post-card";
+import { SegmentMenu } from "@/components/club/segment-menu";
 import {
   TopicIcon,
   topicHref,
@@ -15,7 +16,9 @@ import { Input } from "@/components/ui/input";
 import {
   PROFILE_NICHE_LABELS,
   PROFILE_NICHES,
+  parseSegment,
   type ProfileNiche,
+  type Segment,
 } from "@/db/constants";
 import {
   serializePostsForClient,
@@ -27,6 +30,7 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/search-params";
+import { hrefsBySegment } from "@/lib/segment-hrefs";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listActiveTopics, searchPostsFts } from "@/modules/community";
@@ -44,6 +48,7 @@ const PEOPLE_PREVIEW = 6;
 interface ExploreParams {
   q?: string;
   nicho?: ProfileNiche;
+  segmento?: Segment;
   ver?: "pessoas";
   pagina?: number;
 }
@@ -79,7 +84,9 @@ export default async function ExplorePage({
 
   const query = readParam(params.q).slice(0, 100);
   const niche = parseNiche(readParam(params.nicho));
-  const onlyPeople = readParam(params.ver) === "pessoas" || Boolean(niche);
+  const segment = parseSegment(readParam(params.segmento));
+  const onlyPeople =
+    readParam(params.ver) === "pessoas" || Boolean(niche ?? segment);
   const page = onlyPeople ? readPage(params.pagina) : 1;
   const peopleLimit = onlyPeople ? PEOPLE_PER_PAGE : PEOPLE_PREVIEW;
 
@@ -88,6 +95,7 @@ export default async function ExplorePage({
     searchDirectory(runtime.db, {
       query: query || undefined,
       niche,
+      segment,
       sort: query || onlyPeople ? "name" : "newest",
       limit: peopleLimit + 1,
       offset: (page - 1) * PEOPLE_PER_PAGE,
@@ -126,6 +134,9 @@ export default async function ExplorePage({
             <input type="hidden" name="ver" value="pessoas" />
           ) : null}
           {niche ? <input type="hidden" name="nicho" value={niche} /> : null}
+          {segment ? (
+            <input type="hidden" name="segmento" value={segment} />
+          ) : null}
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -143,7 +154,12 @@ export default async function ExplorePage({
           />
           {query ? (
             <Link
-              href={exploreHref({ ...shared, q: undefined, nicho: niche })}
+              href={exploreHref({
+                ...shared,
+                q: undefined,
+                nicho: niche,
+                segmento: segment,
+              })}
               aria-label="Limpar busca"
               className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
             >
@@ -194,9 +210,19 @@ export default async function ExplorePage({
 
       {!query || onlyPeople || members.length > 0 ? (
         <section aria-labelledby="explore-people" className="space-y-3">
-          <h2 id="explore-people" className="text-lg font-extrabold">
-            {query ? "Pessoas" : "Quem tá aqui"}
-          </h2>
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            <h2 id="explore-people" className="text-lg font-extrabold">
+              {query ? "Pessoas" : "Quem tá aqui"}
+            </h2>
+            {!query || onlyPeople ? (
+              <SegmentMenu
+                current={segment}
+                hrefs={hrefsBySegment((option) =>
+                  exploreHref({ ...shared, nicho: niche, segmento: option })
+                )}
+              />
+            ) : null}
+          </div>
           {!query || onlyPeople ? (
             <nav
               aria-label="Filtrar por área"
@@ -205,7 +231,11 @@ export default async function ExplorePage({
               {[undefined, ...PROFILE_NICHES].map((option) => (
                 <Link
                   key={option ?? "all"}
-                  href={exploreHref({ ...shared, nicho: option })}
+                  href={exploreHref({
+                    ...shared,
+                    nicho: option,
+                    segmento: segment,
+                  })}
                   scroll={false}
                   aria-current={option === niche ? "true" : undefined}
                   className="flex h-11 shrink-0 items-center rounded-full border border-input px-4 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background"
@@ -224,7 +254,7 @@ export default async function ExplorePage({
               ))}
             </ul>
           ) : !isEmpty || !query ? (
-            <p className="text-muted-foreground">Ninguém dessa área ainda.</p>
+            <p className="text-muted-foreground">Ninguém com esse filtro ainda.</p>
           ) : null}
           {hasMorePeople ? (
             <Button variant="secondary" className="h-11" asChild>
@@ -232,6 +262,7 @@ export default async function ExplorePage({
                 href={exploreHref({
                   ...shared,
                   nicho: niche,
+                  segmento: segment,
                   ver: "pessoas",
                   pagina: onlyPeople ? page + 1 : undefined,
                 })}

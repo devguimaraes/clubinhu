@@ -127,6 +127,12 @@ Duas regras valem para qualquer interação nova:
 
 A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 
+## Segmentos
+
+- `SegmentMenu` filtra uma lista e fica ao lado da ordem dela. O filtro vai no endereço (`?segmento=saude`), e o botão mostra o que está escolhido.
+- `SegmentPicker` marca vários (perfil); `SegmentSelect` marca um (post e projeto). Os dois são opcionais.
+- No post, o segmento entra na linha do tópico: "em Geral e Saúde".
+
 ## Vitrine
 
 - `ProjectGrid` mostra os projetos na Vitrine e no perfil: uma coluna no celular, duas a partir de `sm`. O card inteiro abre o projeto; só o voto fica por cima.

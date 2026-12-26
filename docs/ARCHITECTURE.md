@@ -170,11 +170,11 @@ erDiagram
 - **`auth.ts`:** tabelas do Better Auth para SQLite (`users` com `role: 'member' | 'admin'` e `invitedByInvitationId`, `sessions`, `accounts`, `verifications`).
 - **`identity.ts`:**
   - `invitations`: `id`, `code` (unique), `createdByAdminId`, `note`, `maxUses`, `usesCount`, `expiresAt`, `revokedAt`, `createdAt`.
-  - `profiles`: `userId` (PK/FK), `handle` (unique lowercase), `displayName`, `bio`, `niche`, `avatarMediaId`, `instagramUrl`, `tiktokUrl`, `youtubeUrl`, `linkedinUrl`, `websiteUrl`, `noticesSeenAt` (até onde os avisos já foram vistos), timestamps.
+  - `profiles`: `userId` (PK/FK), `handle` (unique lowercase), `displayName`, `bio`, `niche`, `segments` (lista em JSON, [ADR-0013](./adr/0013-segments-are-a-filter.md)), `avatarMediaId`, `instagramUrl`, `tiktokUrl`, `youtubeUrl`, `linkedinUrl`, `websiteUrl`, `noticesSeenAt` (até onde os avisos já foram vistos), timestamps.
   - `suspensions`: `id`, `userId`, `suspendedByAdminId`, `reason`, `active`, `revokedAt`, `createdAt`.
 - **`community.ts`:**
   - `topics`: `id`, `slug` (unique), `name`, `description`, `sortOrder`, `archivedAt`.
-  - `posts`: `id`, `authorId`, `topicId`, `body`, `pinnedAt`, `editedAt`, `deletedAt`, timestamps (indexado via tabela virtual `posts_fts` em FTS5 para busca textual).
+  - `posts`: `id`, `authorId`, `topicId`, `body`, `segment` (opcional), `pinnedAt`, `editedAt`, `deletedAt`, timestamps (indexado via tabela virtual `posts_fts` em FTS5 para busca textual).
   - `projects`: PK `postId` (FK para `posts`, apagada junto), `title`, `url`, `inProgress`, `createdAt`. Faz de um `Post` um `Project`. O voto é a linha de `likes` do próprio `Post`, e dois gatilhos guardam o nome no `posts_fts` ([ADR-0012](./adr/0012-projects-are-posts.md)).
   - `comments`: `id`, `postId`, `authorId`, `parentCommentId` (FK nullable para `comments.id`, formando a árvore estilo Reddit), `rootCommentId` (FK nullable para o comentário raiz da subárvore), `depth` (inteiro: `0` para raiz, `1`, `2`, `3`...), `body`, `editedAt`, `deletedAt`, timestamps. Índices em `(postId, parentCommentId, createdAt)` e `(postId, rootCommentId, createdAt)` para montar a árvore sem N+1.
   - `likes`: `id`, `userId`, `targetType` (`'post' | 'comment'`), `targetId`, `createdAt`. Unique `(userId, targetType, targetId)`.

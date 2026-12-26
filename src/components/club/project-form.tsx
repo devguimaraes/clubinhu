@@ -7,12 +7,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PROJECT_TITLE_MAX } from "@/db/constants";
+import { PROJECT_TITLE_MAX, type Segment } from "@/db/constants";
 import { useDraft } from "@/lib/draft";
 import type { ClientPostView } from "@/lib/presentation";
 import { AttachmentGrid } from "./attachment-grid";
 import type { ComposerAttachment } from "./media-upload-helper";
 import { MentionTextarea } from "./mention-textarea";
+import { SegmentSelect } from "./segment-picker";
 import { SwitchRow } from "./switch-row";
 import { useAttachments } from "./use-attachments";
 
@@ -51,6 +52,7 @@ export function ProjectForm({
   const [inProgress, setInProgress] = useState(
     post?.project?.inProgress ?? false
   );
+  const [segment, setSegment] = useState<Segment | null>(null);
   const [allowExternalShare, setAllowExternalShare] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -95,6 +97,7 @@ export function ProjectForm({
       const result = await createPostAction({
         ...fields,
         mediaAssetIds,
+        segment,
         allowExternalShare,
       });
       if (!result.ok || !result.data) {
@@ -154,6 +157,18 @@ export function ProjectForm({
           maxLength={500}
         />
       </div>
+
+      {post ? null : (
+        <div className="space-y-2">
+          <Label htmlFor="project-segment">Segmento do cliente (opcional)</Label>
+          <SegmentSelect
+            id="project-segment"
+            value={segment}
+            onValueChange={setSegment}
+            className="w-full"
+          />
+        </div>
+      )}
 
       <div className="space-y-3">
         <div className="flex items-center gap-3">

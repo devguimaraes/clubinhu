@@ -1,7 +1,12 @@
 import { and, asc, desc, eq, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
-import { PROFILE_NICHES, type ProfileNiche } from "@/db/constants";
+import {
+  PROFILE_NICHES,
+  type ProfileNiche,
+  type Segment,
+  SEGMENTS,
+} from "@/db/constants";
 import { mediaAssets, profiles, suspensions, users } from "@/db/schema";
 import { IdentityError } from "./errors";
 
@@ -74,6 +79,11 @@ export const profileInputSchema = z.object({
       message: "A bio pode ter no máximo 500 caracteres.",
     }),
   niche: z.enum(PROFILE_NICHES),
+  segments: z
+    .array(z.enum(SEGMENTS))
+    .default([])
+    // Na ordem da lista e sem repetir, qualquer que seja a ordem dos toques.
+    .transform((picked) => SEGMENTS.filter((item) => picked.includes(item))),
   avatarMediaId: z
     .union([z.string().uuid(), z.null()])
     .optional()
@@ -90,6 +100,7 @@ export type ProfileInput = z.input<typeof profileInputSchema>;
 export const directorySearchSchema = z.object({
   query: z.string().trim().max(100).optional(),
   niche: z.enum(PROFILE_NICHES).optional(),
+  segment: z.enum(SEGMENTS).optional(),
   sort: z.enum(["name", "newest"]).default("name"),
   limit: z.number().int().min(1).max(50).default(20),
   offset: z.number().int().min(0).default(0),
@@ -103,6 +114,8 @@ export interface PublicProfile {
   displayName: string;
   bio: string | null;
   niche: ProfileNiche;
+  /** Mercados que o Member atende. */
+  segments: Segment[];
   avatarMediaId: string | null;
   instagramUrl: string | null;
   tiktokUrl: string | null;
@@ -202,6 +215,7 @@ export async function upsertProfile(
           displayName: data.displayName,
           bio: data.bio,
           niche: data.niche,
+          segments: data.segments,
           avatarMediaId: data.avatarMediaId,
           instagramUrl: data.instagramUrl,
           tiktokUrl: data.tiktokUrl,
@@ -218,6 +232,7 @@ export async function upsertProfile(
         displayName: data.displayName,
         bio: data.bio,
         niche: data.niche,
+        segments: data.segments,
         avatarMediaId: data.avatarMediaId,
         instagramUrl: data.instagramUrl,
         tiktokUrl: data.tiktokUrl,
@@ -309,6 +324,7 @@ export async function getProfileByUserId(
       displayName: profiles.displayName,
       bio: profiles.bio,
       niche: profiles.niche,
+      segments: profiles.segments,
       avatarMediaId: profiles.avatarMediaId,
       instagramUrl: profiles.instagramUrl,
       tiktokUrl: profiles.tiktokUrl,
@@ -341,6 +357,7 @@ export async function getProfileByHandle(
       displayName: profiles.displayName,
       bio: profiles.bio,
       niche: profiles.niche,
+      segments: profiles.segments,
       avatarMediaId: profiles.avatarMediaId,
       instagramUrl: profiles.instagramUrl,
       tiktokUrl: profiles.tiktokUrl,
@@ -435,7 +452,7 @@ export async function searchDirectory(
     );
   }
 
-  const { query, niche, sort, limit, offset } = parsed.data;
+  const { query, niche, segment, sort, limit, offset } = parsed.data;
 
   const conditions = [
     notExists(
@@ -453,6 +470,12 @@ export async function searchDirectory(
 
   if (niche) {
     conditions.push(eq(profiles.niche, niche));
+  }
+
+  if (segment) {
+    conditions.push(
+      sql`EXISTS (SELECT 1 FROM json_each(${profiles.segments}) WHERE value = ${segment})`
+    );
   }
 
   if (query && query.length > 0) {
@@ -476,6 +499,7 @@ export async function searchDirectory(
       displayName: profiles.displayName,
       bio: profiles.bio,
       niche: profiles.niche,
+      segments: profiles.segments,
       avatarMediaId: profiles.avatarMediaId,
       instagramUrl: profiles.instagramUrl,
       tiktokUrl: profiles.tiktokUrl,

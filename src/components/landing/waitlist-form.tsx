@@ -10,6 +10,7 @@ import { Eyes, MemberCard, TiltCard } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LANDING_TITLE } from "./styles";
 
 const INITIAL: WaitlistFormState = { status: "idle" };
 
@@ -45,12 +46,9 @@ export function WaitlistForm() {
 
       <div className="w-full space-y-5 lg:flex-1">
         <div className="space-y-3">
-          <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
-            Peça o seu convite.
-          </h2>
-          <p className="max-w-lg text-lg">
-            A gente abre aos poucos, por ordem de chegada. Deixe nome e e-mail
-            e receba o convite quando for a sua vez.
+          <h2 className={LANDING_TITLE}>Peça o seu convite</h2>
+          <p className="text-lg">
+            Ele chega no seu e-mail, por ordem de chegada na lista.
           </p>
         </div>
 

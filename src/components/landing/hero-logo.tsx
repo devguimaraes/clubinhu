@@ -43,7 +43,7 @@ export function HeroLogo() {
     >
       <Mascot
         name="pauta"
-        className="relative z-10 -mb-[6.5%] ml-[33%] w-[26%]"
+        className="relative z-10 -mb-[6.5%] ml-[46%] w-[min(54%,24svh)] -translate-x-1/2 sm:w-[26%]"
         decorative
       />
       <div className="@container relative">

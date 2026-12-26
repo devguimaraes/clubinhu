@@ -62,15 +62,15 @@ test.describe("Clubinhu foundation & public flows", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "O Grupinho: A comunidade de quem trabalha com social media.",
+        name: "O Grupinho: Um espaço seguro para quem trabalha com social media",
       })
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Já tenho convite" })
     ).toHaveAttribute("href", "/cadastro");
-    // Hero, barra fixa e fim da pagina levam para a mesma lista.
+    // Hero e barra fixa levam para a mesma lista.
     const invites = page.getByRole("link", { name: "Pedir convite" });
-    await expect(invites).toHaveCount(3);
+    await expect(invites).toHaveCount(2);
     for (const invite of await invites.all()) {
       await expect(invite).toHaveAttribute("href", "#lista");
     }
@@ -83,13 +83,18 @@ test.describe("Clubinhu foundation & public flows", () => {
         await page.setViewportSize(viewport);
       }
     }
-    const demoLike = page.getByRole("button", {
-      name: "Curtir o post de Rita",
-    });
-    await demoLike.click();
+    // Cada motivo abre a sua conversa de exemplo.
+    const referral = page.getByText("Preciso de alguém de vídeo em Recife");
+    await expect(referral).toBeHidden();
+    await page.getByRole("tab", { name: "Pedir indicação" }).click();
+    await expect(referral).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Assunto de quem é da área." })
+      page.getByRole("heading", { name: "Lives com convidados do mercado" })
     ).toBeVisible();
+    const price = page.getByText("Entrar e participar é gratuito.");
+    await expect(price).toBeHidden();
+    await page.getByText("Quanto custa?").click();
+    await expect(price).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(
       await page.evaluate(

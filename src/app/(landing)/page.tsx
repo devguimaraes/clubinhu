@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChevronDown } from "lucide-react";
 import Link from "@/components/link";
 import {
   BRAND_DESCRIPTION,
@@ -8,15 +9,16 @@ import {
   MemberCardBack,
   TiltCard,
 } from "@/components/brand";
-import { Features } from "@/components/landing/features";
-import { FinalCall } from "@/components/landing/final-call";
+import { Conversations } from "@/components/landing/conversations";
 import { HeroLogo } from "@/components/landing/hero-logo";
 import { JobStrip } from "@/components/landing/job-strip";
-import { Manifesto } from "@/components/landing/manifesto";
-import { Topics } from "@/components/landing/topics";
+import { Program } from "@/components/landing/program";
+import { Safety } from "@/components/landing/safety";
+import { LANDING_TITLE, LANDING_WRAP } from "@/components/landing/styles";
 import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
 import { getRuntimeAccessMode, getRuntimeSiteOrigin } from "@/lib/runtime";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: "/og.png",
           width: 1200,
           height: 630,
-          alt: `${BRAND_NAME}: a comunidade de quem trabalha com social media`,
+          alt: `${BRAND_NAME}: um espaço seguro para quem trabalha com social media`,
         },
       ],
     },
@@ -58,12 +60,17 @@ function faq(isInviteOnly: boolean) {
     {
       question: "Como eu entro?",
       answer: isInviteOnly
-        ? "Por convite. Deixe nome e e-mail na lista e, quando for a sua vez, você recebe um link para criar a conta. Se alguém já mandou um convite para você, é só abrir."
-        : "Crie a conta, confirme o e-mail e monte o seu perfil. As inscrições estão abertas.",
+        ? "Deixe nome e e-mail na lista. Os convites saem por ordem de chegada, com um link para criar a conta."
+        : "Crie a conta, confirme o e-mail e monte o seu perfil.",
     },
     {
       question: "Quanto custa?",
       answer: "Hoje, nada. Entrar e participar é gratuito.",
+    },
+    {
+      question: "O que já funciona?",
+      answer:
+        "As conversas, os perfis, a busca, os avisos e a carteirinha. As lives, a newsletter, os cases em grupo, o jogo e as metas ainda vão estrear.",
     },
     {
       question: "Preciso postar sempre?",
@@ -71,34 +78,32 @@ function faq(isInviteOnly: boolean) {
         "Não. Dá para só ler, salvar o que for útil e perguntar quando precisar.",
     },
     {
-      question: "O que eu escrevo lá aparece no Google?",
+      question: "Posso apagar os meus dados?",
       answer:
-        "Não. Posts, comentários e perfis só abrem para membros. Um post só pode ser compartilhado fora daqui se quem escreveu liberar, um por um. Mesmo assim, pedimos aos buscadores que não mostrem.",
-    },
-    {
-      question: "E os meus dados?",
-      answer:
-        "São seus. Nas configurações, você baixa tudo o que publicou ou exclui a conta quando quiser.",
+        "Sim. Nas configurações, você baixa tudo o que publicou ou exclui a conta quando quiser.",
     },
   ];
 }
 
 const ANCHORS = [
-  { href: "#assuntos", label: "Assuntos" },
-  { href: "#funcionalidades", label: "Funcionalidades" },
+  { href: "#conversas", label: "Conversas" },
+  { href: "#seguranca", label: "Segurança" },
+  { href: "#programacao", label: "Lives e newsletter" },
   { href: "#duvidas", label: "Dúvidas" },
 ] as const;
 
 /** Chamada principal: muda com o modo de acesso, em toda a pagina. */
 function JoinButton({
   isInviteOnly,
+  variant,
   className,
 }: {
   isInviteOnly: boolean;
+  variant?: "outline";
   className?: string;
 }) {
   return (
-    <Button className={className} asChild>
+    <Button variant={variant} className={className} asChild>
       {isInviteOnly ? (
         <a href="#lista">Pedir convite</a>
       ) : (
@@ -146,29 +151,34 @@ export default async function LandingPage() {
         }}
       />
 
-      <header className="relative isolate overflow-clip bg-brand-tomato text-white">
-        <div className="mx-auto max-w-[77.5rem] px-4 pb-10 sm:px-6 sm:pb-14">
-          <nav
-            aria-label="Principal"
-            className="absolute inset-x-0 top-0 z-10 mx-auto flex h-18 max-w-[77.5rem] items-center justify-end px-4 sm:px-6"
+      <header className="relative isolate flex min-h-[min(100svh,60rem)] flex-col overflow-clip bg-brand-tomato text-white">
+        <nav
+          aria-label="Principal"
+          className={cn(
+            LANDING_WRAP,
+            "absolute inset-x-0 top-0 z-10 flex h-18 items-center justify-end"
+          )}
+        >
+          <Link
+            href="/entrar"
+            className="flex min-h-11 items-center rounded-lg px-4 font-bold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-white"
           >
-            <Link
-              href="/entrar"
-              className="flex min-h-11 items-center rounded-lg px-4 font-bold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-white"
-            >
-              Já sou membro
-            </Link>
-          </nav>
-          <HeroLogo />
+            Entrar
+          </Link>
+        </nav>
+        <div className={cn(LANDING_WRAP, "flex flex-1 flex-col pb-8 sm:pb-12")}>
+          <div className="flex flex-1 flex-col justify-center sm:justify-end">
+            <HeroLogo />
+          </div>
           <div className="mt-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 sm:mt-9 lg:flex-nowrap">
-            <div className="max-w-[45rem] space-y-3">
+            <div className="max-w-[47rem] space-y-3">
               <h1 className="text-[clamp(1.875rem,4.4vw,3.25rem)] leading-[1.08] font-bold text-balance">
-                <span className="sr-only">{BRAND_NAME}: </span>A comunidade de
-                quem trabalha com social media.
+                <span className="sr-only">{BRAND_NAME}: </span>Um espaço seguro
+                para quem trabalha com social media
               </h1>
-              <p className="max-w-xl text-lg text-pretty">
-                Um lugar fechado para falar de preço, cliente, referência e job
-                com quem faz o mesmo que você.
+              <p className="text-lg text-pretty">
+                Uma comunidade para trocar, pedir indicação, desabafar e
+                aprender.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3 max-sm:w-full">
@@ -193,12 +203,12 @@ export default async function LandingPage() {
       <div className="sticky top-0 z-40 border-b bg-background">
         <nav
           aria-label="Nesta página"
-          className="mx-auto flex h-16 max-w-[77.5rem] items-center gap-2 px-4 sm:px-6"
+          className={cn(LANDING_WRAP, "flex h-16 items-center gap-2")}
         >
           <a
             href="#topo"
             aria-label="Voltar ao topo"
-            className="mr-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="mr-auto flex min-h-11 items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           >
             <Logo className="w-32" />
           </a>
@@ -206,26 +216,33 @@ export default async function LandingPage() {
             <a
               key={anchor.href}
               href={anchor.href}
-              className="flex min-h-11 items-center rounded-lg px-3 font-semibold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring max-md:hidden"
+              className="flex min-h-11 items-center rounded-lg px-3 font-semibold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring max-lg:hidden"
             >
               {anchor.label}
             </a>
           ))}
-          <JoinButton isInviteOnly={isInviteOnly} className="ml-2 h-11 px-5" />
+          <JoinButton
+            isInviteOnly={isInviteOnly}
+            variant="outline"
+            className="ml-2 h-11 px-5"
+          />
         </nav>
       </div>
 
       <main>
         <JobStrip />
-        <Manifesto />
-        <Topics />
-        <Features />
+        <Conversations />
+        <Safety isInviteOnly={isInviteOnly} />
+        <Program />
 
         <section
           id="lista"
           className="rings scroll-mt-16 overflow-clip bg-brand-blue text-brand-ink [--rings-at:50%_12rem] [--rings-color:rgb(28_24_48/0.06)] lg:[--rings-at:25%_50%]"
         >
-          <div className="mx-auto flex max-w-[77.5rem] flex-col items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:flex-row lg:gap-18">
+          <div className={cn(
+              LANDING_WRAP,
+              "flex flex-col items-center gap-12 py-16 sm:py-24 lg:flex-row lg:gap-18"
+            )}>
             {isInviteOnly ? (
               <WaitlistForm />
             ) : (
@@ -239,12 +256,8 @@ export default async function LandingPage() {
                   </TiltCard>
                 </div>
                 <div className="w-full space-y-4 lg:flex-1">
-                  <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
-                    Falta o seu nome aqui.
-                  </h2>
-                  <p className="max-w-lg text-lg">
-                    Você cria a conta, monta o perfil e já pode postar.
-                  </p>
+                  <h2 className={LANDING_TITLE}>Crie a sua conta</h2>
+                  <p className="text-lg">Monte o perfil e já entre na conversa.</p>
                   <Button
                     className="mt-2 h-14 bg-brand-ink px-6 text-base text-white hover:bg-brand-ink/85 focus-visible:ring-white max-sm:w-full"
                     asChild
@@ -259,43 +272,34 @@ export default async function LandingPage() {
 
         <section
           id="duvidas"
-          className="mx-auto grid max-w-[77.5rem] scroll-mt-16 gap-8 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_1.6fr]"
+          className={cn(
+            LANDING_WRAP,
+            "grid scroll-mt-16 gap-6 py-20 sm:py-28 lg:grid-cols-[1fr_1.6fr]"
+          )}
         >
-          <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
-            Perguntas frequentes.
-          </h2>
-          <dl className="divide-y border-y">
+          <h2 className={LANDING_TITLE}>Perguntas frequentes</h2>
+          <div className="divide-y">
             {questions.map((item) => (
-              <div key={item.question} className="py-5">
-                <dt className="font-heading text-xl font-bold">
+              <details key={item.question} className="group">
+                <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-lg font-heading text-xl font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                   {item.question}
-                </dt>
-                <dd className="mt-1.5 max-w-2xl text-[1.0625rem] text-muted-foreground">
+                  <ChevronDown
+                    className="size-6 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="pb-5 text-[1.0625rem] text-pretty text-muted-foreground">
                   {item.answer}
-                </dd>
-              </div>
+                </p>
+              </details>
             ))}
-          </dl>
+          </div>
         </section>
-
-        <FinalCall
-          text={
-            isInviteOnly
-              ? "Peça o convite e entre quando for a sua vez."
-              : "Crie a conta e já entre na conversa."
-          }
-        >
-          <JoinButton
-            isInviteOnly={isInviteOnly}
-            className="h-15 bg-white px-8 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-blue"
-          />
-        </FinalCall>
       </main>
 
-      <footer className="mt-auto border-t border-white/15 bg-brand-ink text-white">
-        <div className="mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-5 px-4 py-9 sm:px-6">
+      <footer className="mt-auto bg-brand-ink text-white">
+        <div className={cn(LANDING_WRAP, "py-9")}>
           <Logo className="w-36" />
-          <p>A comunidade de quem trabalha com social media.</p>
         </div>
       </footer>
     </div>

@@ -136,7 +136,7 @@ Secrets necessários no repositório GitHub (**Settings -> Secrets and variables
 
 - **CSP dinâmico com nonce:** gerado por request em [src/proxy.ts](../src/proxy.ts) (`script-src 'self' 'nonce-...' 'strict-dynamic'`), propagado ao `ThemeProvider` e aplicado também em redirects `307`.
 - **Headers de segurança:** `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
-- **Rate limiting distribuído:** tabela `rate_limits` no D1 com upsert atômico e limpa diariamente pelo Cron Trigger. Login, cadastro e reenvio de confirmação contam por IP (só o hash fica guardado); os valores estão em `rateLimit`, em [src/lib/auth.ts](../src/lib/auth.ts). Upload, post, comentário, denúncia e convite estão em `USAGE_LIMITS`, em [src/lib/rate-limit.ts](../src/lib/rate-limit.ts).
+- **Rate limiting distribuído:** tabela `rate_limits` no D1 com upsert atômico e limpa diariamente pelo Cron Trigger. Login, cadastro e reenvio de confirmação contam por IP (só o hash fica guardado); os valores estão em `rateLimit`, em [src/lib/auth.ts](../src/lib/auth.ts). Upload, post, edição, comentário, denúncia e convite estão em `USAGE_LIMITS`, em [src/lib/rate-limit.ts](../src/lib/rate-limit.ts).
 - **Tokens do Google:** cifrados no D1 (`encryptOAuthTokens`). Quem entrou antes disso passa a ter o token cifrado no próximo login.
 - **Autorização direta no D1:** guards `requireUser`, `requireMember` e `requireAdmin` consultam papel e `Suspension` direto no D1 (imunes ao `cookieCache`).
 - **Auditoria e LGPD:** `access_logs` append-only mantidos por 180 dias antes do expurgo automático; exclusão de conta remove conteúdo e agenda exclusão dos objetos no R2 via outbox.

@@ -19,10 +19,6 @@ const MORE = [
     text: "Saúde, gastronomia, moda: fale com quem atende o mesmo mercado.",
   },
   {
-    name: "Vitrine de projetos",
-    text: "Publique um trabalho e receba o voto de quem é da área.",
-  },
-  {
     name: "Encontros",
     text: "Agenda para conhecer o pessoal fora da tela.",
   },
@@ -113,7 +109,7 @@ export function Play() {
         </Panel>
       </div>
 
-      <dl className="mt-12 grid gap-x-10 gap-y-7 sm:mt-14 sm:grid-cols-3">
+      <dl className="mt-12 grid gap-x-10 gap-y-7 sm:mt-14 sm:grid-cols-2">
         {MORE.map((item) => (
           <div key={item.name}>
             <dt className="font-heading text-xl font-bold">{item.name}</dt>

@@ -132,12 +132,12 @@ const FIRST = CONVERSATIONS[0]?.reason ?? "";
 
 const TOOLS = [
   {
-    name: "Membros por área",
-    text: "Ache social media, creator, agência, vídeo ou design para o próximo job.",
+    name: "Vitrine de projetos",
+    text: "Publique um trabalho e receba o voto e a opinião de quem é da área.",
   },
   {
     name: "Busca",
-    text: "Encontre uma conversa antiga pela palavra que você lembra.",
+    text: "Encontre uma conversa antiga, ou alguém de vídeo, design ou agência para o próximo job.",
   },
   {
     name: "Avisos",

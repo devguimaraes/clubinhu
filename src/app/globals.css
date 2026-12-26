@@ -859,25 +859,6 @@
  * Landing: movimento preso a rolagem, sem JavaScript. Quem nao tem suporte ou
  * pede menos animacao ve tudo parado no lugar final.
  */
-.fan-card {
-  position: absolute;
-  bottom: 1.5rem;
-  left: 50%;
-  transform: translateX(calc(-50% + var(--fan-x))) rotate(var(--fan-r));
-  transform-origin: 50% 120%;
-  transition: translate 0.35s var(--ease-spring);
-}
-
-.fan-card:hover {
-  translate: 0 -1.25rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fan-card {
-    transition: none;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   html:has(.landing) {
     scroll-behavior: smooth;
@@ -898,12 +879,6 @@
       animation-range: entry 40% cover 32%;
     }
 
-    .fan-card {
-      animation: fan-open linear backwards;
-      animation-timeline: view();
-      animation-range: entry 30% cover 46%;
-    }
-
     .strip {
       view-timeline: --strip;
     }
@@ -911,18 +886,6 @@
     .strip-row {
       animation: strip-slide linear both;
       animation-timeline: --strip;
-    }
-
-    /* A frase acende: cada palavra tem o seu trecho da rolagem. */
-    .light-words {
-      view-timeline: --words;
-    }
-
-    .light-word {
-      animation: light-word linear both;
-      animation-timeline: --words;
-      animation-range: cover calc(18% + var(--word) * 40%)
-        cover calc(24% + var(--word) * 40%);
     }
   }
 }
@@ -940,21 +903,9 @@
   }
 }
 
-@keyframes fan-open {
-  from {
-    transform: translateX(-50%) rotate(0deg);
-  }
-}
-
 @keyframes strip-slide {
   to {
     transform: translateX(-38%);
-  }
-}
-
-@keyframes light-word {
-  from {
-    opacity: 0.18;
   }
 }
 

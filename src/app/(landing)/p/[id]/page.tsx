@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : `Conversa em ${post.topicName}`;
   const description = post.shared
     ? shareQuote(post.shared.body)
-    : "O que rola aqui fica aqui. Entra quem é convidado.";
+    : "A conversa completa é só para membros.";
   return {
     metadataBase: new URL(origin),
     title,
@@ -138,11 +138,11 @@ export default async function PublicPostPage({ params }: Props) {
 
           <div className="mt-auto space-y-3">
             <h2 className="text-3xl leading-tight font-extrabold text-balance">
-              O resto da conversa é de quem tá dentro.
+              O resto da conversa é só para membros.
             </h2>
             <p>
-              {BRAND_NAME} é um clube fechado para quem vive de social, criação
-              e marca.
+              {BRAND_NAME} é uma comunidade fechada para quem trabalha com
+              social media.
             </p>
             <Button className="mt-1 h-13 w-full text-base" asChild>
               <Link href="/#lista">Quero entrar</Link>

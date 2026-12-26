@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ChevronDown } from "lucide-react";
 import Link from "@/components/link";
 import {
@@ -23,6 +23,9 @@ import { cn } from "@/lib/utils";
 import { hasWordGame } from "@/lib/word-game";
 
 export const dynamic = "force-dynamic";
+
+/** Continua o tomate do topo ate a barra do celular. */
+export const viewport: Viewport = { themeColor: "#db3a1e" };
 
 const TITLE = `${BRAND_NAME} | Comunidade de social media, creators e agências`;
 

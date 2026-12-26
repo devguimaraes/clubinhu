@@ -14,6 +14,7 @@ O nome público da marca é **O Grupinho**. É o nome que `Visitor` e `Member` v
 | Landing | `src/app/(landing)/` e `src/components/landing/` |
 | Logos de terceiros | `public/logos/` |
 | Imagem de compartilhamento do site e do jogo | `public/og.png` e `public/og-palavrinha.png` |
+| Ícone do app na tela inicial do celular | `src/app/manifest.ts`, `src/app/apple-icon.png` e `public/icons/` |
 | Licenças de peças adaptadas | `THIRD_PARTY_NOTICES.md` |
 
 ## Cores

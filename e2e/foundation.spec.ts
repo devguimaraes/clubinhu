@@ -150,7 +150,12 @@ test.describe("Clubinhu foundation & public flows", () => {
     expect(pages[0]).toBe("/");
     // O jogo so entra com uma palavra no ar.
     expect(pages.slice(1).filter((path) => path !== "/palavrinha")).toEqual([]);
-    for (const image of ["/og.png", "/og-palavrinha.png"]) {
+    const manifest = (await (
+      await request.get("/manifest.webmanifest")
+    ).json()) as { start_url: string; icons: { src: string }[] };
+    expect(manifest.start_url).toBe("/feed");
+    const icons = manifest.icons.map((icon) => icon.src);
+    for (const image of ["/og.png", "/og-palavrinha.png", ...icons]) {
       expect((await request.get(image)).headers()["content-type"]).toBe(
         "image/png"
       );

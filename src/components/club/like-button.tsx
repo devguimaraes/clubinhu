@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { Heart } from "lucide-react";
+import { ArrowBigUp, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Tempo da animacao da curtida, com os olhos do avatar. */
@@ -32,21 +32,32 @@ export interface LikeButtonProps {
   /** Complemento do nome acessivel, por exemplo "publicação de Rita". */
   targetLabel: string;
   size?: "sm" | "default";
+  /** Em um projeto, a curtida vale como voto. Em fila apertada, so o icone. */
+  vote?: "icon" | "text";
 }
+
+const votesLabel = (count: number) =>
+  `${count} ${count === 1 ? "voto" : "votos"}`;
 
 export function LikeButton({
   like,
   targetLabel,
   size = "default",
+  vote,
 }: LikeButtonProps) {
   const { liked, count, direction, bursting, toggle } = like;
+  const Icon = vote ? ArrowBigUp : Heart;
 
   return (
     <button
       type="button"
       onClick={() => void toggle()}
       aria-pressed={liked}
-      aria-label={`Curtir ${targetLabel}, ${count} ${count === 1 ? "curtida" : "curtidas"}`}
+      aria-label={
+        vote
+          ? `Votar em ${targetLabel}, ${votesLabel(count)}`
+          : `Curtir ${targetLabel}, ${count} ${count === 1 ? "curtida" : "curtidas"}`
+      }
       className={cn(
         pillClasses,
         size === "sm" && smallPillClasses,
@@ -63,15 +74,17 @@ export function LikeButton({
             style={{ "--spark-angle": spark.angle } as CSSProperties}
           />
         ))}
-        <Heart
+        <Icon
           className={cn(
             "like-heart relative",
             size === "sm" ? "size-4" : "size-[1.125rem]",
+            vote && "size-5",
             liked && "fill-current",
             !liked && direction === "down" && "like-off"
           )}
         />
       </span>
+      {vote === "text" ? "Votar" : null}
       <span className="overflow-hidden tabular-nums" aria-hidden="true">
         <span
           key={count}
@@ -85,6 +98,29 @@ export function LikeButton({
         </span>
       </span>
     </button>
+  );
+}
+
+/** No proprio projeto nao ha o que apertar: so o total. */
+export function VoteCount({
+  count,
+  iconOnly = false,
+}: {
+  count: number;
+  iconOnly?: boolean;
+}) {
+  return (
+    <span className="inline-flex h-9 shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums">
+      <ArrowBigUp className="size-5" aria-hidden="true" />
+      {iconOnly ? (
+        <>
+          <span aria-hidden="true">{count}</span>
+          <span className="sr-only">{votesLabel(count)}</span>
+        </>
+      ) : (
+        votesLabel(count)
+      )}
+    </span>
   );
 }
 

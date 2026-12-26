@@ -82,7 +82,13 @@ function noticeText(notice: Notice): ReactNode {
               notice.total
             )}
           </strong>{" "}
-          {notice.total === 1 ? "curtiu" : "curtiram"}{" "}
+          {notice.isVote
+            ? notice.total === 1
+              ? "votou em"
+              : "votaram em"
+            : notice.total === 1
+              ? "curtiu"
+              : "curtiram"}{" "}
           {excerpt(
             notice.excerpt,
             notice.target === "post" ? "o seu post." : "o seu comentário."

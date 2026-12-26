@@ -66,6 +66,8 @@ const MINUTE_MS = 60_000;
 export const USAGE_LIMITS = {
   upload: { maxRequests: 100, windowMs: 24 * 60 * MINUTE_MS },
   post: { maxRequests: 20, windowMs: 60 * MINUTE_MS },
+  // Trocar o link busca a previa de novo, entao editar tambem tem teto.
+  edit: { maxRequests: 30, windowMs: 60 * MINUTE_MS },
   comment: { maxRequests: 30, windowMs: 5 * MINUTE_MS },
   report: { maxRequests: 10, windowMs: 60 * MINUTE_MS },
   invite: { maxRequests: 30, windowMs: 10 * MINUTE_MS },

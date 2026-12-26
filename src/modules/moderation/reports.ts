@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import {
@@ -8,7 +8,7 @@ import {
   type ReportStatus,
   type ReportTargetType,
 } from "@/db/constants";
-import { comments, posts, reports } from "@/db/schema";
+import { comments, posts, projects, reports } from "@/db/schema";
 import type { EmailSender } from "@/lib/seams/email-sender";
 import {
   type CommunityActor,
@@ -240,10 +240,12 @@ export async function listOpenReports(
       ? db
           .select({
             id: posts.id,
-            body: posts.body,
+            // O nome do projeto tambem pode ser o motivo da denuncia.
+            body: sql<string>`coalesce(${projects.title} || char(10), '') || ${posts.body}`,
             deletedAt: posts.deletedAt,
           })
           .from(posts)
+          .leftJoin(projects, eq(projects.postId, posts.id))
           .where(inArray(posts.id, postIds))
       : Promise.resolve([]),
     commentIds.length > 0

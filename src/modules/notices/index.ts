@@ -44,6 +44,8 @@ export type Notice = NoticeBase &
         actors: NoticeActor[];
         total: number;
         target: LikeTargetType;
+        /** Curtida em um Project: conta como voto. */
+        isVote: boolean;
         postId: string;
         commentId: string | null;
         excerpt: string;
@@ -87,6 +89,7 @@ interface LikeRow {
   target_id: string;
   post_id: string;
   body: string;
+  project_title: string | null;
   total: number;
   last_at: number;
   user_id: string;
@@ -175,11 +178,13 @@ export async function listNotices(
             ORDER BY l.created_at DESC, l.id DESC
           ) AS position
         FROM (
-          SELECT 'post' AS target_type, p.id AS target_id, p.id AS post_id, p.body
+          SELECT 'post' AS target_type, p.id AS target_id, p.id AS post_id, p.body,
+            pj.title AS project_title
           FROM posts p
+          LEFT JOIN projects pj ON pj.post_id = p.id
           WHERE p.author_id = ${userId} AND p.deleted_at IS NULL
           UNION ALL
-          SELECT 'comment', c.id, c.post_id, c.body
+          SELECT 'comment', c.id, c.post_id, c.body, NULL
           FROM comments c
           JOIN posts p ON p.id = c.post_id AND p.deleted_at IS NULL
           WHERE c.author_id = ${userId} AND c.deleted_at IS NULL
@@ -232,7 +237,8 @@ export async function listNotices(
       target: row.target_type,
       postId: row.post_id,
       commentId: row.target_type === "comment" ? row.target_id : null,
-      excerpt: row.body,
+      isVote: row.project_title !== null,
+      excerpt: row.project_title ?? row.body,
     });
   }
 

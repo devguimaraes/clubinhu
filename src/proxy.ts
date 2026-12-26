@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   "/busca",
   "/lives",
   "/avisos",
+  "/vitrine",
   "/conta",
   "/admin",
 ] as const;

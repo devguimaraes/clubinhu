@@ -76,6 +76,27 @@ export const posts = sqliteTable(
   ]
 );
 
+// Um Project e um Post com nome, link e situacao: o resto (texto, imagens,
+// comentarios, denuncia, curtida que vira voto) continua no proprio Post.
+export const projects = sqliteTable(
+  "projects",
+  {
+    postId: text("post_id")
+      .primaryKey()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    url: text("url"),
+    inProgress: integer("in_progress", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    // Igual ao do Post, para o indice entregar a Vitrine ja em ordem.
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("idx_projects_created").on(desc(table.createdAt), desc(table.postId)),
+  ]
+);
+
 export const comments = sqliteTable(
   "comments",
   {

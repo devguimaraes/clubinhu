@@ -464,6 +464,7 @@ describe("community module", () => {
       expect(post.allowExternalShare).toBe(false);
       expect(await getPublicPost(db, post.id)).toEqual({
         topicName: "Geral",
+        isProject: false,
         commentCount: 0,
         shared: null,
       });

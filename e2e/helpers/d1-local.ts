@@ -147,6 +147,29 @@ export function seedLocalMember(name: string): string {
   return withLocalDb((db) => insertMember(db, name).handle);
 }
 
+/** Projeto de outro membro, para receber voto. */
+export function seedLocalProject(title: string): void {
+  withLocalDb((db) => {
+    const topic = db
+      .prepare(`SELECT id FROM topics WHERE slug = 'bastidores'`)
+      .get() as { id: string } | undefined;
+    if (!topic) {
+      throw new Error("Could not find the project topic for E2E project");
+    }
+    const author = insertMember(db, "Lia Duarte");
+    const postId = randomUUID();
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO posts (id, author_id, topic_id, body, created_at, updated_at)
+       VALUES (?, ?, ?, 'Identidade nova para um café de bairro.', ?, ?)`
+    ).run(postId, author.id, topic.id, now, now);
+    db.prepare(
+      `INSERT INTO projects (post_id, title, url, in_progress, created_at)
+       VALUES (?, ?, NULL, 0, ?)`
+    ).run(postId, title, now);
+  });
+}
+
 /** Resposta de outro membro e um post dele com mencao, para gerar avisos. */
 export function seedLocalReply(params: {
   postBodySnippet: string;

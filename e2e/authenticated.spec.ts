@@ -6,6 +6,7 @@ import {
   promoteLocalUserToAdmin,
   seedLocalOpenReport,
   seedLocalMember,
+  seedLocalProject,
   seedLocalReply,
   verifyLocalUserEmail,
 } from "./helpers/d1-local";
@@ -319,6 +320,60 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       path: capturePath(testInfo.project.name, "auth-busca.png"),
       fullPage: true,
     });
+
+    // 6b. Vitrine: votar no projeto de outra pessoa, publicar e editar o proprio
+    const otherProject = `Café ${uniqueKeyword}`;
+    const ownProject = `Rebranding ${uniqueKeyword}`;
+    seedLocalProject(otherProject);
+    await page.goto("/vitrine");
+    const voteButton = page.getByRole("button", {
+      name: `Votar em ${otherProject}`,
+    });
+    await voteButton.click();
+    await expect(voteButton).toHaveAttribute("aria-pressed", "true");
+    await expect(voteButton).toHaveAccessibleName(/, 1 voto$/);
+    await expect(page).toHaveURL(/\/vitrine$/);
+
+    await page.getByRole("button", { name: "Publicar projeto" }).click();
+    const newProject = page.getByRole("dialog", { name: "Novo projeto" });
+    await newProject.getByLabel("Nome do projeto").fill(ownProject);
+    await newProject
+      .getByRole("textbox", { name: "O que foi feito" })
+      .fill("Marca, embalagem e doze modelos de post.");
+    await newProject.getByRole("switch", { name: "Ainda em andamento" }).click();
+    await newProject.getByRole("button", { name: "Publicar projeto" }).click();
+    await expect(page.getByText("Projeto publicado.")).toBeVisible();
+    await expect(page.getByRole("link", { name: ownProject })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: `Votar em ${ownProject}` })
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-vitrine.png"),
+      fullPage: true,
+    });
+
+    await page.getByRole("link", { name: ownProject }).click();
+    await expect(
+      page.getByRole("heading", { name: ownProject, level: 1 })
+    ).toBeVisible();
+    await expect(page.getByText("Em andamento", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /^Mais opções do post/ }).click();
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    const editProject = page.getByRole("dialog", { name: "Editar projeto" });
+    await editProject.getByLabel("Nome do projeto").fill(`${ownProject} final`);
+    await editProject.getByRole("switch", { name: "Ainda em andamento" }).click();
+    await editProject.getByRole("button", { name: "Salvar projeto" }).click();
+    await expect(
+      page.getByRole("heading", { name: `${ownProject} final`, level: 1 })
+    ).toBeVisible();
+    await expect(page.getByText("Em andamento", { exact: true })).toBeHidden();
+
+    await page.goto("/vitrine?ordem=votados");
+    await expect(page.getByRole("link", { name: otherProject })).toBeVisible();
+    await page.goto(`/membros/${handle}?aba=projetos`);
+    await expect(
+      page.getByRole("link", { name: `${ownProject} final` })
+    ).toBeVisible();
 
     // 7. Diretorio de membros e pagina de perfil
     await page.goto("/membros");

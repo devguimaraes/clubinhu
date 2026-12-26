@@ -50,15 +50,15 @@ export default async function PostDetailPage({
 
   return (
     <div className="mx-auto -my-4 flex w-full max-w-2xl flex-1 flex-col md:-my-6">
-      <h1 className="sr-only">Post</h1>
+      {serializedPost.project ? null : <h1 className="sr-only">Post</h1>}
       <Button
         variant="ghost"
         className="mt-1 -ml-3 h-11 self-start md:mt-4"
         asChild
       >
-        <Link href="/feed">
+        <Link href={serializedPost.project ? "/vitrine" : "/feed"}>
           <ArrowLeft aria-hidden="true" />
-          Timeline
+          {serializedPost.project ? "Vitrine" : "Timeline"}
         </Link>
       </Button>
 

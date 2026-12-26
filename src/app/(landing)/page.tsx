@@ -70,7 +70,7 @@ function faq(isInviteOnly: boolean) {
     {
       question: "O que já funciona?",
       answer:
-        "As conversas, os perfis, a busca, os avisos e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
+        "As conversas, a Vitrine de projetos, os perfis, a busca, os avisos e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
     },
     {
       question: "Quem lê o que eu escrevo?",

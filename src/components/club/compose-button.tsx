@@ -1,11 +1,26 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
-import { useCompose } from "./compose-provider";
+import { type ComposeKind, useCompose } from "./compose-provider";
 
-export function ComposeButton({ children }: { children: string }) {
+export function ComposeButton({
+  kind = "post",
+  size = "lg",
+  variant,
+  className,
+  children,
+}: {
+  kind?: ComposeKind;
+  children: string;
+} & Pick<ComponentProps<typeof Button>, "size" | "variant" | "className">) {
   return (
-    <Button size="lg" onClick={useCompose()}>
+    <Button
+      size={size}
+      variant={variant}
+      className={className}
+      onClick={useCompose(kind)}
+    >
       {children}
     </Button>
   );

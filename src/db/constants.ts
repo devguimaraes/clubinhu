@@ -75,6 +75,10 @@ export const INITIAL_TOPICS: readonly InitialTopicDefinition[] = [
   },
 ] as const;
 
+/** Topico dos projetos da Vitrine. Se for arquivado, vale o primeiro ativo. */
+export const PROJECT_TOPIC_SLUG = "bastidores";
+export const PROJECT_TITLE_MAX = 100;
+
 export const LIKE_TARGET_TYPES = ["post", "comment"] as const;
 export type LikeTargetType = (typeof LIKE_TARGET_TYPES)[number];
 

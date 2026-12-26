@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import { LIKE_TARGET_TYPES } from "@/db/constants";
-import { comments, likes, posts } from "@/db/schema";
+import { comments, likes, posts, projects } from "@/db/schema";
 import { CommunityError } from "./errors";
 
 export const toggleLikeInputSchema = z.object({
@@ -31,12 +31,25 @@ export async function toggleLike(
 
   if (targetType === "post") {
     const [target] = await db
-      .select({ id: posts.id, deletedAt: posts.deletedAt })
+      .select({
+        authorId: posts.authorId,
+        deletedAt: posts.deletedAt,
+        projectId: projects.postId,
+      })
       .from(posts)
+      .leftJoin(projects, eq(projects.postId, posts.id))
       .where(eq(posts.id, targetId))
       .limit(1);
     if (!target || target.deletedAt !== null) {
       throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    }
+    // Em um Project a curtida e o voto, e ninguem vota no proprio.
+    if (target.projectId !== null && target.authorId === userId) {
+      throw new CommunityError(
+        "FORBIDDEN",
+        403,
+        "Você não pode votar no seu próprio projeto."
+      );
     }
   } else {
     const [target] = await db

@@ -1,31 +1,26 @@
 "use client";
 
-import Image from "next/image";
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import {
   AlertCircle,
   ImagePlus,
   Loader2,
   Send,
   Sparkles,
-  X,
 } from "lucide-react";
 import { createPostAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { UPLOAD_LIMITS } from "@/db/constants";
 import { useDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
+import { AttachmentGrid } from "./attachment-grid";
 import { GifPicker } from "./gif-picker";
-import {
-  type ComposerAttachment,
-  type SelectedGiphyGif,
-  uploadImageToR2,
-} from "./media-upload-helper";
+import type { SelectedGiphyGif } from "./media-upload-helper";
 import { LimitRing } from "./limit-ring";
 import { MentionTextarea } from "./mention-textarea";
 import { SendPlane } from "./send-plane";
+import { SwitchRow } from "./switch-row";
+import { useAttachments } from "./use-attachments";
 
 const POST_MAX = 5_000;
 
@@ -53,50 +48,23 @@ export function PostComposer({
   const [topicId, setTopicId] = useState(initialTopic);
   const [body, setBody] = useDraft("post");
   const [allowExternalShare, setAllowExternalShare] = useState(false);
-  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [showGifPicker, setShowGifPicker] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const maxFiles = UPLOAD_LIMITS.post.maxFiles;
-  const remainingSlots = Math.max(0, maxFiles - attachments.length);
-
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const fileList = event.target.files;
-    if (!fileList || fileList.length === 0) {
-      return;
-    }
-
-    const files = Array.from(fileList).slice(0, remainingSlots);
-    event.target.value = "";
-    setErrorMessage(null);
-    setIsUploading(true);
-
-    try {
-      const uploaded: ComposerAttachment[] = [];
-      for (const file of files) {
-        const attachment = await uploadImageToR2(file, "post");
-        uploaded.push(attachment);
-      }
-      setAttachments((prev) => [...prev, ...uploaded].slice(0, maxFiles));
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível enviar a imagem agora."
-      );
-    } finally {
-      setIsUploading(false);
-    }
-  }
+  const {
+    attachments,
+    isUploading,
+    maxFiles,
+    remainingSlots,
+    add,
+    handleFileChange,
+    remove,
+    clear,
+  } = useAttachments({ onError: setErrorMessage });
 
   function handleSelectGif(gif: SelectedGiphyGif) {
-    if (attachments.length >= maxFiles) {
-      return;
-    }
-    setAttachments((prev) => [
-      ...prev,
+    add([
       {
         kind: "giphy",
         externalUrl: gif.url,
@@ -107,16 +75,6 @@ export function PostComposer({
       },
     ]);
     setShowGifPicker(false);
-  }
-
-  function removeAttachment(index: number) {
-    setAttachments((prev) => {
-      const target = prev[index];
-      if (target?.kind === "r2" && target.previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return prev.filter((_, idx) => idx !== index);
-    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -156,13 +114,8 @@ export function PostComposer({
         return;
       }
 
-      for (const item of attachments) {
-        if (item.kind === "r2" && item.previewUrl.startsWith("blob:")) {
-          URL.revokeObjectURL(item.previewUrl);
-        }
-      }
       setBody("");
-      setAttachments([]);
+      clear();
       setShowGifPicker(false);
       onPublished(result.data.postId);
     } catch {
@@ -192,33 +145,7 @@ export function PostComposer({
         className="max-h-[45dvh] min-h-32 md:text-base"
       />
 
-      {attachments.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {attachments.map((item, index) => (
-            <div
-              key={`${item.kind}-${index}-${item.previewUrl}`}
-              className="pop-in relative aspect-video overflow-hidden rounded-md border bg-muted"
-            >
-              <Image
-                src={item.previewUrl}
-                alt={item.label}
-                fill
-                unoptimized
-                sizes="200px"
-                className="object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => removeAttachment(index)}
-                aria-label="Remover anexo"
-                className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm transition hover:bg-background"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <AttachmentGrid attachments={attachments} onRemove={remove} />
 
       {showGifPicker ? (
         <GifPicker
@@ -227,18 +154,11 @@ export function PostComposer({
         />
       ) : null}
 
-      <div className="flex items-center gap-4 border-t pt-3">
-        <div className="flex-1 text-sm">
-          <label htmlFor="compose-share" className="font-bold">
-            Deixar compartilhar fora
-          </label>
-          <p id="compose-share-hint" className="text-muted-foreground">
-            Outros membros podem levar o texto para as redes, com o seu nome.
-          </p>
-        </div>
-        <Switch
+      <div className="border-t pt-3">
+        <SwitchRow
           id="compose-share"
-          aria-describedby="compose-share-hint"
+          label="Deixar compartilhar fora"
+          hint="Outros membros podem levar o texto para as redes, com o seu nome."
           checked={allowExternalShare}
           onCheckedChange={setAllowExternalShare}
         />

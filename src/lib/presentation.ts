@@ -14,6 +14,7 @@ import {
   type PostLinkPreviewItem,
   type PostMediaItem,
   type PostView,
+  type ProjectFields,
 } from "@/modules/community";
 import { IdentityError, type PublicProfile } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
@@ -45,6 +46,8 @@ export interface ClientPostView {
     slug: string;
     name: string;
   };
+  /** Preenchido quando o Post e um projeto da Vitrine. */
+  project: ProjectFields | null;
   body: string;
   mentions: MentionRef[];
   allowExternalShare: boolean;
@@ -302,6 +305,7 @@ export async function serializePostsForClient(
           : null,
       },
       topic: post.topic,
+      project: post.project,
       body: post.body,
       mentions: post.mentions,
       allowExternalShare: post.allowExternalShare,

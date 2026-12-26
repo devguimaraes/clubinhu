@@ -10,6 +10,7 @@ import { Eyes, MemberCard, TiltCard } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LANDING_TITLE } from "./styles";
 
 const INITIAL: WaitlistFormState = { status: "idle" };
 
@@ -45,12 +46,9 @@ export function WaitlistForm() {
 
       <div className="w-full space-y-5 lg:flex-1">
         <div className="space-y-3">
-          <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
-            Entra quem é convidado.
-          </h2>
-          <p className="max-w-lg text-lg">
-            Ainda não te chamaram? Deixa o nome na lista. A gente abre aos
-            poucos e chama por ordem de chegada.
+          <h2 className={LANDING_TITLE}>Peça o seu convite</h2>
+          <p className="text-lg">
+            Ele chega no seu e-mail, por ordem de chegada na lista.
           </p>
         </div>
 
@@ -62,7 +60,7 @@ export function WaitlistForm() {
             <Eyes mood="happy" className="w-20 text-brand-blue" />
             <p>
               <strong className="block font-heading text-2xl font-extrabold">
-                Anotado.
+                Você está na lista.
               </strong>
               Quando for a sua vez, o convite chega por e-mail.
             </p>
@@ -120,8 +118,8 @@ export function WaitlistForm() {
                 required
                 className="size-5 shrink-0 accent-primary"
               />
-              Pode guardar meu nome e e-mail para me convidar. Só para isso, e
-              eu saio da lista quando quiser.
+              Podem guardar meu nome e e-mail, só para enviar o convite. Posso
+              sair da lista quando quiser.
             </label>
 
             {state.status === "error" ? (
@@ -139,7 +137,7 @@ export function WaitlistForm() {
               className="h-13 w-full text-base"
               loading={isPending}
             >
-              Entrar na lista
+              Pedir convite
             </Button>
           </form>
         )}

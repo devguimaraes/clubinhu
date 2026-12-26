@@ -62,25 +62,39 @@ test.describe("Clubinhu foundation & public flows", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "O Grupinho: O clube de quem vive de social, criação e marca.",
+        name: "O Grupinho: Feito para quem vive de social media",
       })
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Já tenho convite" })
     ).toHaveAttribute("href", "/cadastro");
-    // Hero, barra fixa e fim da pagina levam para a mesma lista.
-    const invites = page.getByRole("link", { name: "Quero um convite" });
-    await expect(invites).toHaveCount(3);
+    // Hero e barra fixa levam para a mesma lista.
+    const invites = page.getByRole("link", { name: "Pedir convite" });
+    await expect(invites).toHaveCount(2);
     for (const invite of await invites.all()) {
       await expect(invite).toHaveAttribute("href", "#lista");
     }
-    const demoLike = page.getByRole("button", {
-      name: "Curtir o post de Rita",
-    });
-    await demoLike.click();
+    // Em notebook baixo, a chamada cabe na primeira tela.
+    if (testInfo.project.name === "desktop") {
+      const viewport = page.viewportSize();
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await expect(invites.first()).toBeInViewport({ ratio: 1 });
+      if (viewport) {
+        await page.setViewportSize(viewport);
+      }
+    }
+    // Cada motivo abre a sua conversa de exemplo.
+    const referral = page.getByText("Preciso de alguém de vídeo em Recife");
+    await expect(referral).toBeHidden();
+    await page.getByRole("tab", { name: "Pedir indicação" }).click();
+    await expect(referral).toBeVisible();
     await expect(
-      page.getByRole("table", { name: /comparado com grupo de mensagem/ })
+      page.getByRole("heading", { name: "Lives com convidados do mercado" })
     ).toBeVisible();
+    const price = page.getByText("Entrar e participar é gratuito.");
+    await expect(price).toBeHidden();
+    await page.getByText("Quanto custa?").click();
+    await expect(price).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(
       await page.evaluate(

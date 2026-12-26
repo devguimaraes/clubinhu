@@ -66,7 +66,6 @@ Os olhos reforçam o estado, não o substituem: sempre há um texto junto. O mov
 ## Fundos
 
 - `.rings`: anéis que saem de um ponto, a mesma onda da carteirinha. O centro vem de `--rings-at` e a cor de `--rings-color`. Vai em tela de marca, nunca atrás de texto corrido do clube.
-- `EyeField`: plateia de olhos em canvas que encara o ponteiro. É o fecho da landing, uma vez só. Para fora da tela e com menos movimento, fica parada.
 
 ## Movimento na landing
 
@@ -76,13 +75,19 @@ O movimento é preso à rolagem com CSS (`animation-timeline: view()`), sem bibl
 | --- | --- |
 | `.scroll-settle` | O painel sobe e assenta reto |
 | `.scroll-drop` | O item cai no lugar |
-| `.light-words` | A frase acende palavra por palavra |
-| `.fan-card` | As carteirinhas abrem em leque |
 | `.strip` | As frases do ofício andam, uma linha para cada lado |
 
 Dentro de um elemento animado, corte com `overflow-clip`. `overflow-hidden` vira a rolagem de referência e para a animação.
 
-O que ainda não está no ar leva etiqueta ("Em breve") no painel. Ao lançar, tire a etiqueta em `src/components/landing/features.tsx`.
+As seções ficam em `src/components/landing/`:
+
+| Arquivo | O que vende | Quando mudar |
+| --- | --- | --- |
+| `learn.tsx` | O aprendizado: cases de marcas grandes, lives, newsletter e horário aberto | Ao trocar um case ou estrear um formato |
+| `conversations.tsx` | A troca do dia a dia, com um exemplo por motivo, e o que já funciona | Ao lançar algo de uso diário |
+| `play.tsx` | Jogo, metas em dupla, vitrine e encontros | Ao estrear um deles |
+
+A linha abaixo do título avisa uma vez que aquilo estreia em breve, sem etiqueta em cada painel. Ao estrear, mude essa linha e a resposta de "O que já funciona?" em `page.tsx`.
 
 ## Microinterações
 
@@ -171,6 +176,22 @@ Curta, com humor seco e sem exclamação. A piada é com a situação, nunca com
 
 - Sim: "Tem convite pra você." Não: "Vagas limitadas! Garanta já!"
 - Sim: "Caiu aqui. Já estamos vendo." Não: "Ops! Algo deu errado."
+
+### Na landing
+
+A frase central é "Feito para quem vive de social media". A página vende primeiro aprendizado, depois troca. O cuidado com quem escreve (leitura só para membros, liberação do autor, denúncia) é apoio: fica em uma linha das conversas e nas dúvidas, nunca no título.
+
+- **Primeiro o que a pessoa ganha, depois como funciona.** Sim: "Troque com quem vive a mesma rotina". Não: "Feed com tópicos".
+- **Palavra do ofício**, a que se usa com o cliente: pacote, escopo, aprovação, orçamento, job. Quem é da área entende na primeira leitura.
+- **Sem comparar** com grupo de mensagem, rede social ou curso. A página fala do que o Grupinho é.
+- **Sem piada interna.** Nome de mascote e gíria do clube não dizem nada para quem chega de fora.
+- **Sem número nem depoimento inventado.** Conversa de demonstração é apresentada como exemplo.
+- **Um pedido só:** todo botão principal diz "Pedir convite" (ou "Criar conta", com cadastro aberto). Só um é preenchido por tela; o da barra fixa é de contorno.
+- **Título direto,** sem slogan e sem ponto final. Cada informação aparece uma vez.
+- **Sem prometer sigilo:** quem é membro lê o que está lá dentro. O texto fala de convite, leitura só para membros, liberação do autor e denúncia.
+- **Case de marca grande e recente,** que quem é da área já viu passar. Só entra fato publicado, com link da fonte, e a análise fica em forma de pergunta. A marca aparece por escrito, sem logo nem foto, com o aviso de que não tem ligação com o Grupinho.
+- **Convidado só com nome confirmado.** Até lá, a página fala dos temas.
+- No topo, a largura do logo respeita a altura da tela (`HeroLogo`), para a frase e o botão caberem sem rolar.
 
 ## Logos de terceiros
 

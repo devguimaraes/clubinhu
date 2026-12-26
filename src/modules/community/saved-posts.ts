@@ -62,7 +62,7 @@ export async function listSavedPosts(
     .orderBy(desc(savedPosts.createdAt), desc(posts.id))
     .limit(limit + 1)
     .offset(offset);
-  return toPage(db, rows, limit, userId);
+  return toPostListPage(db, rows, limit, userId);
 }
 
 export async function listPostsByAuthor(
@@ -84,10 +84,10 @@ export async function listPostsByAuthor(
     .orderBy(desc(posts.createdAt), desc(posts.id))
     .limit(limit + 1)
     .offset(offset);
-  return toPage(db, rows, limit, viewerUserId);
+  return toPostListPage(db, rows, limit, viewerUserId);
 }
 
-async function toPage(
+export async function toPostListPage(
   db: Database,
   rows: readonly { id: string }[],
   limit: number,

@@ -133,12 +133,16 @@ describe("notices", () => {
     expect(await countNewNotices(db, "duda")).toBe(1);
     await updateComment(db, "bia", note.id, { body: "@duda" }, minutes(4));
     expect(await mentionsOf("caio")).toEqual([]);
-    await updatePost(db, "ana", postId, { body: "Oi @caio" }, minutes(5));
+    await updatePost(db, "ana", postId, { body: "Oi @caio" }, {
+      now: minutes(5),
+    });
     expect(await countNewNotices(db, "caio")).toBe(1);
   });
 
   it("keeps old mentions pointing to the person after a handle change", async () => {
-    await updatePost(db, "ana", postId, { body: "Oi @bia" }, minutes(1));
+    await updatePost(db, "ana", postId, { body: "Oi @bia" }, {
+      now: minutes(1),
+    });
     await upsertProfile(db, "bia", {
       handle: "bia_nova",
       displayName: "Bia",

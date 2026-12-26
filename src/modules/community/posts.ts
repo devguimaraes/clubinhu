@@ -21,6 +21,8 @@ import {
   type MediaSource,
   type MediaStatus,
   type ProfileNiche,
+  PROJECT_TITLE_MAX,
+  PROJECT_TOPIC_SLUG,
   UPLOAD_LIMITS,
 } from "@/db/constants";
 import {
@@ -30,6 +32,7 @@ import {
   postLinkPreviews,
   posts,
   profiles,
+  projects,
   savedPosts,
   topics,
 } from "@/db/schema";
@@ -42,34 +45,86 @@ import { loadPostMentions, mentionStatements } from "./mentions";
 import {
   extractFirstHttpUrl,
   type FetchLinkPreviewOptions,
+  isSafeExternalUrl,
   persistPostLinkPreview,
 } from "./link-preview";
 import type { CommunityActor } from "./topics";
 
+/** O que um Project tem a mais que um Post. */
+export const projectFieldsSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Dê um nome ao projeto.")
+    .max(
+      PROJECT_TITLE_MAX,
+      `O nome pode ter no máximo ${PROJECT_TITLE_MAX} caracteres.`
+    ),
+  url: z
+    .string()
+    .trim()
+    .max(500, "O link pode ter no máximo 500 caracteres.")
+    // Quase ninguem digita o https://.
+    .transform((value) =>
+      value === "" || /^[a-z][a-z0-9+.-]*:/i.test(value)
+        ? value || null
+        : `https://${value}`
+    )
+    .refine((value) => value === null || isSafeExternalUrl(value), {
+      message: "Confira o link do projeto.",
+    })
+    .nullable()
+    .default(null),
+  inProgress: z.boolean().default(false),
+});
+
+export type ProjectFields = z.output<typeof projectFieldsSchema>;
+
+const mediaAssetIdsSchema = z
+  .array(z.string().uuid("Identificador de mídia inválido."))
+  .max(
+    UPLOAD_LIMITS.post.maxFiles,
+    `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`
+  )
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: "Não é permitido anexar o mesmo arquivo duas vezes.",
+  });
+
+const PROJECT_WITHOUT_BODY = "Conte o que foi feito no projeto.";
+
 export const createPostInputSchema = z
   .object({
-    topicId: z.string().trim().min(1, "Escolha um tópico para publicar."),
+    /** Um Project nao escolhe: vai sempre para o mesmo Topic. */
+    topicId: z
+      .string()
+      .trim()
+      .min(1, "Escolha um tópico para publicar.")
+      .optional(),
     body: z
       .string()
       .trim()
       .max(5000, "A publicação pode ter no máximo 5.000 caracteres.")
       .default(""),
-    mediaAssetIds: z
-      .array(z.string().uuid("Identificador de mídia inválido."))
-      .max(
-        UPLOAD_LIMITS.post.maxFiles,
-        `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`
-      )
-      .default([]),
+    mediaAssetIds: mediaAssetIdsSchema.default([]),
     allowExternalShare: z.boolean().default(false),
+    project: projectFieldsSchema.nullable().default(null),
   })
   .superRefine((data, ctx) => {
-    const uniqueCount = new Set(data.mediaAssetIds).size;
-    if (uniqueCount !== data.mediaAssetIds.length) {
+    if (data.project) {
+      if (data.body.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["body"],
+          message: PROJECT_WITHOUT_BODY,
+        });
+      }
+      return;
+    }
+    if (!data.topicId) {
       ctx.addIssue({
         code: "custom",
-        path: ["mediaAssetIds"],
-        message: "Não é permitido anexar o mesmo arquivo duas vezes.",
+        path: ["topicId"],
+        message: "Escolha um tópico para publicar.",
       });
     }
     if (data.body.length === 0 && data.mediaAssetIds.length === 0) {
@@ -88,6 +143,10 @@ export const updatePostInputSchema = z.object({
     .string()
     .trim()
     .max(5000, "A publicação pode ter no máximo 5.000 caracteres."),
+  /** So para quem ja e Project; um Post comum nao vira Project depois. */
+  project: projectFieldsSchema.optional(),
+  /** A lista final, na ordem. Ausente, as imagens ficam como estao. */
+  mediaAssetIds: mediaAssetIdsSchema.optional(),
 });
 
 export type UpdatePostInput = z.input<typeof updatePostInputSchema>;
@@ -162,6 +221,8 @@ export interface PostView {
     slug: string;
     name: string;
   };
+  /** Preenchido quando o Post e um Project. */
+  project: ProjectFields | null;
   body: string;
   mentions: MentionRef[];
   /** O autor liberou o texto para fora do Club. */
@@ -294,9 +355,15 @@ export async function hydratePosts(
           editedAt: posts.editedAt,
           createdAt: posts.createdAt,
           updatedAt: posts.updatedAt,
+          project: {
+            title: projects.title,
+            url: projects.url,
+            inProgress: projects.inProgress,
+          },
         })
         .from(posts)
         .innerJoin(topics, eq(topics.id, posts.topicId))
+        .leftJoin(projects, eq(projects.postId, posts.id))
         .leftJoin(profiles, eq(profiles.userId, posts.authorId))
         .where(
           and(
@@ -446,6 +513,7 @@ export async function hydratePosts(
         slug: row.topicSlug,
         name: row.topicName,
       },
+      project: row.project,
       body: row.body,
       mentions: mentionsByPost.get(row.id) ?? [],
       allowExternalShare: row.allowExternalShare,
@@ -465,6 +533,77 @@ export async function hydratePosts(
   return ordered;
 }
 
+/** O link do projeto tem preferencia sobre o primeiro link do texto. */
+function previewUrlOf(
+  body: string,
+  project: Pick<ProjectFields, "url"> | null
+): string | null {
+  return project?.url ?? extractFirstHttpUrl(body);
+}
+
+/** As imagens precisam ser de quem publica, novas e iguais ao que foi enviado. */
+async function assertPendingPostMedia(
+  db: Database,
+  userId: string,
+  mediaAssetIds: readonly string[],
+  mediaStorage?: MediaStorage
+): Promise<void> {
+  if (mediaAssetIds.length === 0) {
+    return;
+  }
+  const assetRows = await db
+    .select({
+      id: mediaAssets.id,
+      ownerUserId: mediaAssets.ownerUserId,
+      purpose: mediaAssets.purpose,
+      source: mediaAssets.source,
+      status: mediaAssets.status,
+      storageKey: mediaAssets.storageKey,
+      mimeType: mediaAssets.mimeType,
+      sizeBytes: mediaAssets.sizeBytes,
+    })
+    .from(mediaAssets)
+    .where(inArray(mediaAssets.id, [...mediaAssetIds]));
+
+  const assetById = new Map(assetRows.map((row) => [row.id, row]));
+  for (const id of mediaAssetIds) {
+    const asset = assetById.get(id);
+    if (
+      !asset ||
+      asset.ownerUserId !== userId ||
+      asset.purpose !== "post" ||
+      asset.status !== "pending"
+    ) {
+      throw new CommunityError(
+        "INVALID_MEDIA",
+        400,
+        "Uma ou mais mídias são inválidas ou não pertencem à sua conta."
+      );
+    }
+
+    if (
+      mediaStorage &&
+      asset.source === "r2" &&
+      asset.storageKey !== null
+    ) {
+      try {
+        await verifyUploadedR2Asset(mediaStorage, {
+          id: asset.id,
+          purpose: asset.purpose,
+          storageKey: asset.storageKey,
+          mimeType: asset.mimeType,
+          sizeBytes: asset.sizeBytes,
+        });
+      } catch (error) {
+        if (error instanceof MediaError) {
+          throw new CommunityError("INVALID_MEDIA", error.status, error.message);
+        }
+        throw error;
+      }
+    }
+  }
+}
+
 export async function createPost(
   db: Database,
   userId: string,
@@ -481,15 +620,24 @@ export async function createPost(
     );
   }
 
-  const { topicId, body, mediaAssetIds, allowExternalShare } = parsed.data;
+  const { body, mediaAssetIds, allowExternalShare, project } = parsed.data;
 
   const [topicRow] = await db
-    .select({ id: topics.id, archivedAt: topics.archivedAt })
+    .select({ id: topics.id })
     .from(topics)
-    .where(eq(topics.id, topicId))
+    .where(
+      and(
+        isNull(topics.archivedAt),
+        project ? undefined : eq(topics.id, parsed.data.topicId ?? "")
+      )
+    )
+    .orderBy(
+      desc(eq(topics.slug, PROJECT_TOPIC_SLUG)),
+      asc(topics.sortOrder)
+    )
     .limit(1);
 
-  if (!topicRow || topicRow.archivedAt !== null) {
+  if (!topicRow) {
     throw new CommunityError(
       "NOT_FOUND",
       404,
@@ -497,59 +645,7 @@ export async function createPost(
     );
   }
 
-  if (mediaAssetIds.length > 0) {
-    const assetRows = await db
-      .select({
-        id: mediaAssets.id,
-        ownerUserId: mediaAssets.ownerUserId,
-        purpose: mediaAssets.purpose,
-        source: mediaAssets.source,
-        status: mediaAssets.status,
-        storageKey: mediaAssets.storageKey,
-        mimeType: mediaAssets.mimeType,
-        sizeBytes: mediaAssets.sizeBytes,
-      })
-      .from(mediaAssets)
-      .where(inArray(mediaAssets.id, mediaAssetIds));
-
-    const assetById = new Map(assetRows.map((row) => [row.id, row]));
-    for (const id of mediaAssetIds) {
-      const asset = assetById.get(id);
-      if (
-        !asset ||
-        asset.ownerUserId !== userId ||
-        asset.purpose !== "post" ||
-        asset.status !== "pending"
-      ) {
-        throw new CommunityError(
-          "INVALID_MEDIA",
-          400,
-          "Uma ou mais mídias são inválidas ou não pertencem à sua conta."
-        );
-      }
-
-      if (
-        options.mediaStorage &&
-        asset.source === "r2" &&
-        asset.storageKey !== null
-      ) {
-        try {
-          await verifyUploadedR2Asset(options.mediaStorage, {
-            id: asset.id,
-            purpose: asset.purpose,
-            storageKey: asset.storageKey,
-            mimeType: asset.mimeType,
-            sizeBytes: asset.sizeBytes,
-          });
-        } catch (error) {
-          if (error instanceof MediaError) {
-            throw new CommunityError("INVALID_MEDIA", error.status, error.message);
-          }
-          throw error;
-        }
-      }
-    }
-  }
+  await assertPendingPostMedia(db, userId, mediaAssetIds, options.mediaStorage);
 
   const postId = crypto.randomUUID();
   // Nunca usar INSERT OR REPLACE em posts (recursive_triggers = 0 no D1).
@@ -557,7 +653,7 @@ export async function createPost(
     db.insert(posts).values({
       id: postId,
       authorId: userId,
-      topicId,
+      topicId: topicRow.id,
       body,
       allowExternalShare,
       pinnedAt: null,
@@ -588,7 +684,12 @@ export async function createPost(
     );
   });
 
-  // Por ultimo: a conferencia das midias usa a posicao no lote.
+  // Depois das midias: a conferencia delas usa a posicao no lote.
+  if (project) {
+    batchStatements.push(
+      db.insert(projects).values({ postId, ...project, createdAt: now })
+    );
+  }
   batchStatements.push(
     ...(await mentionStatements(db, { postId, commentId: null }, body, now, {
       isNew: true,
@@ -626,8 +727,8 @@ export async function createPost(
     }
   }
 
-  if (options.extractLinkPreview && body.length > 0) {
-    const firstUrl = extractFirstHttpUrl(body);
+  if (options.extractLinkPreview) {
+    const firstUrl = previewUrlOf(body, project);
     if (firstUrl) {
       await persistPostLinkPreview(
         db,
@@ -651,8 +752,9 @@ export async function updatePost(
   userId: string,
   postId: string,
   rawInput: UpdatePostInput,
-  now: Date = new Date()
+  options: CreatePostOptions = {}
 ): Promise<PostView> {
+  const now = options.now ?? new Date();
   const parsed = updatePostInputSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new CommunityError(
@@ -661,14 +763,21 @@ export async function updatePost(
       parsed.error.issues[0]?.message ?? "Dados de edição inválidos."
     );
   }
+  const { body, mediaAssetIds } = parsed.data;
 
   const [existing] = await db
     .select({
-      id: posts.id,
       authorId: posts.authorId,
       deletedAt: posts.deletedAt,
+      body: posts.body,
+      project: {
+        title: projects.title,
+        url: projects.url,
+        inProgress: projects.inProgress,
+      },
     })
     .from(posts)
+    .leftJoin(projects, eq(projects.postId, posts.id))
     .where(eq(posts.id, postId))
     .limit(1);
 
@@ -684,15 +793,31 @@ export async function updatePost(
     );
   }
 
-  if (parsed.data.body.length === 0) {
-    const [mediaRow] = await db
+  if (parsed.data.project && !existing.project) {
+    throw new CommunityError(
+      "VALIDATION_ERROR",
+      400,
+      "Esta publicação não é um projeto."
+    );
+  }
+  const project = existing.project
+    ? (parsed.data.project ?? existing.project)
+    : null;
+
+  const attached = (
+    await db
       .select({ id: mediaAssets.id })
       .from(mediaAssets)
       .where(
         and(eq(mediaAssets.postId, postId), eq(mediaAssets.status, "attached"))
       )
-      .limit(1);
-    if (!mediaRow) {
+  ).map((row) => row.id);
+
+  if (body.length === 0) {
+    if (project) {
+      throw new CommunityError("VALIDATION_ERROR", 400, PROJECT_WITHOUT_BODY);
+    }
+    if ((mediaAssetIds ?? attached).length === 0) {
       throw new CommunityError(
         "VALIDATION_ERROR",
         400,
@@ -701,28 +826,106 @@ export async function updatePost(
     }
   }
 
+  const statements: BatchItem<"sqlite">[] = await mentionStatements(
+    db,
+    { postId, commentId: null },
+    body,
+    now
+  );
+  if (project) {
+    // Mesmo sem mudar o nome: e este comando que devolve o nome para a busca.
+    statements.push(
+      db.update(projects).set(project).where(eq(projects.postId, postId))
+    );
+  }
+  if (mediaAssetIds) {
+    const added = mediaAssetIds.filter((id) => !attached.includes(id));
+    await assertPendingPostMedia(db, userId, added, options.mediaStorage);
+    statements.push(
+      ...replaceMediaStatements(db, { userId, postId, attached, mediaAssetIds })
+    );
+  }
+
+  const oldPreviewUrl = previewUrlOf(existing.body, existing.project);
+  const previewUrl = previewUrlOf(body, project);
+  const previewChanged =
+    options.extractLinkPreview === true && previewUrl !== oldPreviewUrl;
+  if (previewChanged) {
+    statements.push(
+      db.delete(postLinkPreviews).where(eq(postLinkPreviews.postId, postId))
+    );
+  }
+
   await db.batch([
     db
       .update(posts)
-      .set({
-        body: parsed.data.body,
-        editedAt: now,
-        updatedAt: now,
-      })
+      .set({ body, editedAt: now, updatedAt: now })
       .where(and(eq(posts.id, postId), isNull(posts.deletedAt))),
-    ...(await mentionStatements(
-      db,
-      { postId, commentId: null },
-      parsed.data.body,
-      now
-    )),
+    ...statements,
   ]);
+
+  if (previewChanged && previewUrl) {
+    await persistPostLinkPreview(
+      db,
+      postId,
+      previewUrl,
+      options.linkPreviewOptions,
+      now
+    );
+  }
 
   const updated = await getPostById(db, postId, userId);
   if (!updated) {
     throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
   }
   return updated;
+}
+
+/** Deixa as imagens do Post iguais a lista: tira, ordena e anexa. */
+function replaceMediaStatements(
+  db: Database,
+  {
+    userId,
+    postId,
+    attached,
+    mediaAssetIds,
+  }: {
+    userId: string;
+    postId: string;
+    attached: readonly string[];
+    mediaAssetIds: readonly string[];
+  }
+): BatchItem<"sqlite">[] {
+  const removed = attached.filter((id) => !mediaAssetIds.includes(id));
+  return [
+    ...(removed.length > 0
+      ? [
+          db
+            .update(mediaAssets)
+            .set({ status: "pending_delete", postId: null })
+            .where(
+              and(
+                inArray(mediaAssets.id, removed),
+                eq(mediaAssets.postId, postId)
+              )
+            ),
+        ]
+      : []),
+    ...mediaAssetIds.map((assetId, sortOrder) =>
+      db
+        .update(mediaAssets)
+        .set({ status: "attached", postId, sortOrder })
+        .where(
+          and(
+            eq(mediaAssets.id, assetId),
+            eq(mediaAssets.ownerUserId, userId),
+            attached.includes(assetId)
+              ? eq(mediaAssets.postId, postId)
+              : eq(mediaAssets.status, "pending")
+          )
+        )
+    ),
+  ];
 }
 
 export async function deletePost(
@@ -836,9 +1039,11 @@ export async function setPostExternalShare(
 
 export interface PublicPostView {
   topicName: string;
+  isProject: boolean;
   commentCount: number;
   /** Nulo quando o autor nao liberou ou quando o Post so tem midia. */
   shared: {
+    projectTitle: string | null;
     body: string;
     authorName: string;
     authorNiche: ProfileNiche | null;
@@ -858,10 +1063,12 @@ export async function getPublicPost(
   }
   return {
     topicName: post.topic.name,
+    isProject: post.project !== null,
     commentCount: post.commentCount,
     shared:
       post.allowExternalShare && post.body.length > 0
         ? {
+            projectTitle: post.project?.title ?? null,
             body: post.body,
             authorName: post.author.displayName ?? "Membro",
             authorNiche: post.author.niche,

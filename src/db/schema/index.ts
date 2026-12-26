@@ -6,6 +6,7 @@ export {
   mentions,
   postLinkPreviews,
   posts,
+  projects,
   savedPosts,
   topics,
 } from "./community";

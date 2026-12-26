@@ -1,10 +1,14 @@
+import { eq } from "drizzle-orm";
 import type { Database } from "@/db";
+import type { AllowedImageMimeType } from "@/db/constants";
 import { postLinkPreviews } from "@/db/schema";
+import { detectImageMimeFromMagicBytes } from "@/modules/media";
 import { CommunityError } from "./errors";
 
 export const LINK_PREVIEW_TIMEOUT_MS = 3_000;
 export const LINK_PREVIEW_MAX_REDIRECTS = 3;
 export const LINK_PREVIEW_MAX_BYTES = 512 * 1024; // 512 KB
+export const LINK_PREVIEW_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -538,7 +542,10 @@ function extractOpenGraphFromHtml(
   const rawImage = metaValues.get("og:image")?.trim();
   if (rawImage) {
     try {
-      const resolvedImage = new URL(rawImage, baseUrl);
+      const resolvedImage = new URL(
+        decodeHtmlEntities(rawImage),
+        baseUrl
+      );
       const safeImage = assertSafeExternalUrl(resolvedImage.toString());
       imageUrl = safeImage.toString().slice(0, 1000);
     } catch {
@@ -555,46 +562,38 @@ function extractOpenGraphFromHtml(
   };
 }
 
-async function readStreamWithByteLimit(
+/** Le no maximo `maxBytes`; `truncated` diz se sobrou conteudo. */
+async function readUpTo(
   response: Response,
   maxBytes: number
-): Promise<string | null> {
-  if (!response.body) {
-    return null;
-  }
-
-  const reader = response.body.getReader();
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; truncated: boolean }> {
   const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
+  let size = 0;
+  let truncated = false;
+  const reader = response.body?.getReader();
 
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      if (!value || value.byteLength === 0) {
-        continue;
-      }
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return null;
-      }
-      chunks.push(value);
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
     }
-  } finally {
-    reader.releaseLock();
+    const chunk = value.subarray(0, maxBytes - size);
+    chunks.push(chunk);
+    size += chunk.byteLength;
+    if (chunk.byteLength < value.byteLength) {
+      truncated = true;
+      await reader.cancel().catch(() => undefined);
+      break;
+    }
   }
 
-  const combined = new Uint8Array(totalBytes);
+  const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
-    combined.set(chunk, offset);
+    bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-
-  return new TextDecoder("utf-8", { fatal: false }).decode(combined);
+  return { bytes, truncated };
 }
 
 function isHtmlContentType(headerValue: string | null): boolean {
@@ -605,14 +604,15 @@ function isHtmlContentType(headerValue: string | null): boolean {
   return mediaType === "text/html";
 }
 
-export async function fetchLinkPreview(
+/** Busca fora do site: cada redirecionamento passa de novo pela checagem. */
+async function fetchExternal(
   rawUrl: string,
-  options: FetchLinkPreviewOptions = {}
-): Promise<LinkPreviewData | null> {
+  accept: string,
+  options: FetchLinkPreviewOptions
+): Promise<{ response: Response; url: URL } | null> {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? LINK_PREVIEW_TIMEOUT_MS;
   const maxRedirects = options.maxRedirects ?? LINK_PREVIEW_MAX_REDIRECTS;
-  const maxBytes = options.maxBytes ?? LINK_PREVIEW_MAX_BYTES;
 
   let currentUrl = assertSafeExternalUrl(rawUrl);
 
@@ -622,7 +622,7 @@ export async function fetchLinkPreview(
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
-        Accept: "text/html",
+        Accept: accept,
         "User-Agent": "ClubinhuLinkPreview/1.0",
       },
     });
@@ -649,34 +649,81 @@ export async function fetchLinkPreview(
       await response.body?.cancel().catch(() => undefined);
       return null;
     }
-
-    if (!isHtmlContentType(response.headers.get("Content-Type"))) {
-      await response.body?.cancel().catch(() => undefined);
-      return null;
-    }
-
-    const html = await readStreamWithByteLimit(response, maxBytes);
-    if (html === null) {
-      return null;
-    }
-
-    const preview = extractOpenGraphFromHtml(html, currentUrl);
-    if (!preview.title && !preview.description && !preview.imageUrl) {
-      return null;
-    }
-    return preview;
+    return { response, url: currentUrl };
   }
 
   return null;
 }
 
-export function extractFirstHttpUrl(text: string): string | null {
-  const match = /https?:\/\/[^\s<>"{}|\\^`]+/i.exec(text);
-  if (!match?.[0]) {
+export async function fetchLinkPreview(
+  rawUrl: string,
+  options: FetchLinkPreviewOptions = {}
+): Promise<LinkPreviewData | null> {
+  const found = await fetchExternal(rawUrl, "text/html", options);
+  if (!found) {
     return null;
   }
-  const cleaned = match[0].replace(/[.,;:!?)\]]+$/, "");
-  return cleaned.length > 0 ? cleaned : null;
+  const { response, url } = found;
+  if (!isHtmlContentType(response.headers.get("Content-Type"))) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+
+  // Titulo e imagem vem no comeco: pagina pesada tambem tem previa.
+  const { bytes } = await readUpTo(
+    response,
+    options.maxBytes ?? LINK_PREVIEW_MAX_BYTES
+  );
+  const html = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  const preview = extractOpenGraphFromHtml(html, url);
+  if (!preview.title && !preview.description && !preview.imageUrl) {
+    return null;
+  }
+  return preview;
+}
+
+export interface LinkPreviewImage {
+  bytes: Uint8Array<ArrayBuffer>;
+  mimeType: AllowedImageMimeType;
+}
+
+/**
+ * A foto da previa passa pelo site: o CSP segue fechado e o site de fora nao
+ * ve o IP do Member. O endereco vem do banco, nunca de quem pede.
+ */
+export async function getPostLinkPreviewImage(
+  db: Database,
+  postId: string,
+  options: FetchLinkPreviewOptions = {}
+): Promise<LinkPreviewImage | null> {
+  const [row] = await db
+    .select({ imageUrl: postLinkPreviews.imageUrl })
+    .from(postLinkPreviews)
+    .where(eq(postLinkPreviews.postId, postId))
+    .limit(1);
+  if (!row?.imageUrl) {
+    return null;
+  }
+  try {
+    const found = await fetchExternal(
+      row.imageUrl,
+      "image/webp,image/png,image/jpeg,image/gif",
+      options
+    );
+    if (!found) {
+      return null;
+    }
+    const { bytes, truncated } = await readUpTo(
+      found.response,
+      options.maxBytes ?? LINK_PREVIEW_IMAGE_MAX_BYTES
+    );
+    // O tipo sai do conteudo, nao do cabecalho de fora. SVG nao passa.
+    const mimeType = detectImageMimeFromMagicBytes(bytes);
+    return mimeType && !truncated ? { bytes, mimeType } : null;
+  } catch {
+    // Site fora do ar, lento ou bloqueado: a previa fica sem foto.
+    return null;
+  }
 }
 
 export async function persistPostLinkPreview(

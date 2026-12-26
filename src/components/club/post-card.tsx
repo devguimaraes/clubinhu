@@ -36,14 +36,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
+import { hasLink } from "@/lib/links";
 import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
+import { BodyText } from "./body-text";
 import { useJustPublished } from "./compose-provider";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LikeButton, pillClasses, VoteCount } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
-import { MentionText } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { ProjectForm } from "./project-form";
 import { RelativeTime } from "./relative-time";
@@ -110,6 +111,7 @@ export function PostCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [failedPreview, setFailedPreview] = useState<string | null>(null);
   const [saved, setSaved] = useState(post.savedByViewer);
   const [savePopping, setSavePopping] = useState(false);
   const savePendingRef = useRef(false);
@@ -128,7 +130,7 @@ export function PostCard({
   const postHref = `/posts/${post.id}`;
   const projectHref = getSafeHref(project?.url);
   const safePreviewHref = getSafeHref(post.linkPreview?.url);
-  const safePreviewImage = getSafeHref(post.linkPreview?.imageUrl);
+  const previewImage = post.linkPreview?.imageUrl ?? null;
   const errorMessage = actionError ?? like.errorMessage;
 
   /** Devolve `true` quando a acao deu certo. */
@@ -420,9 +422,9 @@ export function PostCard({
         ) : post.body ? (
           isDetailView ? (
             <p className="mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">
-              <MentionText text={post.body} mentions={post.mentions} />
+              <BodyText text={post.body} mentions={post.mentions} />
             </p>
-          ) : post.mentions.length > 0 ? (
+          ) : post.mentions.length > 0 || hasLink(post.body) ? (
             // Link nao pode ficar dentro de link: o do post vai por baixo.
             <div className="relative mt-1.5">
               <Link
@@ -438,7 +440,7 @@ export function PostCard({
                   project && "line-clamp-4"
                 )}
               >
-                <MentionText text={post.body} mentions={post.mentions} />
+                <BodyText text={post.body} mentions={post.mentions} />
               </p>
             </div>
           ) : (
@@ -496,12 +498,13 @@ export function PostCard({
             rel="noopener noreferrer nofollow"
             className="mt-2.5 flex flex-col overflow-hidden rounded-xl border transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring sm:flex-row"
           >
-            {safePreviewImage ? (
+            {previewImage && previewImage !== failedPreview ? (
               <span className="relative aspect-video w-full shrink-0 bg-muted sm:aspect-auto sm:w-40">
                 <Image
-                  src={safePreviewImage}
+                  src={previewImage}
                   alt=""
                   fill
+                  onError={() => setFailedPreview(previewImage)}
                   unoptimized
                   sizes="160px"
                   className="object-cover"

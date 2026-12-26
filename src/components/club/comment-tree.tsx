@@ -32,11 +32,11 @@ import { countReplies, findComment } from "@/lib/comment-tree";
 import type { ClientCommentNode } from "@/lib/presentation";
 import { softScroll } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { BodyText } from "./body-text";
 import { CommentComposer, type ReplyTarget } from "./comment-composer";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LikeButton, pillClasses, smallPillClasses } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
-import { MentionText } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
@@ -319,7 +319,7 @@ function CommentNode({
             <>
               {node.body ? (
                 <p className="mt-0.5 text-[0.9375rem] leading-normal break-words whitespace-pre-wrap">
-                  <MentionText text={node.body} mentions={node.mentions} />
+                  <BodyText text={node.body} mentions={node.mentions} />
                 </p>
               ) : null}
               {node.media ? (

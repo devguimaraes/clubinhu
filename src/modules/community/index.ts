@@ -18,9 +18,10 @@ export {
 } from "./likes";
 export {
   assertSafeExternalUrl,
-  extractFirstHttpUrl,
   fetchLinkPreview,
   isSafeExternalUrl,
+  getPostLinkPreviewImage,
+  LINK_PREVIEW_IMAGE_MAX_BYTES,
   LINK_PREVIEW_MAX_BYTES,
   LINK_PREVIEW_MAX_REDIRECTS,
   LINK_PREVIEW_TIMEOUT_MS,

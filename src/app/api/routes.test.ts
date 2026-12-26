@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDb, type Database } from "@/db";
 import {
   invitations,
+  postLinkPreviews,
   posts,
   sessions,
   suspensions,
@@ -13,11 +14,13 @@ import {
   handleFeedUpdatesGet,
   handleGifsSearchGet,
   handleInvitationClaimPost,
+  handleLinkPreviewImageGet,
   handleMediaPresignPost,
 } from "@/lib/api-handlers";
 import { withPrivateNoStore } from "@/lib/api-response";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
 import { InMemoryMediaStorage } from "@/lib/seams/media-storage";
+import { LINK_PREVIEW_IMAGE_MAX_BYTES } from "@/modules/community";
 import type { SessionResolver } from "@/modules/identity";
 import { createTestD1, type TestD1Context } from "@/test/sqlite-d1";
 
@@ -328,6 +331,100 @@ describe("API Route Handlers", () => {
       const data = (await res.json()) as { count: number; checkedAt: number };
       expect(data.count).toBe(1);
       expect(typeof data.checkedAt).toBe("number");
+    });
+  });
+
+  describe("GET /api/previa/[id]", () => {
+    const PNG = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3,
+    ]);
+    const IMAGE_URL = "https://cdn.example.com/capa.png";
+
+    async function get(
+      fetchImpl: typeof fetch,
+      { session = "member", imageUrl = IMAGE_URL as string | null } = {}
+    ) {
+      const now = new Date();
+      await db.insert(posts).values({
+        id: "p",
+        authorId: memberUser.userId,
+        topicId: "topic-geral",
+        body: "https://example.com",
+        createdAt: now,
+        updatedAt: now,
+      });
+      await db.insert(postLinkPreviews).values({
+        id: "lp",
+        postId: "p",
+        url: "https://example.com",
+        imageUrl,
+        fetchedAt: now,
+      });
+      return handleLinkPreviewImageGet(
+        new Request("https://clubinhu.test/api/previa/p", {
+          headers: { "x-test-session": session },
+        }),
+        { db, auth, fetchImpl },
+        "p"
+      );
+    }
+
+    it("serves the stored image to members, with the type read from its bytes", async () => {
+      const fetchImpl = vi.fn<typeof fetch>(
+        async () =>
+          new Response(PNG, { headers: { "Content-Type": "text/html" } })
+      );
+      const response = await get(fetchImpl);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Type")).toBe("image/png");
+      expect(response.headers.get("Cache-Control")).toMatch(/^private,/);
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      expect(fetchImpl.mock.calls[0]?.[0]).toBe(IMAGE_URL);
+    });
+
+    it.each(["none", "suspended"])(
+      "does not fetch anything for a visitor without access (%s)",
+      async (session) => {
+        const fetchImpl = vi.fn<typeof fetch>();
+        const response = await get(fetchImpl, { session });
+        expect([401, 403]).toContain(response.status);
+        expect(fetchImpl).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([
+      ["SVG", new Response("<svg onload='alert(1)'/>")],
+      ["HTML", new Response("<html></html>")],
+      ["error page", new Response(PNG, { status: 500 })],
+      [
+        "image over the cap",
+        new Response(
+          new Blob([PNG, new Uint8Array(LINK_PREVIEW_IMAGE_MAX_BYTES)])
+        ),
+      ],
+      [
+        "redirect to a private address",
+        new Response(null, {
+          status: 302,
+          headers: { Location: "http://169.254.169.254/latest" },
+        }),
+      ],
+    ])("answers 404 for %s", async (_name, upstream) => {
+      const fetchImpl = vi.fn<typeof fetch>(async () => upstream);
+      const response = await get(fetchImpl);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
+
+    it("answers 404 without fetching when the preview has no safe image", async () => {
+      const fetchImpl = vi.fn<typeof fetch>();
+      const response = await get(fetchImpl, {
+        imageUrl: "http://127.0.0.1/capa.png",
+      });
+      expect(response.status).toBe(404);
+      expect(fetchImpl).not.toHaveBeenCalled();
     });
   });
 

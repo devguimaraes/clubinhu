@@ -11,7 +11,11 @@ import { resolveAvatarUrls } from "@/lib/presentation";
 import { sha256Hex } from "@/lib/crypto";
 import { createD1RateLimiter, enforceUsageLimit } from "@/lib/rate-limit";
 import type { RuntimeContext } from "@/lib/runtime";
-import { countNewPostsSince, topicSlugSchema } from "@/modules/community";
+import {
+  countNewPostsSince,
+  getPostLinkPreviewImage,
+  topicSlugSchema,
+} from "@/modules/community";
 import { exportUserData } from "@/modules/compliance";
 import {
   invitationCodeSchema,
@@ -373,6 +377,42 @@ export async function handleLiveRoomGet(
       laughCount: live.laughCount,
       heartCount: live.heartCount,
       messages,
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** A foto da previa de link de um Post, servida pelo proprio site. */
+export async function handleLinkPreviewImageGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & {
+    auth: SessionResolver;
+    fetchImpl?: typeof fetch;
+  },
+  postId: string
+): Promise<Response> {
+  try {
+    await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    const image = await getPostLinkPreviewImage(runtime.db, postId, {
+      fetchImpl: runtime.fetchImpl,
+    });
+    if (!image) {
+      return jsonNoStore(
+        { error: "NOT_FOUND", message: "Prévia sem imagem." },
+        { status: 404 }
+      );
+    }
+    return new Response(image.bytes, {
+      headers: {
+        "Content-Type": image.mimeType,
+        // So no navegador do Member: cache compartilhado furaria o login.
+        "Cache-Control": "private, max-age=604800, immutable",
+      },
     });
   } catch (error) {
     return handleApiError(error);

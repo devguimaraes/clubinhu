@@ -15,6 +15,7 @@ import {
   deleteComment,
   deletePost,
   fetchLinkPreview,
+  LINK_PREVIEW_MAX_BYTES,
   getPublicPost,
   listActiveTopics,
   listCommentTree,
@@ -193,7 +194,7 @@ describe("community module", () => {
         })
       ).toBeNull();
 
-      // Stream > 512 KB (em aberto via pull) deve cancelar a leitura e retornar null.
+      // Stream sem fim: para em 512 KB, cancela a leitura e, sem titulo, nao tem previa.
       let cancelled = false;
       let emittedChunks = 0;
       const oversizedStream = new ReadableStream<Uint8Array>(
@@ -220,6 +221,25 @@ describe("community module", () => {
       ).toBeNull();
       expect(cancelled).toBe(true);
       expect(emittedChunks).toBeLessThanOrEqual(3);
+    });
+
+    it("keeps the preview of a page heavier than the cap, ignoring what comes after it", async () => {
+      const head = `<head><meta property="og:title" content="Ação de março" /><meta property="og:image" content="/capa.png?w=1&amp;h=2" /></head>`;
+      const late = `<meta property="og:description" content="Depois do teto" />`;
+      const heavyFetch: typeof fetch = async () =>
+        new Response(head + " ".repeat(LINK_PREVIEW_MAX_BYTES) + late, {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+      expect(
+        await fetchLinkPreview("https://public.example.com/heavy", {
+          fetchImpl: heavyFetch,
+        })
+      ).toMatchObject({
+        title: "Ação de março",
+        description: null,
+        imageUrl: "https://public.example.com/capa.png?w=1&h=2",
+      });
     });
 
     it("extracts plain-text Open Graph tags safely and persists best-effort preview", async () => {

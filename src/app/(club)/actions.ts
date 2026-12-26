@@ -17,6 +17,7 @@ import {
   createPost,
   deleteComment,
   deletePost,
+  projectFieldsSchema,
   setPostExternalShare,
   setPostPinned,
   setPostSaved,
@@ -58,7 +59,12 @@ const giphyAttachmentInputSchema = z.object({
 });
 
 const createPostActionSchema = z.object({
-  topicId: z.string().trim().min(1, "Escolha um tópico para publicar."),
+  topicId: z
+    .string()
+    .trim()
+    .min(1, "Escolha um tópico para publicar.")
+    .optional(),
+  project: projectFieldsSchema.optional(),
   body: z
     .string()
     .trim()
@@ -87,6 +93,11 @@ const updatePostActionSchema = z.object({
     .trim()
     .min(1, "O texto da publicação não pode ficar vazio.")
     .max(5000, "A publicação pode ter no máximo 5.000 caracteres."),
+  project: projectFieldsSchema.optional(),
+  mediaAssetIds: z
+    .array(z.string().uuid("Identificador de mídia inválido."))
+    .max(UPLOAD_LIMITS.post.maxFiles)
+    .optional(),
 });
 
 const postIdSchema = z.object({
@@ -277,6 +288,7 @@ export async function createPostAction(
       session.user.id,
       {
         topicId: parsed.data.topicId,
+        project: parsed.data.project,
         body: parsed.data.body,
         mediaAssetIds: [...parsed.data.mediaAssetIds, ...registeredGiphyIds],
         allowExternalShare: parsed.data.allowExternalShare,
@@ -288,6 +300,7 @@ export async function createPostAction(
     );
 
     revalidatePath("/feed");
+    revalidatePath("/vitrine");
     revalidatePath("/busca");
 
     return { ok: true, data: { postId: created.id } };
@@ -319,15 +332,17 @@ export async function updatePostAction(
       };
     }
 
-    await updatePost(
-      runtime.db,
-      session.user.id,
-      parsed.data.postId,
-      { body: parsed.data.body }
-    );
+    await enforceUsageLimit(runtime.db, "edit", session.user.id);
+
+    const { postId, ...changes } = parsed.data;
+    await updatePost(runtime.db, session.user.id, postId, changes, {
+      mediaStorage: runtime.mediaStorage,
+      extractLinkPreview: true,
+    });
 
     revalidatePath("/feed");
-    revalidatePath(`/posts/${parsed.data.postId}`);
+    revalidatePath("/vitrine");
+    revalidatePath(`/posts/${postId}`);
     revalidatePath("/busca");
 
     return { ok: true };
@@ -395,6 +410,7 @@ export async function deletePostAction(
     );
 
     revalidatePath("/feed");
+    revalidatePath("/vitrine");
     revalidatePath(`/posts/${parsed.data.postId}`);
     revalidatePath("/busca");
 
@@ -458,6 +474,7 @@ export async function toggleLikeAction(
 
     const result = await toggleLike(runtime.db, session.user.id, parsed.data);
     revalidatePath("/feed");
+    revalidatePath("/vitrine");
 
     return {
       ok: true,

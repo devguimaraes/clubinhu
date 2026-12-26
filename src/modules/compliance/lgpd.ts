@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "@/db";
 import {
@@ -11,6 +11,7 @@ import {
   mentions,
   posts,
   profiles,
+  projects,
   reports,
   savedPosts,
   sessions,
@@ -60,6 +61,7 @@ export interface UserDataExport {
   };
   profile: typeof profiles.$inferSelect | null;
   posts: (typeof posts.$inferSelect)[];
+  projects: (typeof projects.$inferSelect)[];
   comments: (typeof comments.$inferSelect)[];
   likes: (typeof likes.$inferSelect)[];
   reports: (typeof reports.$inferSelect)[];
@@ -118,6 +120,7 @@ export async function exportUserData(
     reminderRows,
     chatRows,
     mentionRows,
+    projectRows,
   ] = await Promise.all([
       db
         .select()
@@ -163,6 +166,11 @@ export async function exportUserData(
         .from(liveChatMessages)
         .where(eq(liveChatMessages.authorId, userId)),
       db.select().from(mentions).where(eq(mentions.userId, userId)),
+      db
+        .select(getTableColumns(projects))
+        .from(projects)
+        .innerJoin(posts, eq(posts.id, projects.postId))
+        .where(eq(posts.authorId, userId)),
     ]);
 
   return {
@@ -170,6 +178,7 @@ export async function exportUserData(
     user: userRow,
     profile: profileRows[0] ?? null,
     posts: postRows,
+    projects: projectRows,
     comments: commentRows,
     likes: likeRows,
     reports: reportRows,
@@ -464,7 +473,7 @@ export async function deleteUserAccountLgpd(
   batchStatements.push(db.delete(posts).where(eq(posts.authorId, userId)));
   batchStatements.push(db.delete(sessions).where(eq(sessions.userId, userId)));
   batchStatements.push(db.delete(accounts).where(eq(accounts.userId, userId)));
-  // Salvos, mencoes, lembretes e mensagens de live saem em cascata com o User.
+  // Projetos, salvos, mencoes, lembretes e mensagens de live saem em cascata com o User.
   // Nao toca em access_logs (retencao legal de 6 meses).
   batchStatements.push(db.delete(users).where(eq(users.id, userId)));
 

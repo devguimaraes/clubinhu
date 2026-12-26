@@ -12,9 +12,14 @@ import {
 } from "react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { type ComposerTopicOption, PostComposer } from "./post-composer";
+import { ProjectForm } from "./project-form";
 import { useToast } from "./toast";
 
-const ComposeContext = createContext<() => void>(() => undefined);
+export type ComposeKind = "post" | "project";
+
+const ComposeContext = createContext<(kind: ComposeKind) => void>(
+  () => undefined
+);
 
 /** Tempo do destaque de quem acabou de chegar na lista. */
 const LANDING_MS = 2_600;
@@ -24,9 +29,10 @@ const PublishedContext = createContext<{
   settle: () => void;
 }>({ publishedId: null, settle: () => undefined });
 
-/** Abre a folha de novo Post a partir de qualquer tela do clube. */
-export function useCompose(): () => void {
-  return useContext(ComposeContext);
+/** Abre a folha de novo Post ou projeto a partir de qualquer tela do clube. */
+export function useCompose(kind: ComposeKind = "post"): () => void {
+  const openCompose = useContext(ComposeContext);
+  return useCallback(() => openCompose(kind), [openCompose, kind]);
 }
 
 /** Verdadeiro so no Post que acabou de sair, e so na chegada dele. */
@@ -56,13 +62,25 @@ export function ComposeProvider({
   const searchParams = useSearchParams();
   const showToast = useToast();
   const [open, setOpen] = useState(false);
+  // Separado do `open`: a folha ainda mostra o formulario enquanto desce.
+  const [kind, setKind] = useState<ComposeKind>("post");
   const [publishedId, setPublishedId] = useState<string | null>(null);
-  const openCompose = useCallback(() => setOpen(true), []);
+  const openCompose = useCallback((next: ComposeKind) => {
+    setKind(next);
+    setOpen(true);
+  }, []);
   const settle = useCallback(() => setPublishedId(null), []);
   const published = useMemo(
     () => ({ publishedId, settle }),
     [publishedId, settle]
   );
+
+  function handlePublished(id: string, message: string) {
+    setOpen(false);
+    setPublishedId(id);
+    showToast(message);
+    router.refresh();
+  }
 
   return (
     <ComposeContext.Provider value={openCompose}>
@@ -70,24 +88,34 @@ export function ComposeProvider({
         {children}
       </PublishedContext.Provider>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent title="Novo post" className="sm:max-w-xl">
-          <PostComposer
-            topics={topics}
-            defaultTopicSlug={
-              pathname === "/feed"
-                ? (searchParams.get("topico") ?? undefined)
-                : undefined
-            }
-            onPublished={(postId) => {
-              setOpen(false);
-              setPublishedId(postId);
-              showToast("Publicado. Agora é com eles.");
-              if (pathname !== "/feed") {
-                router.push("/feed");
+        <SheetContent
+          title={kind === "project" ? "Novo projeto" : "Novo post"}
+          className="sm:max-w-xl"
+        >
+          {kind === "project" ? (
+            <ProjectForm
+              onSaved={(postId) => {
+                // Sem filtros: o projeto novo e o primeiro da lista.
+                router.push("/vitrine");
+                handlePublished(postId, "Projeto publicado.");
+              }}
+            />
+          ) : (
+            <PostComposer
+              topics={topics}
+              defaultTopicSlug={
+                pathname === "/feed"
+                  ? (searchParams.get("topico") ?? undefined)
+                  : undefined
               }
-              router.refresh();
-            }}
-          />
+              onPublished={(postId) => {
+                if (pathname !== "/feed") {
+                  router.push("/feed");
+                }
+                handlePublished(postId, "Publicado. Agora é com eles.");
+              }}
+            />
+          )}
         </SheetContent>
       </Sheet>
     </ComposeContext.Provider>

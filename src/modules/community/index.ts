@@ -42,6 +42,7 @@ export {
   searchPostsFts,
   searchPostsParamsSchema,
   getPublicPost,
+  projectFieldsSchema,
   setPostExternalShare,
   setPostPinned,
   updatePost,
@@ -54,10 +55,18 @@ export {
   type PostLinkPreviewItem,
   type PostMediaItem,
   type PostView,
+  type ProjectFields,
   type PublicPostView,
   type SearchPostsParams,
   type UpdatePostInput,
 } from "./posts";
+export {
+  hasProjects,
+  listProjects,
+  PROJECT_SORTS,
+  type ListProjectsParams,
+  type ProjectSort,
+} from "./projects";
 export {
   listPostsByAuthor,
   listSavedPosts,

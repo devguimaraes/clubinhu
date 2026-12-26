@@ -85,7 +85,7 @@ As seções ficam em `src/components/landing/`:
 | --- | --- | --- |
 | `learn.tsx` | O aprendizado: cases de marcas grandes, lives, newsletter e horário aberto | Ao trocar um case ou estrear um formato |
 | `conversations.tsx` | A troca do dia a dia, com um exemplo por motivo, e o que já funciona | Ao lançar algo de uso diário |
-| `play.tsx` | Jogo, metas em dupla, vitrine e encontros | Ao estrear um deles |
+| `play.tsx` | Jogo, metas em dupla e encontros | Ao estrear um deles |
 
 A linha abaixo do título avisa uma vez que aquilo estreia em breve, sem etiqueta em cada painel. Ao estrear, mude essa linha e a resposta de "O que já funciona?" em `page.tsx`.
 
@@ -126,6 +126,15 @@ Duas regras valem para qualquer interação nova:
 | Recolher respostas | O trilho fecha com a altura do conteúdo | 260 ms |
 
 A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
+
+## Vitrine
+
+- `ProjectGrid` mostra os projetos na Vitrine e no perfil: uma coluna no celular, duas a partir de `sm`. O card inteiro abre o projeto; só o voto fica por cima.
+- Capa, nesta ordem: primeira imagem, imagem do link e, sem nenhuma, o começo do texto sobre uma das cores de tópico. A cor é sempre a mesma para o mesmo projeto.
+- O voto usa a seta (`ArrowBigUp`) no lugar do coração, com a mesma animação. No próprio projeto aparece só o total, sem botão.
+- "Em andamento" é a única etiqueta. Projeto concluído não leva nenhuma.
+- Não há posição nem pódio: "Mais votados" é só uma ordem.
+- No celular, a entrada fica no Explorar, porque a barra do rodapé já tem cinco itens.
 
 ## Árvore de comentários
 

@@ -3,8 +3,10 @@
 import Link from "@/components/link";
 import { LinkPending } from "@/components/link-pending";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import {
   Bell,
+  GalleryVerticalEnd,
   House,
   type LucideIcon,
   Plus,
@@ -32,6 +34,11 @@ interface NavItem {
 
 const TIMELINE: NavItem = { href: "/feed", label: "Timeline", icon: House };
 const SEARCH: NavItem = { href: "/busca", label: "Explorar", icon: Search };
+const SHOWCASE: NavItem = {
+  href: "/vitrine",
+  label: "Vitrine",
+  icon: GalleryVerticalEnd,
+};
 const LIVES: NavItem = { href: "/lives", label: "Lives", icon: Radio };
 const NOTICES: NavItem = { href: "/avisos", label: "Avisos", icon: Bell };
 const ADMIN: NavItem = { href: "/admin", label: "Admin", icon: Shield };
@@ -52,9 +59,6 @@ function isActiveRoute(
   href: string,
   ownHref: string
 ): boolean {
-  if (href === TIMELINE.href) {
-    return pathname === href || pathname.startsWith("/posts/");
-  }
   if (href === SEARCH.href) {
     return (
       pathname === href ||
@@ -82,9 +86,19 @@ export function ClubSidebar({
   const selectedTopic = useSearchParams().get("topico");
   const openCompose = useCompose();
   const ownHref = ownProfileHref(viewer.author);
+  // Um projeto aberto pela Vitrine continua marcado nela, nao na Timeline.
+  const [lastList, setLastList] = useState(TIMELINE.href);
+  if (
+    lastList !== pathname &&
+    (pathname === TIMELINE.href || pathname === SHOWCASE.href)
+  ) {
+    setLastList(pathname);
+  }
+  const place = pathname.startsWith("/posts/") ? lastList : pathname;
   const items = [
     TIMELINE,
     SEARCH,
+    SHOWCASE,
     LIVES,
     NOTICES,
     { href: ownHref, label: "Você", icon: UserRound },
@@ -96,7 +110,7 @@ export function ClubSidebar({
       key={item.href}
       href={item.href}
       aria-current={
-        isActiveRoute(pathname, item.href, ownHref) &&
+        isActiveRoute(place, item.href, ownHref) &&
         !(item === TIMELINE && onTopic)
           ? "page"
           : undefined
@@ -171,8 +185,10 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
     return null;
   }
 
+  // No celular a Vitrine nao tem aba propria: a porta dela e o Explorar.
+  const place = pathname.startsWith(SHOWCASE.href) ? SEARCH.href : pathname;
   const current = (href: string) =>
-    isActiveRoute(pathname, href, ownHref) ? ("page" as const) : undefined;
+    isActiveRoute(place, href, ownHref) ? ("page" as const) : undefined;
   const tab = (item: NavItem) => (
     <Link
       href={item.href}

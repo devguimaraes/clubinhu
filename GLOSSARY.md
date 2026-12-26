@@ -50,6 +50,14 @@ _Avoid_: Channel, Group, Category, Tag, Space
 Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`. O texto só pode sair do clube se o autor liberar, post a post.
 _Avoid_: Thread, Article, FeedItem
 
+**Project**:
+`Post` que apresenta um trabalho feito por quem publica, com nome obrigatório, link opcional e a marca de "ainda em andamento". Aparece na timeline e na Vitrine, e herda do `Post` os comentários, a denúncia e a permissão de sair do clube.
+_Avoid_: Portfolio, Case, Showcase, Work
+
+**Vote**:
+Curtida dada a um `Project`. Vale um por `Member`, pode ser retirada e não existe no próprio `Project`.
+_Avoid_: Upvote, Score, Rating, Point
+
 **Comment**:
 Resposta em árvore vinculada a um `Post` ou a outro `Comment` (com múltiplos níveis de aninhamento), publicada por um `Member` ou `Admin`, podendo conter texto, imagem ou GIF (upload ou busca GIPHY).
 _Avoid_: Reply, Subthread, Note
@@ -63,7 +71,7 @@ _Avoid_: Favorite, Bookmark, Pin
 _Avoid_: Tag, Marcação
 
 **Notice**:
-Aviso para um `Member` sobre resposta, `Mention`, curtida, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
+Aviso para um `Member` sobre resposta, `Mention`, curtida, `Vote`, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
 _Avoid_: Notification, Alert, Inbox
 
 **Report**:

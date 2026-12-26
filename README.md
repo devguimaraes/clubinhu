@@ -14,6 +14,7 @@ O Clubinhu opera como uma instância única (`Club`) acessível no beta fechado 
 ### Funcionalidades entregues no MVP
 - **Entrada e identidade:** convites com expiração e limite de usos, cadastro por e-mail/senha (com confirmação via Resend) ou Google OAuth (Better Auth), onboarding e `Profile` profissional (`@handle`, bio, nicho, avatar no R2 privado e links sociais).
 - **Timeline fechada:** feed cronológico paginado por cursor, filtro por `Topic`s fixos, posts fixados pelo `Admin`, anexos de até 4 imagens/GIFs (upload direto ao R2 via URL assinada ou busca em tempo real no GIPHY) e preview Open Graph com proteção anti-SSRF.
+- **Vitrine:** projetos dos membros com nome, link, imagens e um voto por `Member`, em ordem de novos ou de votados, e aba de projetos no `Profile`.
 - **Discussões e descoberta:** árvore de `Comment`s multi-nível (estilo Reddit), curtidas em posts e comentários, diretório pesquisável de membros e busca full-text (FTS5 no D1).
 - **Moderação e administração:** fila de `Report`s com alerta por e-mail ao `Admin`, gestão de `Invitation`s, `Topic`s e `Member`s, além de `Suspension` com revogação imediata de sessão e ocultação automática de posts enquanto ativa.
 - **Privacidade e segurança (LGPD):** exportação de dados em JSON, exclusão definitiva de conta (com outbox para limpeza no R2 e anonimização de comentários com respostas), `AccessLog` append-only com expurgo em 180 dias, CSP com nonce dinâmico por request e rate limiting distribuído em D1.

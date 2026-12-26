@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { TabLabel } from "@/components/link-pending";
 import { ComposeButton } from "@/components/club/compose-button";
 import { ComposePrompt } from "@/components/club/compose-prompt";
 import { EmptyState } from "@/components/club/empty-state";
 import { FeedUpdatesBanner } from "@/components/club/feed-updates-banner";
 import { LiveBar } from "@/components/club/live-bar";
 import { PostCard } from "@/components/club/post-card";
+import { SortTabs } from "@/components/club/sort-tabs";
 import { TopicTabs } from "@/components/club/topic-tabs";
 import { Button } from "@/components/ui/button";
 import { toLiveSummaries } from "@/lib/live-view";
@@ -137,21 +137,14 @@ export default async function FeedPage({
           </div>
         ) : null}
         <ComposePrompt />
-        <nav aria-label="Ordem dos posts" className="glide flex gap-4 text-sm">
-          {SORTS.map((option) => (
-            <Link
-              key={option.value}
-              href={feedHref({
-                topicSlug: selectedTopicSlug,
-                sort: option.value,
-              })}
-              aria-current={option.value === sort ? "page" : undefined}
-              className="flex min-h-11 items-center rounded-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:font-bold aria-[current]:text-foreground has-[[data-pending]]:font-bold has-[[data-pending]]:text-foreground"
-            >
-              <TabLabel>{option.label}</TabLabel>
-            </Link>
-          ))}
-        </nav>
+        <SortTabs
+          label="Ordem dos posts"
+          tabs={SORTS.map((option) => ({
+            href: feedHref({ topicSlug: selectedTopicSlug, sort: option.value }),
+            label: option.label,
+            active: option.value === sort,
+          }))}
+        />
       </div>
 
       {serializedPosts.length === 0 ? (

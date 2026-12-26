@@ -32,7 +32,7 @@ flowchart LR
     F0B["Fase 0B: Setup Cloudflare<br/>Workers, D1 + Drizzle (schema validado),<br/>Better Auth, R2, GIPHY proxy e Resend"]
     F1["Fase 1: MVP Beta Fechado<br/>Invitation, Profile, Feed, Comment em árvore,<br/>GIPHY, FTS5, Report, Admin e LGPD"]
     F2["Fase 2: Lives e Chat<br/>LiveSession + YouTube/Stream Live +<br/>chat WebSocket via Durable Objects"]
-    F3["Fase 3: Aberto e Extras<br/>ACCESS_MODE=open, Vitrine/Ranking,<br/>Notificações, Eventos e Analytics"]
+    F3["Fase 3: Aberto e Extras<br/>ACCESS_MODE=open, Vitrine,<br/>Notificações, Eventos e Analytics"]
 
     F0A -->|"dita schema e índices"| F0B --> F1 --> F2 --> F3
 ```
@@ -43,7 +43,7 @@ flowchart LR
 | 0B | Setup na Cloudflare | Next.js + OpenNext em Cloudflare Workers, D1 + Drizzle (com schema validado pelas telas), Better Auth (Google + e-mail/senha), R2 privado, GIPHY proxy, Resend, CI e deploy de preview | Baixa a média | 2 a 4 dias |
 | 1 | MVP do Clubinhu (beta fechado) | Entrada por `Invitation` (preparada para cadastro aberto), `Profile`, timeline com `Topic`s, `Post`s, `Comment`s em árvore (multi-nível), busca de GIFs via GIPHY, diretório/busca FTS5, `Report`, painel `Admin` e base técnica de LGPD | Média a alta | 2 a 4 semanas |
 | 2 | Live externa e chat | `LiveSession` (1 por vez), embed YouTube Live ou Cloudflare Stream Live, `LiveChatMessage` em tempo real via Cloudflare Durable Objects com replay e moderação | Média | 1 a 2 semanas |
-| 3 | Cadastro aberto e extras | Virada para cadastro aberto (`open`), Vitrine/Ranking, Notificações, papel `Moderator`, Eventos, Analytics interno e eventual monetização futura | Média | 2 a 5 semanas |
+| 3 | Cadastro aberto e extras | Virada para cadastro aberto (`open`), Vitrine, Notificações, papel `Moderator`, Eventos, Analytics interno e eventual monetização futura | Média | 2 a 5 semanas |
 
 **Tempo total estimado:** cerca de **4 a 6 semanas** para colocar o MVP do clubinho rodando no beta fechado (Fases 0A, 0B e 1), incluindo identidade visual, Design System e modelagem das telas antes de travar o banco.
 
@@ -132,7 +132,7 @@ flowchart LR
 | Prioridade | Item | Escopo resumido |
 | --- | --- | --- |
 | 1 | **Cadastro aberto (`open`)** | Ativar `ACCESS_MODE=open` permitindo cadastro direto sem `Invitation`, mantendo verificação de e-mail e moderação |
-| 2 | **Vitrine / Ranking** | Membros publicam projetos, serviços ou portfólios com status e voto único por `Member` |
+| 2 | **Vitrine** | Já existe: `Project` com nome, link, imagens e voto único por `Member`, em ordem de novos ou de votados, e aba de projetos no `Profile` ([ADR-0012](./adr/0012-projects-are-posts.md)). Serviços continuam no `Topic` Oportunidades e Parcerias |
 | 3 | **Notificações** | Avisos no app, menções com `@` e e-mail de live começando já existem. Falta e-mail configurável |
 | 4 | **Moderação avançada** | Papel `Moderator` separado de `Admin` e trilha de auditoria das remoções e suspensões |
 | 5 | **Eventos e Analytics** | Agenda de encontros com RSVP e painel interno de métricas direto do D1 |

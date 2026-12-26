@@ -82,14 +82,16 @@ function describe(subject: ShareSubject, allowText: boolean): CardContent {
   const { post } = subject;
   if (!allowText || post.body.length === 0) {
     return {
-      quote: `Tem conversa boa em ${post.topic.name}.`,
+      quote: post.project
+        ? "Tem projeto novo na Vitrine."
+        : `Tem conversa boa em ${post.topic.name}.`,
       name: "Só para membros",
       detail: "O que rola aqui fica aqui",
       avatarSeed: null,
     };
   }
   return {
-    quote: shareQuote(post.body),
+    quote: post.project?.title ?? shareQuote(post.body),
     name: post.author.displayName ?? "Membro",
     detail: post.author.niche
       ? PROFILE_NICHE_LABELS[post.author.niche]
@@ -528,7 +530,7 @@ export function ShareSheet({
                 <p id="share-allowed-hint" className="text-muted-foreground">
                   {allowed
                     ? "Quem é membro leva o texto com o seu nome, e o link mostra o post. Se desligar, o que já saiu não volta."
-                    : "Só você leva este texto. O link mostra apenas o tópico."}
+                    : "Só você leva este texto. O link não mostra o que você escreveu."}
                 </p>
               </div>
               <Switch

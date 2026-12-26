@@ -1,5 +1,6 @@
 export { ModerationError, type ModerationErrorCode } from "./errors";
 export {
+  countOpenReports,
   createReport,
   createReportInputSchema,
   listOpenReports,

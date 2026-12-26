@@ -4,22 +4,30 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertCircle, Check, Loader2, Trash2 } from "lucide-react";
 import { resolveReportAction } from "@/app/(admin)/actions";
+import Link from "@/components/link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { ReportReasonCategory, ReportTargetType } from "@/db/constants";
+import type { ReportableType, ReportReasonCategory } from "@/db/constants";
 
 export interface SerializedReportItem {
   id: string;
-  targetType: ReportTargetType;
+  targetType: ReportableType;
   targetId: string;
   reasonCategory: ReportReasonCategory;
   details: string | null;
   targetPreview: string | null;
   targetExists: boolean;
+  targetAuthorHandle: string | null;
   createdAt: string;
 }
+
+const TARGET_LABEL: Record<ReportableType, string> = {
+  post: "Publicação",
+  comment: "Comentário",
+  message: "Mensagem direta",
+};
 
 const REASON_LABEL: Record<ReportReasonCategory, string> = {
   spam: "Spam",
@@ -95,9 +103,7 @@ export function ReportsQueue({ reports }: ReportsQueueProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">
-                      {report.targetType === "post"
-                        ? "Publicação"
-                        : "Comentário"}
+                      {TARGET_LABEL[report.targetType]}
                     </Badge>
                     <Badge variant="secondary">
                       {REASON_LABEL[report.reasonCategory]}
@@ -112,9 +118,21 @@ export function ReportsQueue({ reports }: ReportsQueueProps) {
                 </div>
 
                 {report.targetPreview ? (
-                  <blockquote className="rounded-md border-l-2 border-border bg-muted/30 px-3 py-2 text-sm text-foreground">
+                  <blockquote className="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap text-foreground">
                     {report.targetPreview}
                   </blockquote>
+                ) : null}
+
+                {report.targetAuthorHandle ? (
+                  <p className="text-sm">
+                    Escrita por{" "}
+                    <Link
+                      href={`/membros/${report.targetAuthorHandle}`}
+                      className="font-semibold underline underline-offset-4"
+                    >
+                      @{report.targetAuthorHandle}
+                    </Link>
+                  </p>
                 ) : null}
 
                 {report.details ? (

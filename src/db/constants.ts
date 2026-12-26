@@ -174,6 +174,12 @@ export const UPLOAD_LIMITS: Record<MediaPurpose, UploadLimit> = {
 export const REPORT_TARGET_TYPES = ["post", "comment"] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
+export const MESSAGE_MAX = 2_000;
+
+/** Mensagem direta tem tabela propria: a denuncia leva uma copia do texto. */
+export const REPORTABLE_TYPES = [...REPORT_TARGET_TYPES, "message"] as const;
+export type ReportableType = (typeof REPORTABLE_TYPES)[number];
+
 export const REPORT_REASON_CATEGORIES = [
   "spam",
   "harassment",

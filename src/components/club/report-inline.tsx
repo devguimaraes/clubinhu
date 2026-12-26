@@ -7,10 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  ReportReasonCategory,
-  ReportTargetType,
-} from "@/db/constants";
+import type { ReportableType, ReportReasonCategory } from "@/db/constants";
 
 const REASON_LABELS: readonly { value: ReportReasonCategory; label: string }[] = [
   { value: "spam", label: "Spam ou autopromoção excessiva" },
@@ -20,8 +17,14 @@ const REASON_LABELS: readonly { value: ReportReasonCategory; label: string }[] =
   { value: "other", label: "Outro motivo" },
 ];
 
+const TARGET_LABELS: Record<ReportableType, string> = {
+  post: "publicação",
+  comment: "comentário",
+  message: "mensagem",
+};
+
 export interface ReportInlineProps {
-  targetType: ReportTargetType;
+  targetType: ReportableType;
   targetId: string;
   onClose: () => void;
 }
@@ -86,9 +89,7 @@ export function ReportInline({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <Flag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-          <span>
-            Denunciar {targetType === "post" ? "publicação" : "comentário"}
-          </span>
+          <span>Denunciar {TARGET_LABELS[targetType]}</span>
         </div>
         <Button
           type="button"
@@ -101,6 +102,10 @@ export function ReportInline({
           <X className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
+
+      {targetType === "message" ? (
+        <p className="text-sm">A moderação lê só esta mensagem.</p>
+      ) : null}
 
       {errorMessage ? (
         <Alert variant="destructive">

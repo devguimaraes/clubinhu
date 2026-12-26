@@ -20,6 +20,7 @@ import {
 import { IdentityError, type PublicProfile } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
 import { getSignedMediaReadUrls, MediaError } from "@/modules/media";
+import { MessageError } from "@/modules/messages";
 import { ModerationError } from "@/modules/moderation";
 import { WordGameError } from "@/modules/word-game";
 
@@ -118,6 +119,7 @@ export function getActionErrorMessage(
     error instanceof CommunityError ||
     error instanceof LiveError ||
     error instanceof MediaError ||
+    error instanceof MessageError ||
     error instanceof ModerationError ||
     error instanceof RateLimitError ||
     error instanceof WordGameError

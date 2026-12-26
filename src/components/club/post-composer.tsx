@@ -1,16 +1,11 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import {
-  AlertCircle,
-  ImagePlus,
-  Loader2,
-  Send,
-  Sparkles,
-} from "lucide-react";
+import { AlertCircle, ImagePlay, ImagePlus, Loader2, Send } from "lucide-react";
 import { createPostAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import type { Segment } from "@/db/constants";
 import { useDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { AttachmentGrid } from "./attachment-grid";
@@ -18,6 +13,7 @@ import { GifPicker } from "./gif-picker";
 import type { SelectedGiphyGif } from "./media-upload-helper";
 import { LimitRing } from "./limit-ring";
 import { MentionTextarea } from "./mention-textarea";
+import { SegmentSelect } from "./segment-picker";
 import { SendPlane } from "./send-plane";
 import { SwitchRow } from "./switch-row";
 import { useAttachments } from "./use-attachments";
@@ -46,6 +42,7 @@ export function PostComposer({
     topics.find((t) => t.slug === defaultTopicSlug)?.id ?? topics[0]?.id ?? "";
 
   const [topicId, setTopicId] = useState(initialTopic);
+  const [segment, setSegment] = useState<Segment | null>(null);
   const [body, setBody] = useDraft("post");
   const [allowExternalShare, setAllowExternalShare] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
@@ -101,6 +98,7 @@ export function PostComposer({
 
       const result = await createPostAction({
         topicId,
+        segment,
         body: body.trim(),
         mediaAssetIds,
         giphyAttachments,
@@ -164,13 +162,13 @@ export function PostComposer({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-2 border-t pt-3">
+        <div className="grid grid-cols-2 gap-2">
           <select
             aria-label="Tópico do post"
             value={topicId}
             onChange={(event) => setTopicId(event.target.value)}
-            className="h-11 max-w-36 rounded-lg border border-input bg-background px-2 sm:max-w-none sm:px-2.5 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="h-11 min-w-0 rounded-lg border border-input bg-background px-2 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
           >
             {topics.map((topic) => (
               <option key={topic.id} value={topic.id}>
@@ -178,7 +176,15 @@ export function PostComposer({
               </option>
             ))}
           </select>
+          <SegmentSelect
+            label="Segmento do post"
+            value={segment}
+            onValueChange={setSegment}
+            className="min-w-0"
+          />
+        </div>
 
+        <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileInputRef}
             type="file"
@@ -212,34 +218,34 @@ export function PostComposer({
             disabled={remainingSlots === 0}
             onClick={() => setShowGifPicker((prev) => !prev)}
           >
-            <Sparkles aria-hidden="true" />
+            <ImagePlay aria-hidden="true" />
             <span>GIF</span>
           </Button>
-        </div>
-
-        <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-end">
-          <LimitRing length={body.length} max={POST_MAX} />
           {attachments.length > 0 ? (
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {attachments.length}/{maxFiles}
             </span>
           ) : null}
-          <Button
-            type="submit"
-            className={cn(
-              "h-11 overflow-clip max-sm:flex-1",
-              isSubmitting && "disabled:opacity-100"
-            )}
-            disabled={
-              isSubmitting ||
-              isUploading ||
-              topics.length === 0 ||
-              (body.trim().length === 0 && attachments.length === 0)
-            }
-          >
-            <SendPlane sending={isSubmitting} icon={Send} className="size-4" />
-            Publicar
-          </Button>
+
+          <div className="ml-auto flex items-center gap-2">
+            <LimitRing length={body.length} max={POST_MAX} />
+            <Button
+              type="submit"
+              className={cn(
+                "h-11 overflow-clip",
+                isSubmitting && "disabled:opacity-100"
+              )}
+              disabled={
+                isSubmitting ||
+                isUploading ||
+                topics.length === 0 ||
+                (body.trim().length === 0 && attachments.length === 0)
+              }
+            >
+              <SendPlane sending={isSubmitting} icon={Send} className="size-4" />
+              Publicar
+            </Button>
+          </div>
         </div>
       </div>
     </form>

@@ -33,12 +33,14 @@ import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
 import { shareQuote } from "@/lib/share-quote";
 import { cn } from "@/lib/utils";
+import type { LetterMark } from "@/modules/word-game/marks";
 import {
   CARD_COLORS,
   type CardContent,
   createCard,
   MEMBER_STYLES,
   POST_STYLES,
+  WORD_STYLES,
 } from "./card";
 import { CardPreview } from "./card-preview";
 import { type ShareKit, ShareKitSource } from "./kit";
@@ -56,7 +58,52 @@ export type ShareSubject =
       handle: string;
       niche?: string;
       since?: string;
+    }
+  | {
+      kind: "word";
+      number: number;
+      won: boolean;
+      marks: readonly (readonly LetterMark[])[];
     };
+
+const TITLES: Record<ShareSubject["kind"], string> = {
+  post: "Compartilhar",
+  member: "Mostrar carteirinha",
+  word: "Compartilhar resultado",
+};
+const STYLES = {
+  post: POST_STYLES,
+  member: MEMBER_STYLES,
+  word: WORD_STYLES,
+} as const;
+
+const MARK_EMOJI: Record<LetterMark, string> = {
+  hit: "\u{1F441}\u{FE0F}",
+  near: "\u{1F440}",
+  miss: "\u{1F4A4}",
+};
+
+function wordResult(subject: Extract<ShareSubject, { kind: "word" }>): string {
+  const total = subject.marks.length;
+  if (!subject.won) {
+    return `A Palavrinha nº\u00a0${subject.number} me venceu.`;
+  }
+  return total === 1
+    ? `Acertei a Palavrinha nº\u00a0${subject.number} de primeira.`
+    : `Acertei a Palavrinha nº\u00a0${subject.number} em ${total} tentativas.`;
+}
+
+/** Endereco que vai junto. */
+function sharePath(subject: ShareSubject): string {
+  switch (subject.kind) {
+    case "post":
+      return `/p/${subject.post.id}`;
+    case "word":
+      return "/palavrinha";
+    case "member":
+      return "/";
+  }
+}
 
 type VideoState =
   | { step: "idle" }
@@ -77,6 +124,15 @@ function describe(subject: ShareSubject, allowText: boolean): CardContent {
       detail: `@${subject.handle}`,
       avatarSeed: subject.handle,
       member: subject,
+    };
+  }
+  if (subject.kind === "word") {
+    return {
+      quote: wordResult(subject),
+      name: "Palavrinha",
+      detail: subject.won ? "Consegue em menos?" : "Você acerta?",
+      avatarSeed: null,
+      marks: subject.marks,
     };
   }
   const { post } = subject;
@@ -147,7 +203,7 @@ export function ShareSheet({
   const [kit, setKit] = useState<ShareKit | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const styles = subject.kind === "post" ? POST_STYLES : MEMBER_STYLES;
+  const styles = STYLES[subject.kind];
   const [styleIndex, setStyleIndex] = useState(0);
   // A carteirinha ja abre na cor de quem e dona dela.
   const [colorIndex, setColorIndex] = useState(() =>
@@ -177,9 +233,20 @@ export function ShareSheet({
   const style = styles[styleIndex] ?? styles[0];
   const needsMedia = style.id === "gif" && !media;
   const shareUrl = new URL(
-    subject.kind === "post" ? `/p/${subject.post.id}` : "/",
+    sharePath(subject),
     window.location.origin
   ).toString();
+  const shareText =
+    subject.kind === "word"
+      ? [
+          wordResult(subject),
+          "",
+          ...subject.marks.map((row) =>
+            row.map((mark) => MARK_EMOJI[mark]).join("")
+          ),
+          "",
+        ].join("\n")
+      : "";
 
   const cards = useMemo(() => {
     if (!kit) {
@@ -370,7 +437,7 @@ export function ShareSheet({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(shareText + shareUrl);
       setCopied(true);
       window.clearTimeout(copiedTimerRef.current);
       copiedTimerRef.current = window.setTimeout(
@@ -378,26 +445,27 @@ export function ShareSheet({
         COPIED_MS
       );
     } catch {
-      setErrorMessage("O navegador não deixou copiar o link.");
+      setErrorMessage("O navegador não deixou copiar.");
     }
   }
 
   const isRecording = video.step === "recording";
   const encodedUrl = encodeURIComponent(shareUrl);
+  const encodedMessage = encodeURIComponent(shareText + shareUrl);
   const networks = [
-    { name: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${encodedUrl}` },
+    { name: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${encodedMessage}` },
     {
       name: "linkedin",
       label: "LinkedIn",
       href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
     },
-    { name: "x", label: "X", href: `https://x.com/intent/post?url=${encodedUrl}` },
+    { name: "x", label: "X", href: `https://x.com/intent/post?text=${encodedMessage}` },
   ] as const;
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
-        title={subject.kind === "post" ? "Compartilhar" : "Mostrar carteirinha"}
+        title={TITLES[subject.kind]}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           returnFocusRef.current?.focus();
@@ -451,7 +519,7 @@ export function ShareSheet({
           <div
             role="group"
             aria-label={
-              subject.kind === "post" ? "Cor do card" : "Cor da carteirinha"
+              subject.kind === "member" ? "Cor da carteirinha" : "Cor do card"
             }
             className="flex justify-center gap-1"
           >
@@ -629,7 +697,9 @@ export function ShareSheet({
               className={shortcutClasses}
             >
               <Shortcut
-                label={copied ? "Copiado" : "Copiar link"}
+                label={
+                  copied ? "Copiado" : shareText ? "Copiar" : "Copiar link"
+                }
                 icon={
                   copied ? (
                     <Check className="check-draw size-5" aria-hidden="true" />

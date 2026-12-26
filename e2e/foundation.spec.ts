@@ -138,16 +138,28 @@ test.describe("Clubinhu foundation & public flows", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("search engines can index only the landing page", async ({ request }) => {
+  test("search engines can index only the landing page and the open game", async ({ request }) => {
     const robots = await (await request.get("/robots.txt")).text();
     for (const path of ["/feed", "/posts/", "/membros", "/convite/"]) {
       expect(robots).toContain(`Disallow: ${path}`);
     }
     const sitemap = await (await request.get("/sitemap.xml")).text();
-    expect(sitemap.match(/<loc>/g)).toHaveLength(1);
-    expect((await request.get("/og.png")).headers()["content-type"]).toBe(
-      "image/png"
+    const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      ([, url]) => new URL(url ?? "").pathname
     );
+    expect(pages[0]).toBe("/");
+    // O jogo so entra com uma palavra no ar.
+    expect(pages.slice(1).filter((path) => path !== "/palavrinha")).toEqual([]);
+    const manifest = (await (
+      await request.get("/manifest.webmanifest")
+    ).json()) as { start_url: string; icons: { src: string }[] };
+    expect(manifest.start_url).toBe("/feed");
+    const icons = manifest.icons.map((icon) => icon.src);
+    for (const image of ["/og.png", "/og-palavrinha.png", ...icons]) {
+      expect((await request.get(image)).headers()["content-type"]).toBe(
+        "image/png"
+      );
+    }
   });
 
   test("protected routes redirect unauthenticated visitors to /entrar", async ({

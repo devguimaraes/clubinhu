@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { UPLOAD_LIMITS } from "@/db/constants";
+import { SEGMENTS, UPLOAD_LIMITS } from "@/db/constants";
 import { getActionErrorMessage } from "@/lib/presentation";
 import { enforceUsageLimit } from "@/lib/rate-limit";
 import {
@@ -78,6 +78,7 @@ const createPostActionSchema = z.object({
     .array(giphyAttachmentInputSchema)
     .max(UPLOAD_LIMITS.post.maxFiles)
     .default([]),
+  segment: z.enum(SEGMENTS).nullable().default(null),
   allowExternalShare: z.boolean().default(false),
 });
 
@@ -291,6 +292,7 @@ export async function createPostAction(
         project: parsed.data.project,
         body: parsed.data.body,
         mediaAssetIds: [...parsed.data.mediaAssetIds, ...registeredGiphyIds],
+        segment: parsed.data.segment,
         allowExternalShare: parsed.data.allowExternalShare,
       },
       {

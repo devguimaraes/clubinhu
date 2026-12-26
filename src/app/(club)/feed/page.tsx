@@ -6,12 +6,15 @@ import { EmptyState } from "@/components/club/empty-state";
 import { FeedUpdatesBanner } from "@/components/club/feed-updates-banner";
 import { LiveBar } from "@/components/club/live-bar";
 import { PostCard } from "@/components/club/post-card";
+import { SegmentMenu } from "@/components/club/segment-menu";
 import { SortTabs } from "@/components/club/sort-tabs";
 import { TopicTabs } from "@/components/club/topic-tabs";
 import { Button } from "@/components/ui/button";
+import { parseSegment, type Segment } from "@/db/constants";
 import { toLiveSummaries } from "@/lib/live-view";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
+import { hrefsBySegment } from "@/lib/segment-hrefs";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { type FeedSort, listActiveTopics, listFeedPosts } from "@/modules/community";
 import { getProfileByUserId } from "@/modules/identity";
@@ -39,11 +42,13 @@ const COMMENTED_PARAM = "comentados";
 
 function feedHref(options: {
   topicSlug?: string;
+  segment?: Segment;
   sort: FeedSort;
   cursor?: string;
 }) {
   const params = new URLSearchParams({
     ...(options.topicSlug ? { topico: options.topicSlug } : {}),
+    ...(options.segment ? { segmento: options.segment } : {}),
     ...(options.sort === "commented" ? { ordem: COMMENTED_PARAM } : {}),
     ...(options.cursor ? { cursor: options.cursor } : {}),
   }).toString();
@@ -62,6 +67,7 @@ export default async function FeedPage({
   const session = await requireMemberOrRedirect("/feed", runtime);
 
   const selectedTopicSlug = readSingleParam(params.topico);
+  const segment = parseSegment(readSingleParam(params.segmento));
   const sort: FeedSort =
     readSingleParam(params.ordem) === COMMENTED_PARAM ? "commented" : "recent";
   const cursor = readSingleParam(params.cursor);
@@ -72,6 +78,7 @@ export default async function FeedPage({
       runtime.db,
       {
         topicSlug: selectedTopicSlug,
+        segment,
         sort,
         limit: 20,
         cursor,
@@ -97,6 +104,7 @@ export default async function FeedPage({
   const nextCursorHref = feedPage.nextCursor
     ? feedHref({
         topicSlug: selectedTopicSlug,
+        segment,
         sort,
         cursor: feedPage.nextCursor,
       })
@@ -109,9 +117,10 @@ export default async function FeedPage({
       </div>
 
       <FeedUpdatesBanner
-        key={`${selectedTopicSlug ?? "all"}-${initialSinceMs ?? 0}`}
+        key={`${selectedTopicSlug ?? "all"}-${segment ?? "all"}-${initialSinceMs ?? 0}`}
         initialSinceMs={initialSinceMs}
         topicSlug={selectedTopicSlug}
+        segment={segment}
       />
 
       <div className="space-y-3 pt-4">
@@ -137,14 +146,26 @@ export default async function FeedPage({
           </div>
         ) : null}
         <ComposePrompt />
-        <SortTabs
-          label="Ordem dos posts"
-          tabs={SORTS.map((option) => ({
-            href: feedHref({ topicSlug: selectedTopicSlug, sort: option.value }),
-            label: option.label,
-            active: option.value === sort,
-          }))}
-        />
+        <div className="flex items-center justify-between gap-4">
+          <SortTabs
+            label="Ordem dos posts"
+            tabs={SORTS.map((option) => ({
+              href: feedHref({
+                topicSlug: selectedTopicSlug,
+                segment,
+                sort: option.value,
+              }),
+              label: option.label,
+              active: option.value === sort,
+            }))}
+          />
+          <SegmentMenu
+            current={segment}
+            hrefs={hrefsBySegment((option) =>
+              feedHref({ topicSlug: selectedTopicSlug, segment: option, sort })
+            )}
+          />
+        </div>
       </div>
 
       {serializedPosts.length === 0 ? (

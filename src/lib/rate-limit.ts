@@ -71,6 +71,7 @@ export const USAGE_LIMITS = {
   comment: { maxRequests: 30, windowMs: 5 * MINUTE_MS },
   report: { maxRequests: 10, windowMs: 60 * MINUTE_MS },
   invite: { maxRequests: 30, windowMs: 10 * MINUTE_MS },
+  guess: { maxRequests: 60, windowMs: 10 * MINUTE_MS },
 } as const;
 
 /** `subject` e o id do Member ou o hash do IP. */

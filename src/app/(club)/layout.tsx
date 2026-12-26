@@ -21,6 +21,7 @@ import { listActiveTopics } from "@/modules/community";
 import { getProfileByUserId, searchDirectory } from "@/modules/identity";
 import { getCurrentLive } from "@/modules/lives";
 import { countNewNotices } from "@/modules/notices";
+import { getCurrentRound } from "@/modules/word-game";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +48,14 @@ export default async function ClubLayout({
     );
   }
 
-  const [topics, ownProfile, newest, currentLive, noticeCount] = await Promise.all([
+  const [topics, ownProfile, newest, currentLive, noticeCount, wordRound] =
+    await Promise.all([
     listActiveTopics(runtime.db),
     getProfileByUserId(runtime.db, session.user.id),
     searchDirectory(runtime.db, { sort: "newest", limit: 3 }),
     getCurrentLive(runtime.db),
     countNewNotices(runtime.db, session.user.id),
+    getCurrentRound(runtime.db),
   ]);
   const [newestMembers, [ownMember], [live]] = await Promise.all([
     serializeProfilesForClient(runtime, newest),
@@ -77,7 +80,11 @@ export default async function ClubLayout({
           topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
         >
           <div className="mx-auto flex min-h-dvh w-full max-w-7xl md:px-4">
-            <ClubSidebar viewer={viewer} topics={topics} />
+            <ClubSidebar
+              viewer={viewer}
+              topics={topics}
+              hasWordGame={wordRound !== null}
+            />
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="sticky top-0 z-40 md:hidden">
                 <SiteHeader

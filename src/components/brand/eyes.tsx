@@ -61,7 +61,7 @@ export const EYE_SHAPES: Record<OpenMood, readonly [left: EyeShape, right: EyeSh
 
 export const HAPPY_EYE = "M-23 11C-15 -18 15 -18 23 11";
 const LOVE = "M0 30C-50 -2 -26 -38 0 -14C26 -38 50 -2 0 30Z";
-const ASLEEP = "M-24 4C-14 20 14 20 24 4";
+export const ASLEEP_EYE = "M-24 4C-14 20 14 20 24 4";
 /** Raio interno em que os tracados acima foram desenhados. */
 export const EYE_PATH_RADIUS = 46;
 
@@ -112,7 +112,7 @@ export function EyePair({
             <path d={LOVE} fill="var(--brand-tomato)" />
           ) : (
             <path
-              d={mood === "happy" ? HAPPY_EYE : ASLEEP}
+              d={mood === "happy" ? HAPPY_EYE : ASLEEP_EYE}
               fill="none"
               stroke="var(--brand-ink)"
               strokeWidth={mood === "happy" ? 13 : 9}

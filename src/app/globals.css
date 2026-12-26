@@ -398,6 +398,11 @@
     animation: pop-in 0.35s var(--ease-spring);
   }
 
+  /* No jogo, as letras da tentativa abrem os olhos uma por vez. */
+  .word-reveal {
+    animation: pop-in 0.35s var(--ease-spring) backwards;
+  }
+
   /* O visto se desenha na ordem em que a mao faria. */
   .check-draw path {
     stroke-dasharray: 23;
@@ -925,6 +930,7 @@
   .sheet-rise,
   .like-off,
   .pop-in,
+  .word-reveal,
   .check-draw path,
   .plane-off,
   .plane-in,

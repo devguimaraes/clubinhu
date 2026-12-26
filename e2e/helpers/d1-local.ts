@@ -222,3 +222,10 @@ export function seedLocalReply(params: {
     );
   });
 }
+
+/** Uma palavra que ja comecou nao sai pela tela, entao a limpeza e no banco. */
+export function clearLocalWords(): void {
+  withLocalDb((db) => {
+    db.exec("DELETE FROM word_plays; DELETE FROM word_rounds;");
+  });
+}

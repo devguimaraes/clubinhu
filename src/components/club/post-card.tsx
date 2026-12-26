@@ -35,7 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { PROFILE_NICHE_LABELS } from "@/db/constants";
+import { PROFILE_NICHE_LABELS, SEGMENT_LABELS } from "@/db/constants";
 import { hasLink } from "@/lib/links";
 import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
@@ -296,6 +296,18 @@ export function PostCard({
               >
                 {project ? "Vitrine" : post.topic.name}
               </Link>
+              {post.segment ? (
+                <>
+                  {" "}
+                  {project ? "e em" : "e"}{" "}
+                  <Link
+                    href={`${project ? "/vitrine" : "/feed"}?segmento=${post.segment}`}
+                    className="rounded-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+                  >
+                    {SEGMENT_LABELS[post.segment]}
+                  </Link>
+                </>
+              ) : null}
               {post.editedAt ? (
                 <>
                   {" "}

@@ -57,6 +57,20 @@
       "when": 1798250969080,
       "tag": "0007_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798270853450,
+      "tag": "0008_segments",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798271198177,
+      "tag": "0009_word_game",
+      "breakpoints": true
     }
   ]
 }

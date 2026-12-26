@@ -170,11 +170,11 @@ erDiagram
 - **`auth.ts`:** tabelas do Better Auth para SQLite (`users` com `role: 'member' | 'admin'` e `invitedByInvitationId`, `sessions`, `accounts`, `verifications`).
 - **`identity.ts`:**
   - `invitations`: `id`, `code` (unique), `createdByAdminId`, `note`, `maxUses`, `usesCount`, `expiresAt`, `revokedAt`, `createdAt`.
-  - `profiles`: `userId` (PK/FK), `handle` (unique lowercase), `displayName`, `bio`, `niche`, `avatarMediaId`, `instagramUrl`, `tiktokUrl`, `youtubeUrl`, `linkedinUrl`, `websiteUrl`, `noticesSeenAt` (até onde os avisos já foram vistos), timestamps.
+  - `profiles`: `userId` (PK/FK), `handle` (unique lowercase), `displayName`, `bio`, `niche`, `segments` (lista em JSON, [ADR-0013](./adr/0013-segments-are-a-filter.md)), `avatarMediaId`, `instagramUrl`, `tiktokUrl`, `youtubeUrl`, `linkedinUrl`, `websiteUrl`, `noticesSeenAt` (até onde os avisos já foram vistos), timestamps.
   - `suspensions`: `id`, `userId`, `suspendedByAdminId`, `reason`, `active`, `revokedAt`, `createdAt`.
 - **`community.ts`:**
   - `topics`: `id`, `slug` (unique), `name`, `description`, `sortOrder`, `archivedAt`.
-  - `posts`: `id`, `authorId`, `topicId`, `body`, `pinnedAt`, `editedAt`, `deletedAt`, timestamps (indexado via tabela virtual `posts_fts` em FTS5 para busca textual).
+  - `posts`: `id`, `authorId`, `topicId`, `body`, `segment` (opcional), `pinnedAt`, `editedAt`, `deletedAt`, timestamps (indexado via tabela virtual `posts_fts` em FTS5 para busca textual).
   - `projects`: PK `postId` (FK para `posts`, apagada junto), `title`, `url`, `inProgress`, `createdAt`. Faz de um `Post` um `Project`. O voto é a linha de `likes` do próprio `Post`, e dois gatilhos guardam o nome no `posts_fts` ([ADR-0012](./adr/0012-projects-are-posts.md)).
   - `comments`: `id`, `postId`, `authorId`, `parentCommentId` (FK nullable para `comments.id`, formando a árvore estilo Reddit), `rootCommentId` (FK nullable para o comentário raiz da subárvore), `depth` (inteiro: `0` para raiz, `1`, `2`, `3`...), `body`, `editedAt`, `deletedAt`, timestamps. Índices em `(postId, parentCommentId, createdAt)` e `(postId, rootCommentId, createdAt)` para montar a árvore sem N+1.
   - `likes`: `id`, `userId`, `targetType` (`'post' | 'comment'`), `targetId`, `createdAt`. Unique `(userId, targetType, targetId)`.
@@ -186,6 +186,9 @@ erDiagram
   - `live_sessions`: `id`, `title`, `guestName`, `guestRole`, `guestPhotoMediaId`, `startsAt`, `status` (`'scheduled' | 'live' | 'ended'`, com índice único que permite uma `live` por vez), `youtubeId`, contadores de reações, timestamps.
   - `live_reminders`: PK `(liveSessionId, userId)`, apagado depois do envio do e-mail.
   - `live_chat_messages`: `id`, `liveSessionId`, `authorId`, `body`, `createdAt`.
+- **`word-game.ts`:**
+  - `word_rounds`: `id`, `word`, `explanation`, `startsAt` (único), `postId` (conversa opcional no clube), `createdAt`. As respostas ficam só aqui ([ADR-0014](./adr/0014-word-game-answers-live-in-the-database.md)).
+  - `word_plays`: PK `(roundId, userId)`, `guesses` (lista em JSON), `finishedAt`, timestamps. Só de `Member`; as tentativas de `Visitor` ficam em cookie.
 - **`moderation.ts`:**
   - `reports`: `id`, `reporterUserId`, `targetType` (`'post' | 'comment'`), `targetId`, `reasonCategory` (`'spam' | 'harassment' | 'inappropriate' | 'image_rights' | 'other'`), `details`, `status` (`'open' | 'resolved_removed' | 'resolved_dismissed'`), `resolvedByAdminId`, `resolvedAt`, `createdAt`.
 - **`compliance.ts`:**
@@ -209,8 +212,9 @@ erDiagram
 | --- | --- | --- | --- |
 | `(landing)` | `/`, `/p/[id]`, `/lista/sair` | Público | Apresentação do clube, lista de espera e post liberado para fora |
 | `(entry)` | `/convite/[code]`, `/cadastro`, `/entrar`, `/verificar-email`, `/onboarding` | Público (`requireUser()` em `/onboarding`) | Do convite à carteirinha carimbada, com resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`) |
+| `palavrinha` | `/palavrinha` | Público | Jogo de palavras, com sequência para quem é `Member` |
 | `(club)` | `/feed`, `/posts/[id]`, `/vitrine`, `/busca` (Explorar), `/membros` (redireciona para `/busca?ver=pessoas`), `/membros/[handle]`, `/avisos`, `/lives`, `/lives/[id]`, `/conta/perfil`, `/conta/privacidade`, `/conta/suspensa` | `requireMember()` (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, Vitrine, tópicos, diretório, busca FTS5, avisos, posts salvos, lives e exportação/exclusão LGPD) |
-| `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/lives`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, agenda e sala de `LiveSession`, gestão de `Topic`s e `Suspension` |
+| `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/lives`, `/admin/palavrinha`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, agenda e sala de `LiveSession`, lista de palavras do jogo, gestão de `Topic`s e `Suspension` |
 | `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/previa/[id]` (foto da prévia de link), `api/avisos`, `api/membros` (sugestões ao digitar `@`), `api/lives/[id]`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed, da contagem de avisos e da sala da live ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)) e download JSON LGPD |
 | `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses, limpeza de `media_assets` pendentes no R2 e expurgo de `rate_limits` vencidos |
 

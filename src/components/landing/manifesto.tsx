@@ -4,9 +4,10 @@ import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 const LINES = [
-  "Grupo de mensagem vira bom dia.",
-  "Rede social vira palanque.",
-  "Faltava um lugar para falar de trabalho com quem entende o trabalho.",
+  "Quanto cobrar.",
+  "Quando dizer não.",
+  "O que postar amanhã.",
+  "Pergunte a quem também faz isso todo dia.",
 ] as const;
 
 const TOTAL = LINES.join(" ").split(" ").length;
@@ -24,7 +25,7 @@ const WORDS = LINES.map((line, index) => {
 export function Manifesto() {
   return (
     <section
-      aria-label="Por que o Grupinho existe"
+      aria-label="Para que serve o Grupinho"
       className="mx-auto max-w-[77.5rem] px-4 py-24 sm:px-6 sm:py-36"
     >
       <p className="light-words font-heading text-[clamp(2.25rem,6.4vw,5.5rem)] leading-[1.02] font-extrabold tracking-[-0.015em]">

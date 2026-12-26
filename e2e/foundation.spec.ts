@@ -62,24 +62,33 @@ test.describe("Clubinhu foundation & public flows", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "O Grupinho: O clube de quem vive de social, criação e marca.",
+        name: "O Grupinho: A comunidade de quem trabalha com social media.",
       })
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Já tenho convite" })
     ).toHaveAttribute("href", "/cadastro");
     // Hero, barra fixa e fim da pagina levam para a mesma lista.
-    const invites = page.getByRole("link", { name: "Quero um convite" });
+    const invites = page.getByRole("link", { name: "Pedir convite" });
     await expect(invites).toHaveCount(3);
     for (const invite of await invites.all()) {
       await expect(invite).toHaveAttribute("href", "#lista");
+    }
+    // Em notebook baixo, a chamada cabe na primeira tela.
+    if (testInfo.project.name === "desktop") {
+      const viewport = page.viewportSize();
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await expect(invites.first()).toBeInViewport({ ratio: 1 });
+      if (viewport) {
+        await page.setViewportSize(viewport);
+      }
     }
     const demoLike = page.getByRole("button", {
       name: "Curtir o post de Rita",
     });
     await demoLike.click();
     await expect(
-      page.getByRole("table", { name: /comparado com grupo de mensagem/ })
+      page.getByRole("heading", { name: "Assunto de quem é da área." })
     ).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(

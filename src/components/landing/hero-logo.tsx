@@ -11,7 +11,11 @@ const EYES = [
   { left: "93.45%", clip: "inset(0 0 0 calc(50% - 43.45cqw))" },
 ] as const;
 
-/** Logo gigante com o Pauta pousado nele. Os olhos seguem o ponteiro. */
+/**
+ * Logo gigante com o Pauta pousado nele. Os olhos seguem o ponteiro. A largura
+ * tambem respeita a altura da tela, para a chamada caber sem rolar: 18.5rem e o
+ * que vem em volta, e o desenho ocupa 46% da largura em altura.
+ */
 export function HeroLogo() {
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -35,21 +39,25 @@ export function HeroLogo() {
     <div
       ref={ref}
       aria-hidden="true"
-      className="@container relative mt-[min(23vw,17.5rem)]"
+      className="w-[min(100%,max(34rem,(100svh-18.5rem)*2.17))] pt-14 sm:pt-5"
     >
-      {EYES.map((eye) => (
-        <span
-          key={eye.left}
-          className="rings absolute top-[48.3%] -z-10 size-[240vw] -translate-1/2 [mask-image:linear-gradient(#000_53%,transparent_62%)]"
-          style={
-            { left: eye.left, clipPath: eye.clip } satisfies CSSProperties
-          }
-        />
-      ))}
-      <div className="absolute bottom-[71.6%] left-[29.7%] w-[32.6%]">
-        <Mascot name="pauta" className="w-full" decorative />
+      <Mascot
+        name="pauta"
+        className="relative z-10 -mb-[6.5%] ml-[33%] w-[26%]"
+        decorative
+      />
+      <div className="@container relative">
+        {EYES.map((eye) => (
+          <span
+            key={eye.left}
+            className="rings absolute top-[48.3%] -z-10 size-[240vw] -translate-1/2 [mask-image:linear-gradient(#000_53%,transparent_62%)]"
+            style={
+              { left: eye.left, clipPath: eye.clip } satisfies CSSProperties
+            }
+          />
+        ))}
+        <Logo alive className="relative w-full" />
       </div>
-      <Logo alive className="relative w-full" />
     </div>
   );
 }

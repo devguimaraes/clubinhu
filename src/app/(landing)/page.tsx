@@ -8,12 +8,12 @@ import {
   MemberCardBack,
   TiltCard,
 } from "@/components/brand";
-import { Comparison } from "@/components/landing/comparison";
 import { Features } from "@/components/landing/features";
 import { FinalCall } from "@/components/landing/final-call";
 import { HeroLogo } from "@/components/landing/hero-logo";
 import { JobStrip } from "@/components/landing/job-strip";
 import { Manifesto } from "@/components/landing/manifesto";
+import { Topics } from "@/components/landing/topics";
 import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
 import { getRuntimeAccessMode, getRuntimeSiteOrigin } from "@/lib/runtime";
@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: "/og.png",
           width: 1200,
           height: 630,
-          alt: `${BRAND_NAME}: o clube de quem vive de social, criação e marca`,
+          alt: `${BRAND_NAME}: a comunidade de quem trabalha com social media`,
         },
       ],
     },
@@ -53,30 +53,39 @@ function faq(isInviteOnly: boolean) {
     {
       question: "Para quem é?",
       answer:
-        "Social media, creator, agência, estrategista de conteúdo, audiovisual e design. Se você já leu “só uma alteraçãozinha”, é para você.",
+        "Para quem já trabalha com social media, criação de conteúdo, estratégia, audiovisual ou design. Vale para freela, CLT e agência.",
     },
     {
       question: "Como eu entro?",
       answer: isInviteOnly
-        ? "Por convite. Ele chega por link: você abre, cria a conta e monta o seu perfil. Sem link, deixe o nome na lista de espera."
+        ? "Por convite. Deixe nome e e-mail na lista e, quando for a sua vez, você recebe um link para criar a conta. Se alguém já mandou um convite para você, é só abrir."
         : "Crie a conta, confirme o e-mail e monte o seu perfil. As inscrições estão abertas.",
+    },
+    {
+      question: "Quanto custa?",
+      answer: "Hoje, nada. Entrar e participar é gratuito.",
+    },
+    {
+      question: "Preciso postar sempre?",
+      answer:
+        "Não. Dá para só ler, salvar o que for útil e perguntar quando precisar.",
     },
     {
       question: "O que eu escrevo lá aparece no Google?",
       answer:
-        "Não. Timeline, comentários e perfis só abrem para membros. Um post só sai daqui se quem escreveu liberar, um por um, e mesmo assim pedimos aos buscadores que não mostrem.",
+        "Não. Posts, comentários e perfis só abrem para membros. Um post só pode ser compartilhado fora daqui se quem escreveu liberar, um por um. Mesmo assim, pedimos aos buscadores que não mostrem.",
     },
     {
       question: "E os meus dados?",
       answer:
-        "São seus. Você baixa tudo o que publicou ou apaga a conta quando quiser, sem falar com ninguém.",
+        "São seus. Nas configurações, você baixa tudo o que publicou ou exclui a conta quando quiser.",
     },
   ];
 }
 
 const ANCHORS = [
-  { href: "#o-que-tem", label: "O que tem" },
-  { href: "#diferenca", label: "Diferença" },
+  { href: "#assuntos", label: "Assuntos" },
+  { href: "#funcionalidades", label: "Funcionalidades" },
   { href: "#duvidas", label: "Dúvidas" },
 ] as const;
 
@@ -91,7 +100,7 @@ function JoinButton({
   return (
     <Button className={className} asChild>
       {isInviteOnly ? (
-        <a href="#lista">Quero um convite</a>
+        <a href="#lista">Pedir convite</a>
       ) : (
         <Link href="/cadastro">Criar conta</Link>
       )}
@@ -141,28 +150,28 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-[77.5rem] px-4 pb-10 sm:px-6 sm:pb-14">
           <nav
             aria-label="Principal"
-            className="flex h-18 items-center justify-end"
+            className="absolute inset-x-0 top-0 z-10 mx-auto flex h-18 max-w-[77.5rem] items-center justify-end px-4 sm:px-6"
           >
             <Link
               href="/entrar"
               className="flex min-h-11 items-center rounded-lg px-4 font-bold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-white"
             >
-              Já sou do grupinho
+              Já sou membro
             </Link>
           </nav>
           <HeroLogo />
-          <div className="mt-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 sm:mt-9">
+          <div className="mt-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 sm:mt-9 lg:flex-nowrap">
             <div className="max-w-[45rem] space-y-3">
               <h1 className="text-[clamp(1.875rem,4.4vw,3.25rem)] leading-[1.08] font-bold text-balance">
-                <span className="sr-only">{BRAND_NAME}: </span>O clube de quem
-                vive de social, criação e marca.
+                <span className="sr-only">{BRAND_NAME}: </span>A comunidade de
+                quem trabalha com social media.
               </h1>
               <p className="max-w-xl text-lg text-pretty">
-                Conversa por tópico, live com quem faz e gente boa para indicar.
-                Fechado para membros, sem guru.
+                Um lugar fechado para falar de preço, cliente, referência e job
+                com quem faz o mesmo que você.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 max-sm:w-full">
+            <div className="flex shrink-0 flex-wrap gap-3 max-sm:w-full">
               <JoinButton
                 isInviteOnly={isInviteOnly}
                 className="h-15 bg-white px-7 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-ink max-sm:w-full"
@@ -209,8 +218,8 @@ export default async function LandingPage() {
       <main>
         <JobStrip />
         <Manifesto />
+        <Topics />
         <Features />
-        <Comparison />
 
         <section
           id="lista"
@@ -253,7 +262,7 @@ export default async function LandingPage() {
           className="mx-auto grid max-w-[77.5rem] scroll-mt-16 gap-8 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_1.6fr]"
         >
           <h2 className="text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold text-balance">
-            Antes de você perguntar.
+            Perguntas frequentes.
           </h2>
           <dl className="divide-y border-y">
             {questions.map((item) => (
@@ -269,7 +278,13 @@ export default async function LandingPage() {
           </dl>
         </section>
 
-        <FinalCall>
+        <FinalCall
+          text={
+            isInviteOnly
+              ? "Peça o convite e entre quando for a sua vez."
+              : "Crie a conta e já entre na conversa."
+          }
+        >
           <JoinButton
             isInviteOnly={isInviteOnly}
             className="h-15 bg-white px-8 text-lg text-brand-ink hover:bg-brand-paper focus-visible:ring-brand-blue"
@@ -280,7 +295,7 @@ export default async function LandingPage() {
       <footer className="mt-auto border-t border-white/15 bg-brand-ink text-white">
         <div className="mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-5 px-4 py-9 sm:px-6">
           <Logo className="w-36" />
-          <p>Sem guru e sem palestrinha.</p>
+          <p>A comunidade de quem trabalha com social media.</p>
         </div>
       </footer>
     </div>

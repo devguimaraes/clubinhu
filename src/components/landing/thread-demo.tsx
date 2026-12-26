@@ -39,14 +39,14 @@ const REPLIES = [
   {
     seed: "caioandrade",
     name: "Caio",
-    text: "“Acho que tá bom” é aprovação. Printa a transcrição e segue o jogo.",
+    text: "Mando um aditivo curto: o que entra, quanto custa e a data. Fora do escopo vira orçamento.",
     level: 0,
     likes: 12,
   },
   {
     seed: "ritanunes",
     name: "Rita",
-    text: "Printei. Agora ele quer “só uma alteraçãozinha”.",
+    text: "E quando a resposta é “mas é rapidinho”?",
     level: 1,
     likes: 9,
     isAuthor: true,
@@ -54,7 +54,7 @@ const REPLIES = [
   {
     seed: "teoprado",
     name: "Teo",
-    text: "Na sexta, às 18h. Todo mundo já esteve aqui.",
+    text: "Pergunto o que sai do pacote para os dois entrarem. Costuma resolver.",
     level: 1,
     likes: 21,
   },
@@ -132,8 +132,8 @@ export function ThreadDemo() {
         </div>
       </div>
       <p className="pt-3 text-lg leading-snug">
-        O cliente aprovou por áudio. Quatro minutos. Alguém já transcreveu um
-        “acho que tá bom”?
+        O cliente pediu dois Reels a mais no mesmo pacote. Como vocês cobram sem
+        azedar a relação?
       </p>
       <div className="flex gap-2 pt-3">
         <LikeButton like={like} targetLabel="o post de Rita" />

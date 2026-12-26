@@ -17,17 +17,17 @@ import { cn } from "@/lib/utils";
 const ROWS: readonly (readonly { text: string; mood: EyeMood }[])[] = [
   [
     { text: "só uma alteraçãozinha", mood: "tired" },
-    { text: "o logo pode ser maior?", mood: "doubtful" },
-    { text: "faz algo que viralize", mood: "awake" },
+    { text: "faz um que viralize", mood: "awake" },
+    { text: "cabe mais um Reels no pacote?", mood: "doubtful" },
     { text: "é rapidinho", mood: "angry" },
     { text: "meu sobrinho faz", mood: "idle" },
   ],
   [
-    { text: "tem como ser pra hoje?", mood: "awake" },
+    { text: "posta ainda hoje?", mood: "awake" },
     { text: "gostei, mas não é isso", mood: "doubtful" },
-    { text: "manda em aberto", mood: "angry" },
-    { text: "o cliente sumiu", mood: "searching" },
-    { text: "aprovado (não estava)", mood: "tired" },
+    { text: "aprovo amanhã sem falta", mood: "searching" },
+    { text: "me manda o editável", mood: "angry" },
+    { text: "o logo pode ser maior?", mood: "tired" },
   ],
 ];
 
@@ -39,7 +39,7 @@ const EYE_COLORS = [
   "text-brand-lilac",
 ] as const;
 
-/** Frases do oficio, uma linha para cada lado. */
+/** O que todo cliente fala, uma linha para cada lado. */
 function Strip() {
   return (
     <div className="strip w-full overflow-clip">
@@ -75,8 +75,8 @@ function Strip() {
 }
 
 const CONFESSIONS = [
-  "“Quanto vocês cobram por isso?”",
-  "“O cliente sumiu com o boleto. Normal?”",
+  "“Quanto vocês cobram no pacote mensal?”",
+  "“O cliente atrasou dois meses. Vocês param a entrega?”",
 ] as const;
 
 function Private() {
@@ -106,8 +106,8 @@ function Private() {
           o que falam no grupinho
         </p>
         <p className="px-4 pt-3 text-[0.9375rem]">
-          <strong className="block">Nenhum resultado.</strong>E é assim que a
-          gente gosta.
+          <strong className="block">Nenhum resultado.</strong>A conversa fica
+          entre membros.
         </p>
       </div>
     </div>
@@ -116,14 +116,14 @@ function Private() {
 
 const STORIES = [
   {
-    quote: "Sexta, 18h. Todo mundo já esteve aqui.",
+    quote: "O que sai do pacote para isso entrar?",
     name: "Teo Prado",
     seed: "teoprado",
     className:
       "translate-x-2 translate-y-8 -rotate-7 pr-7 bg-brand-blue text-brand-ink",
   },
   {
-    quote: "“Acho que tá bom” é aprovação.",
+    quote: "Fora do escopo vira orçamento.",
     name: "Caio Andrade",
     seed: "caioandrade",
     className: "z-10 -translate-x-1 rotate-5 bg-brand-tomato text-white",
@@ -207,9 +207,9 @@ function CardFan() {
 }
 
 const CHAT = [
-  { seed: "ritanunes", text: "pergunta do valor, pergunta do valor", className: "bg-white" },
-  { seed: "biarocha", text: "alguém printou esse slide?", className: "bg-brand-yellow" },
-  { seed: "teoprado", text: "o áudio tá ótimo. suspeito.", className: "bg-white" },
+  { seed: "ritanunes", text: "pergunta quanto cobrou", className: "bg-white" },
+  { seed: "biarocha", text: "alguém salvou esse slide?", className: "bg-brand-yellow" },
+  { seed: "teoprado", text: "e se o cliente não aprovar?", className: "bg-white" },
 ] as const;
 
 function Stage() {
@@ -247,9 +247,9 @@ function Stage() {
 }
 
 const NOTICES = [
-  { icon: AtSign, name: "Rita", text: "mencionou você: “isso é com quem entende de tráfego”" },
-  { icon: Heart, name: "Caio e mais 12", text: "curtiram o seu desabafo" },
-  { icon: Bell, name: "Live hoje, 20h.", text: "Quanto cobrar sem passar vergonha" },
+  { icon: AtSign, name: "Rita", text: "mencionou você: “quem manja de tráfego é você”" },
+  { icon: Heart, name: "Caio e mais 12", text: "curtiram a sua resposta" },
+  { icon: Bell, name: "Live hoje, 20h.", text: "Como precificar social media" },
 ] as const;
 
 function Notices() {
@@ -306,7 +306,7 @@ function People() {
 
 const PROJECTS = [
   { title: "Rebranding da padaria da esquina", votes: 48, color: "bg-brand-tomato", mood: "happy" },
-  { title: "30 dias de Reels sem dancinha", votes: 31, color: "bg-brand-blue", mood: "awake" },
+  { title: "Lançamento de delivery só com Reels", votes: 31, color: "bg-brand-blue", mood: "awake" },
 ] as const;
 
 function Showcase() {
@@ -348,7 +348,7 @@ function Meetup() {
         </p>
         <div className="min-w-0 flex-1 border-l-2 border-dashed border-brand-ink/25 p-4">
           <p className="font-heading text-xl leading-tight font-extrabold">
-            Mesa de bar, sem slide
+            Happy hour de social media
           </p>
           <p className="mt-3 flex w-fit items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-sm font-bold">
             <Check className="size-4" strokeWidth={3} />
@@ -357,7 +357,7 @@ function Meetup() {
         </div>
       </div>
       <p className="pt-4 text-center font-semibold">
-        O Prazo confirmou. Vai atrasar.
+        Rita, Caio e mais 10 já confirmaram.
       </p>
     </div>
   );

@@ -44,75 +44,75 @@ function Panel({
 export function Features() {
   return (
     <section
-      id="o-que-tem"
+      id="funcionalidades"
       className="mx-auto max-w-[77.5rem] scroll-mt-16 px-4 pb-16 sm:px-6 sm:pb-24"
     >
       <h2 className="mb-8 text-[clamp(2.375rem,5vw,3.75rem)] leading-none font-extrabold sm:mb-11">
-        O que tem lá dentro.
+        O que você tem como membro.
       </h2>
       <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
         <Panel
-          title="Conversa que dá para acompanhar."
-          text="Resposta embaixo de resposta, cada assunto no seu tópico. Pode mexer, essa aqui funciona."
+          title="Tire dúvida com quem faz."
+          text="As respostas ficam embaixo da pergunta, e a busca acha a conversa meses depois. Esta é um exemplo, pode curtir."
           className="bg-brand-yellow text-brand-ink lg:col-span-7"
         >
           <ThreadDemo />
         </Panel>
         <Panel
-          title="O que rola aqui fica aqui."
-          text="Só membro lê. Pode perguntar o que você não perguntaria no feed."
+          title="Fale de preço e de cliente à vontade."
+          text="Posts, comentários e perfis só abrem para membros. O Google também fica de fora."
           className="bg-brand-ink text-white lg:col-span-5"
         >
           <Visual name="private" className="min-h-[25.75rem] lg:min-h-98" />
         </Panel>
         <Panel
-          title="Boa demais para ficar só aqui?"
-          text="Um toque e o post vira vídeo de story. Só sai se quem escreveu liberar."
+          title="O que você escreve vira story."
+          text="Um toque e o seu post sai em vídeo, no formato do Instagram. Só se você liberar."
           className="bg-brand-coral text-brand-ink lg:col-span-5"
         >
           <Visual name="stories" className="min-h-[calc(min(44vw,12.5rem)*1.667-2rem)]" />
         </Panel>
         <Panel
-          title="Uma carteirinha para se achar."
-          text="Holográfica, com selo de verificado e a sua cor. Gira, brilha e vai para o story em vídeo."
+          title="Carteirinha com o seu nome."
+          text="A sua área, o seu @, a cor que você escolher e o selo de membro verificado. Também vai para o story em vídeo."
           className="bg-brand-lilac text-brand-ink lg:col-span-7"
         >
           <Visual name="cards" className="min-h-[calc(min(60vw,19rem)-0.75rem)] sm:min-h-81" />
         </Panel>
         <Panel
-          tag="Estreia em breve"
-          title="Live com quem faz."
-          text="Palco, chat e replay já estão montados. Falta o Pauta escolher a primeira conversa."
+          tag="Em breve"
+          title="Live com gente da área."
+          text="Conversa ao vivo sobre processo, cliente e bastidor. Você pergunta no chat e revê no replay."
           className="bg-brand-blue text-brand-ink lg:col-span-7"
         >
           <Visual name="stage" className="min-h-[24.875rem] sm:min-h-68" />
         </Panel>
         <Panel
-          title="Só te chama quando é com você."
-          text="Menção, resposta, curtida e live num lugar só. Sem bolinha vermelha à toa."
+          title="Saiba quando alguém responder."
+          text="Resposta, menção, curtida e live aparecem juntas nos seus avisos."
           className="bg-brand-mint text-brand-ink lg:col-span-5"
         >
           <Visual name="notices" className="min-h-66" />
         </Panel>
         <Panel
-          title="Gente para indicar."
-          text="Precisa de alguém de vídeo? Filtra os membros por área e chama."
+          title="Monte o time do próximo job."
+          text="Filtre os membros por área e veja o perfil, o portfólio e as redes de cada um."
           className="bg-brand-paper text-brand-ink lg:col-span-4"
         >
           <Visual name="people" className="min-h-66" />
         </Panel>
         <Panel
           tag="Em breve"
-          title="Vitrine de projeto."
-          text="Você mostra o que fez, o grupinho vota. Um voto por pessoa."
+          title="Mostre o seu trabalho."
+          text="Publique um projeto e receba o voto de quem é da área. Um por membro."
           className="bg-brand-sky text-brand-ink lg:col-span-4"
         >
           <Visual name="showcase" className="min-h-56" />
         </Panel>
         <Panel
           tag="Em breve"
-          title="Encontro marcado."
-          text="Agenda com confirmação de presença, para a conversa sair da tela."
+          title="Encontre o pessoal fora da tela."
+          text="Agenda de encontros, com confirmação de presença."
           className="bg-brand-coral text-brand-ink lg:col-span-4"
         >
           <Visual name="meetup" className="min-h-47" />

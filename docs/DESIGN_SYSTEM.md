@@ -172,6 +172,18 @@ Curta, com humor seco e sem exclamação. A piada é com a situação, nunca com
 - Sim: "Tem convite pra você." Não: "Vagas limitadas! Garanta já!"
 - Sim: "Caiu aqui. Já estamos vendo." Não: "Ops! Algo deu errado."
 
+### Na landing
+
+Ela vende a comunidade para quem já é da área.
+
+- **Primeiro o que a pessoa ganha, depois como funciona.** Sim: "Monte o time do próximo job." Não: "Diretório de membros."
+- **Palavra do ofício**, a que se usa com o cliente: pacote, escopo, aprovação, orçamento, job. Quem é da área entende na primeira leitura.
+- **Sem comparar** com grupo de mensagem, rede social ou curso. A página fala do que o Grupinho é.
+- **Sem piada interna.** Nome de mascote e gíria do clube não dizem nada para quem chega de fora.
+- **Sem número nem depoimento inventado.** Conversa de demonstração é apresentada como exemplo.
+- **Um pedido só:** todo botão principal diz "Pedir convite" (ou "Criar conta", com cadastro aberto).
+- No topo, a largura do logo respeita a altura da tela (`HeroLogo`), para a frase e o botão caberem sem rolar.
+
 ## Logos de terceiros
 
 Baixe de [thesvg.org](https://thesvg.org/), confira se o SVG não tem script nem referência externa e salve em `public/logos/`. Nada é carregado do site em produção. O logo continua sendo marca do dono: não altere cores nem proporção.

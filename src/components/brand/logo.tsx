@@ -5,7 +5,7 @@ import { EyePair } from "./eyes";
 export const BRAND_NAME = "O Grupinho";
 
 export const BRAND_DESCRIPTION =
-  "Comunidade fechada para social media, creators, agências e gente de marca trocar referência, bastidor e oportunidade.";
+  "Comunidade fechada para quem trabalha com social media, conteúdo e criação trocar experiência, falar de preço e achar parceiros de trabalho.";
 
 /** Letras "grupinh"; os dois "o" sao os olhos. */
 const LETTERS =

@@ -246,7 +246,7 @@ export function ProfileForm({
 
       <div className="space-y-4">
         <div>
-          <h3 className="text-sm font-medium">Links (opcional)</h3>
+          <h2 className="text-sm font-medium">Links (opcional)</h2>
           <p className="text-xs text-muted-foreground">
             Cole o endereço completo, com https://.
           </p>

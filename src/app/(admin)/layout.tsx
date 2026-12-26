@@ -24,7 +24,7 @@ export default async function AdminLayout({
         actions={
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/feed">
+              <Link href="/feed" aria-label="Timeline">
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Timeline</span>
               </Link>

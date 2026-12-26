@@ -55,7 +55,7 @@ export function LikeButton({
       aria-pressed={liked}
       aria-label={
         vote
-          ? `Votar em ${targetLabel}, ${votesLabel(count)}`
+          ? `Votar (${votesLabel(count)}) em ${targetLabel}`
           : `Curtir ${targetLabel}, ${count} ${count === 1 ? "curtida" : "curtidas"}`
       }
       className={cn(

@@ -16,12 +16,15 @@ interface Line {
 
 const CONVERSATIONS: readonly {
   /** O motivo de quem chega, com o topico do clube em que ele cabe. */
+  /** Vira id no HTML: sem espaco nem acento. */
+  id: string;
   reason: string;
   topic: string;
   question: Line;
   replies: readonly Line[];
 }[] = [
   {
+    id: "case",
     reason: "Debater um case",
     topic: "bastidores",
     question: {
@@ -43,6 +46,7 @@ const CONVERSATIONS: readonly {
     ],
   },
   {
+    id: "referencia",
     reason: "Trocar referência",
     topic: "conteudo",
     question: {
@@ -64,6 +68,7 @@ const CONVERSATIONS: readonly {
     ],
   },
   {
+    id: "preco",
     reason: "Falar de preço",
     topic: "geral",
     question: {
@@ -85,6 +90,7 @@ const CONVERSATIONS: readonly {
     ],
   },
   {
+    id: "indicacao",
     reason: "Pedir indicação",
     topic: "oportunidades",
     question: {
@@ -106,6 +112,7 @@ const CONVERSATIONS: readonly {
     ],
   },
   {
+    id: "rotina",
     reason: "Desabafar da rotina",
     topic: "geral",
     question: {
@@ -128,16 +135,16 @@ const CONVERSATIONS: readonly {
   },
 ];
 
-const FIRST = CONVERSATIONS[0]?.reason ?? "";
+const FIRST = CONVERSATIONS[0]?.id ?? "";
 
 /** Escolha o assunto e leia uma conversa. */
 export function Conversations() {
-  const [reason, setReason] = useState(FIRST);
+  const [openId, setOpenId] = useState(FIRST);
 
   return (
     <Tabs
-      value={reason}
-      onValueChange={setReason}
+      value={openId}
+      onValueChange={setOpenId}
       orientation="vertical"
       className="mt-8 gap-0 rounded-[1.75rem] bg-brand-paper p-6 text-brand-ink sm:mt-11 sm:p-10 lg:grid lg:grid-cols-[21rem_1fr] lg:gap-14"
     >
@@ -152,8 +159,8 @@ export function Conversations() {
         >
           {CONVERSATIONS.map((item) => (
             <TabsTrigger
-              key={item.reason}
-              value={item.reason}
+              key={item.id}
+              value={item.id}
               className="h-12 justify-start rounded-2xl border-0 bg-white px-4 text-base font-semibold focus-visible:ring-inset data-[state=active]:bg-brand-ink data-[state=active]:text-white lg:h-14 lg:bg-transparent lg:px-5 lg:text-lg lg:hover:bg-white lg:data-[state=active]:hover:bg-brand-ink"
             >
               {item.reason}
@@ -165,11 +172,11 @@ export function Conversations() {
       {/* Todas na mesma celula: trocar de conversa nao muda a altura. */}
       <div className="mt-7 grid lg:mt-0">
         {CONVERSATIONS.map((item) => {
-          const isOpen = item.reason === reason;
+          const isOpen = item.id === openId;
           return (
             <TabsContent
-              key={item.reason}
-              value={item.reason}
+              key={item.id}
+              value={item.id}
               forceMount
               className="rounded-2xl [grid-area:1/1] data-[state=inactive]:invisible"
             >

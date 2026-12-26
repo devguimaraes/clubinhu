@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { GalleryVerticalEnd, Search, X } from "lucide-react";
+import {
+  GalleryVerticalEnd,
+  type LucideIcon,
+  Search,
+  SpellCheck,
+  X,
+} from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
 import { MemberRow } from "@/components/club/member-row";
 import { PostCard } from "@/components/club/post-card";
@@ -35,6 +41,7 @@ import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listActiveTopics, searchPostsFts } from "@/modules/community";
 import { searchDirectory } from "@/modules/identity";
+import { getCurrentRound } from "@/modules/word-game";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +78,38 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
+/** Porta para um lugar que no celular nao tem aba. */
+function Doorway({
+  href,
+  icon: Icon,
+  title,
+  text,
+  className,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  className: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "flex items-center gap-4 rounded-2xl p-4 outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none",
+        className
+      )}
+    >
+      <Icon className="size-7 shrink-0" aria-hidden="true" />
+      <span className="leading-snug">
+        <span className="block text-lg font-extrabold">{title}</span>
+        {text}
+      </span>
+      <LinkPending />
+    </Link>
+  );
+}
+
 export default async function ExplorePage({
   searchParams,
 }: {
@@ -90,7 +129,7 @@ export default async function ExplorePage({
   const page = onlyPeople ? readPage(params.pagina) : 1;
   const peopleLimit = onlyPeople ? PEOPLE_PER_PAGE : PEOPLE_PREVIEW;
 
-  const [allTopics, people, posts] = await Promise.all([
+  const [allTopics, people, posts, wordRound] = await Promise.all([
     listActiveTopics(runtime.db),
     searchDirectory(runtime.db, {
       query: query || undefined,
@@ -103,6 +142,7 @@ export default async function ExplorePage({
     query && !onlyPeople
       ? searchPostsFts(runtime.db, { query, limit: 20, offset: 0 }, user.id)
       : [],
+    query || onlyPeople ? null : getCurrentRound(runtime.db),
   ]);
   const [members, postViews] = await Promise.all([
     serializeProfilesForClient(runtime, people.slice(0, peopleLimit)),
@@ -169,19 +209,26 @@ export default async function ExplorePage({
         </form>
       </div>
 
-      {/* No desktop a Vitrine ja esta no menu ao lado. */}
+      {/* No desktop as duas ja estao no menu ao lado. */}
       {!query && !onlyPeople ? (
-        <Link
-          href="/vitrine"
-          className="flex items-center gap-4 rounded-2xl bg-brand-ink p-4 text-white outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none md:hidden"
-        >
-          <GalleryVerticalEnd className="size-7 shrink-0" aria-hidden="true" />
-          <span className="leading-snug">
-            <span className="block text-lg font-extrabold">Vitrine</span>
-            Vote nos projetos dos membros.
-          </span>
-          <LinkPending />
-        </Link>
+        <div className="space-y-2.5 md:hidden">
+          <Doorway
+            href="/vitrine"
+            icon={GalleryVerticalEnd}
+            title="Vitrine"
+            text="Vote nos projetos dos membros."
+            className="bg-brand-ink text-white"
+          />
+          {wordRound ? (
+            <Doorway
+              href="/palavrinha"
+              icon={SpellCheck}
+              title="Palavrinha"
+              text="Descubra a palavra em até 6 tentativas."
+              className="bg-brand-blue text-brand-ink"
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {topics.length > 0 ? (

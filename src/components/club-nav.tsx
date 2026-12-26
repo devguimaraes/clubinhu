@@ -13,6 +13,7 @@ import {
   Radio,
   Search,
   Shield,
+  SpellCheck,
   UserRound,
 } from "lucide-react";
 import { useCompose } from "@/components/club/compose-provider";
@@ -38,6 +39,11 @@ const SHOWCASE: NavItem = {
   href: "/vitrine",
   label: "Vitrine",
   icon: GalleryVerticalEnd,
+};
+const WORD_GAME: NavItem = {
+  href: "/palavrinha",
+  label: "Palavrinha",
+  icon: SpellCheck,
 };
 const LIVES: NavItem = { href: "/lives", label: "Lives", icon: Radio };
 const NOTICES: NavItem = { href: "/avisos", label: "Avisos", icon: Bell };
@@ -78,9 +84,12 @@ const LINK_CLASSES =
 export function ClubSidebar({
   viewer,
   topics,
+  hasWordGame,
 }: {
   viewer: ClubViewer;
   topics: readonly { id: string; slug: string; name: string }[];
+  /** So com uma palavra no ar. */
+  hasWordGame: boolean;
 }) {
   const pathname = usePathname();
   const selectedTopic = useSearchParams().get("topico");
@@ -99,6 +108,7 @@ export function ClubSidebar({
     TIMELINE,
     SEARCH,
     SHOWCASE,
+    ...(hasWordGame ? [WORD_GAME] : []),
     LIVES,
     NOTICES,
     { href: ownHref, label: "Você", icon: UserRound },

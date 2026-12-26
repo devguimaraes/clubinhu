@@ -21,6 +21,7 @@ import { IdentityError, type PublicProfile } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
 import { getSignedMediaReadUrls, MediaError } from "@/modules/media";
 import { ModerationError } from "@/modules/moderation";
+import { WordGameError } from "@/modules/word-game";
 
 export interface ClientMediaItem {
   id: string;
@@ -118,7 +119,8 @@ export function getActionErrorMessage(
     error instanceof LiveError ||
     error instanceof MediaError ||
     error instanceof ModerationError ||
-    error instanceof RateLimitError
+    error instanceof RateLimitError ||
+    error instanceof WordGameError
   ) {
     return error.message;
   }

@@ -46,6 +46,14 @@ _Avoid_: Ban, Block, Deactivation
 Categoria fixa mantida por um `Admin` para classificar e filtrar as publicações da timeline.
 _Avoid_: Channel, Group, Category, Tag, Space
 
+**WordRound**:
+Rodada da Palavrinha, o jogo de palavras: uma palavra, a explicação dela e a data em que entra no ar. Há uma por vez, a mesma para todo mundo, e o número dela é a ordem de estreia. A palavra só sai do servidor quando a rodada termina para quem joga.
+_Avoid_: Level, Puzzle, Challenge
+
+**WordPlay**:
+Tentativas de um `Member` em um `WordRound`. Conta para a sequência de rodadas jogadas, sem ranking. `Visitor` também joga, mas as tentativas ficam só em um cookie.
+_Avoid_: Score, Match, GameSession
+
 **Segment**:
 Mercado que um `Member` atende (vários por `Profile`) ou de que um `Post` trata (no máximo um), como saúde ou moda. Serve de filtro na timeline, na Vitrine e no Explorar, e complementa o `Topic`, sem criar espaço separado. Não confundir com `niche`, que é o que a pessoa faz.
 _Avoid_: Niche, Industry, Vertical, Group

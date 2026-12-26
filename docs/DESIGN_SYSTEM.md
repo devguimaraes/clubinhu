@@ -13,7 +13,7 @@ O nome público da marca é **O Grupinho**. É o nome que `Visitor` e `Member` v
 | Logo, olhos, mascotes, carteirinha e avatar padrão | `src/components/brand/` |
 | Landing | `src/app/(landing)/` e `src/components/landing/` |
 | Logos de terceiros | `public/logos/` |
-| Imagem de compartilhamento do site | `public/og.png` |
+| Imagem de compartilhamento do site e do jogo | `public/og.png` e `public/og-palavrinha.png` |
 | Licenças de peças adaptadas | `THIRD_PARTY_NOTICES.md` |
 
 ## Cores
@@ -83,11 +83,13 @@ As seções ficam em `src/components/landing/`:
 
 | Arquivo | O que vende | Quando mudar |
 | --- | --- | --- |
-| `learn.tsx` | O aprendizado: cases de marcas grandes, lives, newsletter e horário aberto | Ao trocar um case ou estrear um formato |
-| `conversations.tsx` | A troca do dia a dia, com um exemplo por motivo, e o que já funciona | Ao lançar algo de uso diário |
-| `play.tsx` | Jogo, metas em dupla e encontros | Ao estrear um deles |
+| `inside.tsx` | A comunidade por dentro: conversas, Vitrine, pessoas, avisos e carteirinha | Ao lançar algo de uso diário |
+| `conversations.tsx` | A troca do dia a dia, com um exemplo por motivo | Ao trocar um exemplo |
+| `game-panel.tsx` | A Palavrinha, a única parte aberta sem conta. Só aparece com palavra no ar | Ao mudar a regra do jogo |
+| `cases.tsx` | Cases de marcas grandes para analisar em grupo | Ao trocar um case ou estrear o formato |
+| `next-up.tsx` | O que ainda vai estrear: lives, newsletter, horário aberto e metas em dupla | Ao estrear um deles, que então sobe para `inside.tsx` |
 
-A linha abaixo do título avisa uma vez que aquilo estreia em breve, sem etiqueta em cada painel. Ao estrear, mude essa linha e a resposta de "O que já funciona?" em `page.tsx`.
+Os painéis de "por dentro" usam peças do app (voto, chips, avatar, carteirinha) com dados de exemplo. A linha abaixo do título diz uma vez se aquilo já funciona ou estreia em breve, sem etiqueta em cada painel. Ao estrear, mude essa linha e a resposta de "O que já funciona?" em `page.tsx`.
 
 ## Microinterações
 
@@ -142,6 +144,12 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 - Não há posição nem pódio: "Mais votados" é só uma ordem.
 - No celular, a entrada fica no Explorar, porque a barra do rodapé já tem cinco itens.
 
+## Palavrinha
+
+- O resultado de cada letra está nos olhos: abertos no lugar certo, de lado em outro lugar, fechados quando não tem. A cor (azul, coral, neutro) só reforça.
+- `LetterTile` desenha a letra com os olhos, na tela do jogo e na landing. O texto para leitor de tela sai de `describeGuess`.
+- Nunca use em exemplo, teste ou imagem uma palavra que possa entrar no jogo: o repositório é público.
+
 ## Árvore de comentários
 
 - 3 níveis no celular e 5 a partir de `md`. Depois disso, "Ver mais N respostas" abre a conversa a partir daquele comentário, com endereço próprio (`?conversa=`).
@@ -159,6 +167,7 @@ O código fica em `src/components/share/`. A prévia e o vídeo usam o mesmo des
 | O Pauta entrega | O balão chega e o Pauta balança com o envelope |
 | Os olhos reparam | Os olhos varrem a tela e piscam |
 | Com a sua foto ou GIF | A mídia escolhida na hora por quem compartilha |
+| Os olhos contam como foi (jogo) | Uma linha de olhos por tentativa, que abrem um por vez. As letras nunca aparecem |
 | Carteirinha | Começa pelo verso, gira, o selo bate, o Pauta espia e ela vira de novo |
 
 - 1080 × 1920, 30 quadros por segundo, MP4 em H.264, gravado no aparelho. Se o navegador não grava, sai uma imagem e a tela avisa.
@@ -194,7 +203,7 @@ Curta, com humor seco e sem exclamação. A piada é com a situação, nunca com
 
 ### Na landing
 
-A frase central é "Feito para quem vive de social media". A página vende primeiro aprendizado, depois troca. O cuidado com quem escreve (leitura só para membros, liberação do autor, denúncia) é apoio: fica em uma linha das conversas e nas dúvidas, nunca no título.
+A frase central é "Feito para quem vive de social media". A página mostra primeiro o que existe na comunidade, depois os cases e, por último, o que ainda vai estrear (lives, newsletter, metas). O cuidado com quem escreve (leitura só para membros, liberação do autor, denúncia) é apoio: fica em uma linha das conversas e nas dúvidas, nunca no título.
 
 - **Primeiro o que a pessoa ganha, depois como funciona.** Sim: "Troque com quem vive a mesma rotina". Não: "Feed com tópicos".
 - **Palavra do ofício**, a que se usa com o cliente: pacote, escopo, aprovação, orçamento, job. Quem é da área entende na primeira leitura.

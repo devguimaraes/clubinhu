@@ -86,11 +86,11 @@ const MARK_EMOJI: Record<LetterMark, string> = {
 function wordResult(subject: Extract<ShareSubject, { kind: "word" }>): string {
   const total = subject.marks.length;
   if (!subject.won) {
-    return `A Palavrinha ${subject.number} me venceu.`;
+    return `A Palavrinha nº\u00a0${subject.number} me venceu.`;
   }
   return total === 1
-    ? `Acertei a Palavrinha ${subject.number} de primeira.`
-    : `Acertei a Palavrinha ${subject.number} em ${total} tentativas.`;
+    ? `Acertei a Palavrinha nº\u00a0${subject.number} de primeira.`
+    : `Acertei a Palavrinha nº\u00a0${subject.number} em ${total} tentativas.`;
 }
 
 /** Endereco que vai junto. */

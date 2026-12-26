@@ -83,11 +83,11 @@ As seções ficam em `src/components/landing/`:
 
 | Arquivo | O que vende | Quando mudar |
 | --- | --- | --- |
+| `learn.tsx` | O aprendizado: cases de marcas grandes, lives, newsletter e horário aberto | Ao trocar um case ou estrear um formato |
 | `conversations.tsx` | A troca do dia a dia, com um exemplo por motivo, e o que já funciona | Ao lançar algo de uso diário |
-| `safety.tsx` | O espaço seguro | Só com o que o produto garante de fato |
-| `program.tsx` | O que ainda vai estrear: lives, cases, newsletter, jogo e metas | Ao estrear, tire o item de lá e atualize "O que já funciona?" em `page.tsx` |
+| `play.tsx` | Jogo, metas em dupla, vitrine e encontros | Ao estrear um deles |
 
-O título "O que estamos preparando" avisa uma vez que aquilo ainda não está no ar, sem etiqueta em cada painel.
+A linha abaixo do título avisa uma vez que aquilo estreia em breve, sem etiqueta em cada painel. Ao estrear, mude essa linha e a resposta de "O que já funciona?" em `page.tsx`.
 
 ## Microinterações
 
@@ -179,9 +179,9 @@ Curta, com humor seco e sem exclamação. A piada é com a situação, nunca com
 
 ### Na landing
 
-Ela vende o espaço e os benefícios da comunidade para quem já é da área: apoio, indicação, convidados, cases, newsletter e jogo. As ferramentas do app aparecem como meio, em uma linha.
+A frase central é "Feito para quem vive de social media". A página vende primeiro aprendizado, depois troca. O cuidado com quem escreve (leitura só para membros, liberação do autor, denúncia) é apoio: fica em uma linha das conversas e nas dúvidas, nunca no título.
 
-- **Primeiro o que a pessoa ganha, depois como funciona.** Sim: "Converse com quem vive a mesma rotina". Não: "Feed com tópicos".
+- **Primeiro o que a pessoa ganha, depois como funciona.** Sim: "Troque com quem vive a mesma rotina". Não: "Feed com tópicos".
 - **Palavra do ofício**, a que se usa com o cliente: pacote, escopo, aprovação, orçamento, job. Quem é da área entende na primeira leitura.
 - **Sem comparar** com grupo de mensagem, rede social ou curso. A página fala do que o Grupinho é.
 - **Sem piada interna.** Nome de mascote e gíria do clube não dizem nada para quem chega de fora.
@@ -189,6 +189,7 @@ Ela vende o espaço e os benefícios da comunidade para quem já é da área: ap
 - **Um pedido só:** todo botão principal diz "Pedir convite" (ou "Criar conta", com cadastro aberto). Só um é preenchido por tela; o da barra fixa é de contorno.
 - **Título direto,** sem slogan e sem ponto final. Cada informação aparece uma vez.
 - **Sem prometer sigilo:** quem é membro lê o que está lá dentro. O texto fala de convite, leitura só para membros, liberação do autor e denúncia.
+- **Case de marca grande e recente,** que quem é da área já viu passar. Só entra fato publicado, com link da fonte, e a análise fica em forma de pergunta. A marca aparece por escrito, sem logo nem foto, com o aviso de que não tem ligação com o Grupinho.
 - **Convidado só com nome confirmado.** Até lá, a página fala dos temas.
 - No topo, a largura do logo respeita a altura da tela (`HeroLogo`), para a frase e o botão caberem sem rolar.
 

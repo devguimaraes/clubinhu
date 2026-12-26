@@ -62,7 +62,7 @@ test.describe("Clubinhu foundation & public flows", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "O Grupinho: Um espaço seguro para quem trabalha com social media",
+        name: "O Grupinho: Feito para quem vive de social media",
       })
     ).toBeVisible();
     await expect(

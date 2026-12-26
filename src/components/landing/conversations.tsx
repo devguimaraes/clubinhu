@@ -22,23 +22,44 @@ const CONVERSATIONS: readonly {
   replies: readonly Line[];
 }[] = [
   {
-    reason: "Desabafar da rotina",
-    topic: "geral",
+    reason: "Debater um case",
+    topic: "bastidores",
     question: {
-      seed: "ritanunes",
-      name: "Rita Nunes",
-      text: "O cliente aprovou na sexta e mudou tudo no domingo à noite. Só queria contar para alguém que entende.",
+      seed: "caioandrade",
+      name: "Caio Andrade",
+      text: "A KitKat pediu uma pausa nos anúncios da Black Friday. Isso funciona para marca menor?",
     },
     replies: [
       {
-        seed: "caioandrade",
-        name: "Caio Andrade",
-        text: "Entendo demais. Semana passada foi comigo, com o post já agendado.",
+        seed: "ritanunes",
+        name: "Rita Nunes",
+        text: "Funciona se a marca já fala de pausa. Ali a ideia veio do próprio produto.",
       },
+      {
+        seed: "teoprado",
+        name: "Teo Prado",
+        text: "Eu testaria nos stories antes de levar para a campanha inteira.",
+      },
+    ],
+  },
+  {
+    reason: "Trocar referência",
+    topic: "conteudo",
+    question: {
+      seed: "ritanunes",
+      name: "Rita Nunes",
+      text: "Alguém tem referência de carrossel para clínica?",
+    },
+    replies: [
       {
         seed: "biarocha",
         name: "Bia Rocha",
-        text: "Respira. Coloquei no contrato que ajuste só entra em dia útil. Te mostro como ficou.",
+        text: "Dúvida de paciente na capa e uma resposta por tela. É o que mais salvam.",
+      },
+      {
+        seed: "teoprado",
+        name: "Teo Prado",
+        text: "Confira a regra do conselho antes de usar foto de paciente.",
       },
     ],
   },
@@ -85,44 +106,23 @@ const CONVERSATIONS: readonly {
     ],
   },
   {
-    reason: "Debater um case",
-    topic: "bastidores",
-    question: {
-      seed: "caioandrade",
-      name: "Caio Andrade",
-      text: "Lançamos um delivery só com Reels. Vendeu no primeiro mês e parou no segundo. O que vocês fariam?",
-    },
-    replies: [
-      {
-        seed: "teoprado",
-        name: "Teo Prado",
-        text: "Guardaria uma verba para impulsionar os dois vídeos que mais venderam.",
-      },
-      {
-        seed: "biarocha",
-        name: "Bia Rocha",
-        text: "Olhe a recompra. O Reels trouxe gente nova, faltou um motivo para voltar.",
-      },
-    ],
-  },
-  {
-    reason: "Trocar referência",
-    topic: "conteudo",
+    reason: "Desabafar da rotina",
+    topic: "geral",
     question: {
       seed: "ritanunes",
       name: "Rita Nunes",
-      text: "Alguém tem referência de carrossel para clínica?",
+      text: "O cliente aprovou na sexta e mudou tudo no domingo à noite. Só queria contar para alguém que entende.",
     },
     replies: [
       {
-        seed: "biarocha",
-        name: "Bia Rocha",
-        text: "Dúvida de paciente na capa e uma resposta por tela. É o que mais salvam.",
+        seed: "caioandrade",
+        name: "Caio Andrade",
+        text: "Entendo demais. Semana passada foi comigo, com o post já agendado.",
       },
       {
-        seed: "teoprado",
-        name: "Teo Prado",
-        text: "Confira a regra do conselho antes de usar foto de paciente.",
+        seed: "biarocha",
+        name: "Bia Rocha",
+        text: "Respira. Coloquei no contrato que ajuste só entra em dia útil. Te mostro como ficou.",
       },
     ],
   },
@@ -158,9 +158,9 @@ export function Conversations() {
       id="conversas"
       className={cn(LANDING_WRAP, "scroll-mt-16 py-20 sm:py-28")}
     >
-      <h2 className={LANDING_TITLE}>Converse com quem vive a mesma rotina</h2>
+      <h2 className={LANDING_TITLE}>Troque com quem vive a mesma rotina</h2>
       <p className="mt-3 text-lg text-muted-foreground">
-        Escolha um motivo e leia um exemplo de conversa.
+        Só membros leem e respondem. Escolha um motivo e veja um exemplo.
       </p>
 
       <Tabs

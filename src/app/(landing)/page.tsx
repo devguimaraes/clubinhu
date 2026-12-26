@@ -12,8 +12,8 @@ import {
 import { Conversations } from "@/components/landing/conversations";
 import { HeroLogo } from "@/components/landing/hero-logo";
 import { JobStrip } from "@/components/landing/job-strip";
-import { Program } from "@/components/landing/program";
-import { Safety } from "@/components/landing/safety";
+import { Learn } from "@/components/landing/learn";
+import { Play } from "@/components/landing/play";
 import { LANDING_TITLE, LANDING_WRAP } from "@/components/landing/styles";
 import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: "/og.png",
           width: 1200,
           height: 630,
-          alt: `${BRAND_NAME}: um espaço seguro para quem trabalha com social media`,
+          alt: `${BRAND_NAME}: feito para quem vive de social media`,
         },
       ],
     },
@@ -70,7 +70,12 @@ function faq(isInviteOnly: boolean) {
     {
       question: "O que já funciona?",
       answer:
-        "As conversas, os perfis, a busca, os avisos e a carteirinha. As lives, a newsletter, os cases em grupo, o jogo e as metas ainda vão estrear.",
+        "As conversas, os perfis, a busca, os avisos e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
+    },
+    {
+      question: "Quem lê o que eu escrevo?",
+      answer:
+        "Só membros. Posts, comentários e perfis não aparecem no Google, e um post só pode ser compartilhado fora daqui se você liberar. Se algo passar do limite, denuncie: a equipe analisa, remove e, se precisar, suspende a conta.",
     },
     {
       question: "Preciso postar sempre?",
@@ -86,9 +91,9 @@ function faq(isInviteOnly: boolean) {
 }
 
 const ANCHORS = [
+  { href: "#aprender", label: "Cases e lives" },
   { href: "#conversas", label: "Conversas" },
-  { href: "#seguranca", label: "Segurança" },
-  { href: "#programacao", label: "Lives e newsletter" },
+  { href: "#jogos", label: "Jogos e metas" },
   { href: "#duvidas", label: "Dúvidas" },
 ] as const;
 
@@ -173,12 +178,12 @@ export default async function LandingPage() {
           <div className="mt-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 sm:mt-9 lg:flex-nowrap">
             <div className="max-w-[47rem] space-y-3">
               <h1 className="text-[clamp(1.875rem,4.4vw,3.25rem)] leading-[1.08] font-bold text-balance">
-                <span className="sr-only">{BRAND_NAME}: </span>Um espaço seguro
-                para quem trabalha com social media
+                <span className="sr-only">{BRAND_NAME}: </span>Feito para quem
+                vive de social media
               </h1>
-              <p className="text-lg text-pretty">
-                Uma comunidade para trocar, pedir indicação, desabafar e
-                aprender.
+              <p className="text-lg text-balance">
+                Uma comunidade para aprender com quem é do mercado e trocar com
+                quem tem a mesma rotina.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3 max-sm:w-full">
@@ -231,9 +236,9 @@ export default async function LandingPage() {
 
       <main>
         <JobStrip />
+        <Learn />
         <Conversations />
-        <Safety isInviteOnly={isInviteOnly} />
-        <Program />
+        <Play />
 
         <section
           id="lista"

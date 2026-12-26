@@ -90,14 +90,15 @@ const VIEW_BOXES: Record<MascotCrop, (name: MascotName) => string> = {
 
 const ITEMS: Record<MascotItem, ReactNode> = {
   envelope: (
-    <g transform="translate(26 -4) rotate(8 360 116)">
+    // Menor que os outros objetos: na largura cheia o viewBox cortava a direita.
+    <g transform="translate(12 8) rotate(8 360 116) translate(65 21) scale(0.82)">
       <rect
         x="292"
         y="66"
         width="144"
         height="98"
         rx="10"
-        fill="var(--brand-paper)"
+        fill="#ffffff"
       />
       <path
         d="M292 78C292 70 298 66 302 66H426C430 66 436 70 436 78L370 122C366 125 362 125 358 122Z"

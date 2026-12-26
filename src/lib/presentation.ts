@@ -56,7 +56,7 @@ export interface ClientPostView {
   createdAt: string;
   updatedAt: string;
   media: ClientMediaItem[];
-  linkPreview: PostLinkPreviewItem | null;
+  linkPreview: Omit<PostLinkPreviewItem, "fetchedAt"> | null;
   likeCount: number;
   commentCount: number;
   likedByViewer: boolean;
@@ -283,15 +283,17 @@ export async function serializePostsForClient(
   ]);
 
   return posts.map((post) => {
-    const safeLinkPreview =
-      post.linkPreview && isSafeHttpUrl(post.linkPreview.url)
-        ? {
-            ...post.linkPreview,
-            imageUrl: isSafeHttpUrl(post.linkPreview.imageUrl)
-              ? post.linkPreview.imageUrl
-              : null,
-          }
-        : null;
+    let safeLinkPreview: ClientPostView["linkPreview"] = null;
+    if (post.linkPreview && isSafeHttpUrl(post.linkPreview.url)) {
+      const { fetchedAt, imageUrl, ...preview } = post.linkPreview;
+      safeLinkPreview = {
+        ...preview,
+        // Trocar o link muda a versao, e o navegador busca a foto nova.
+        imageUrl: isSafeHttpUrl(imageUrl)
+          ? `/api/previa/${post.id}?v=${fetchedAt.getTime()}`
+          : null,
+      };
+    }
 
     return {
       id: post.id,

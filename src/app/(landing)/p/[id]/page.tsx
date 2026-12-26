@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { BRAND_NAME, Eyes, EyesAvatar, Logo } from "@/components/brand";
+import { BodyText } from "@/components/club/body-text";
 import { Button } from "@/components/ui/button";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import {
@@ -129,7 +130,7 @@ export default async function PublicPostPage({ params }: Props) {
                 </h1>
               )}
               <p className="mt-4 text-xl leading-snug font-medium break-words whitespace-pre-wrap">
-                {shared.body}
+                <BodyText text={shared.body} mentions={[]} />
               </p>
             </article>
           ) : (

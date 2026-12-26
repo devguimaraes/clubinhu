@@ -40,7 +40,7 @@ Antes de gerar as migrations finais no Cloudflare D1, a **Fase 0A** define:
 ### Decisões operacionais da Fase 0
 1. **Gerenciador de pacotes e testes:** `pnpm` + Vitest (unitário e integração com D1/SQLite em memória e fakes) + Playwright (E2E e verificação visual desktop/mobile).
 2. **Imagens e GIFs na Fase 1 (definido):** imagens e uploads locais vão para o **R2 privado** (URLs assinadas PUT/GET); busca de GIFs usa a **API do GIPHY** através de um proxy autenticado no Worker (`/api/gifs/search`), mantendo a chave `GIPHY_API_KEY` apenas no servidor.
-3. **Preview automático de links em `Post`:** extração server-side de metadados Open Graph com proteção anti-SSRF (bloqueio de IPs privados/loopback, timeout de 3s e cache em `post_link_previews`).
+3. **Preview automático de links em `Post`:** extração server-side de metadados Open Graph com proteção anti-SSRF (bloqueio de IPs privados/loopback, timeout de 3s e cache em `post_link_previews`). A foto da prévia sai por `GET /api/previa/[id]`, só para `Member`: o endereço vem do banco, passa pela mesma proteção e o tipo é lido do conteúdo. Assim o CSP não libera domínios externos e o site de fora não vê o IP de quem lê.
 4. **Nichos e `Topic`s iniciais:** definidos junto com a identidade visual e o protótipo do feed na Fase 0A.
 
 ---
@@ -211,7 +211,7 @@ erDiagram
 | `(entry)` | `/convite/[code]`, `/cadastro`, `/entrar`, `/verificar-email`, `/onboarding` | Público (`requireUser()` em `/onboarding`) | Do convite à carteirinha carimbada, com resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`) |
 | `(club)` | `/feed`, `/posts/[id]`, `/vitrine`, `/busca` (Explorar), `/membros` (redireciona para `/busca?ver=pessoas`), `/membros/[handle]`, `/avisos`, `/lives`, `/lives/[id]`, `/conta/perfil`, `/conta/privacidade`, `/conta/suspensa` | `requireMember()` (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, Vitrine, tópicos, diretório, busca FTS5, avisos, posts salvos, lives e exportação/exclusão LGPD) |
 | `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/lives`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, agenda e sala de `LiveSession`, gestão de `Topic`s e `Suspension` |
-| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/avisos`, `api/membros` (sugestões ao digitar `@`), `api/lives/[id]`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed, da contagem de avisos e da sala da live ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)) e download JSON LGPD |
+| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/previa/[id]` (foto da prévia de link), `api/avisos`, `api/membros` (sugestões ao digitar `@`), `api/lives/[id]`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed, da contagem de avisos e da sala da live ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)) e download JSON LGPD |
 | `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses, limpeza de `media_assets` pendentes no R2 e expurgo de `rate_limits` vencidos |
 
 ---

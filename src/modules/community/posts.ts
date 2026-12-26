@@ -36,6 +36,7 @@ import {
   savedPosts,
   topics,
 } from "@/db/schema";
+import { extractFirstHttpUrl } from "@/lib/links";
 import type { MentionRef } from "@/lib/mentions";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 import { MediaError } from "@/modules/media/errors";
@@ -43,7 +44,6 @@ import { verifyUploadedR2Asset } from "@/modules/media/validation";
 import { CommunityError } from "./errors";
 import { loadPostMentions, mentionStatements } from "./mentions";
 import {
-  extractFirstHttpUrl,
   type FetchLinkPreviewOptions,
   isSafeExternalUrl,
   persistPostLinkPreview,
@@ -205,6 +205,7 @@ export interface PostLinkPreviewItem {
   description: string | null;
   imageUrl: string | null;
   siteName: string | null;
+  fetchedAt: Date;
 }
 
 export interface PostView {
@@ -476,6 +477,7 @@ export async function hydratePosts(
       description: row.description,
       imageUrl: row.imageUrl,
       siteName: row.siteName,
+      fetchedAt: row.fetchedAt,
     });
   }
 

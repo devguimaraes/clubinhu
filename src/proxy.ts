@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   "/busca",
   "/lives",
   "/avisos",
+  "/mensagens",
   "/vitrine",
   "/conta",
   "/admin",

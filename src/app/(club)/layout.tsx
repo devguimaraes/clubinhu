@@ -7,7 +7,7 @@ import {
 import { ComposeProvider } from "@/components/club/compose-provider";
 import { ClubRail } from "@/components/club/club-rail";
 import {
-  NoticeBell,
+  HeaderInbox,
   NoticesProvider,
 } from "@/components/club/notices-provider";
 import { SignOutButton } from "@/components/club/sign-out-button";
@@ -20,6 +20,7 @@ import { requireUserOrRedirect } from "@/lib/server-guards";
 import { listActiveTopics } from "@/modules/community";
 import { getProfileByUserId, searchDirectory } from "@/modules/identity";
 import { getCurrentLive } from "@/modules/lives";
+import { getUnreadMessages } from "@/modules/messages";
 import { countNewNotices } from "@/modules/notices";
 import { getCurrentRound } from "@/modules/word-game";
 
@@ -48,13 +49,21 @@ export default async function ClubLayout({
     );
   }
 
-  const [topics, ownProfile, newest, currentLive, noticeCount, wordRound] =
-    await Promise.all([
+  const [
+    topics,
+    ownProfile,
+    newest,
+    currentLive,
+    noticeCount,
+    unreadMessages,
+    wordRound,
+  ] = await Promise.all([
     listActiveTopics(runtime.db),
     getProfileByUserId(runtime.db, session.user.id),
     searchDirectory(runtime.db, { sort: "newest", limit: 3 }),
     getCurrentLive(runtime.db),
     countNewNotices(runtime.db, session.user.id),
+    getUnreadMessages(runtime.db, session.user.id),
     getCurrentRound(runtime.db),
   ]);
   const [newestMembers, [ownMember], [live]] = await Promise.all([
@@ -75,7 +84,10 @@ export default async function ClubLayout({
 
   return (
     <ToastProvider>
-      <NoticesProvider initialCount={noticeCount}>
+      <NoticesProvider
+        initialCount={noticeCount}
+        initialMessages={unreadMessages}
+      >
         <ComposeProvider
           topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
         >
@@ -89,7 +101,7 @@ export default async function ClubLayout({
               <div className="sticky top-0 z-40 md:hidden">
                 <SiteHeader
                   homeHref="/feed"
-                  actions={<NoticeBell />}
+                  actions={<HeaderInbox />}
                   showThemeToggle={false}
                 />
               </div>

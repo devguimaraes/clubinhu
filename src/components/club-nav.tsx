@@ -9,6 +9,7 @@ import {
   GalleryVerticalEnd,
   House,
   type LucideIcon,
+  Mail,
   Plus,
   Radio,
   Search,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useCompose } from "@/components/club/compose-provider";
 import { MemberAvatar } from "@/components/club/member-avatar";
-import { NoticeBadge } from "@/components/club/notices-provider";
+import { MessageBadge, NoticeBadge } from "@/components/club/notices-provider";
 import { SignOutButton } from "@/components/club/sign-out-button";
 import { TopicIcon, topicHref } from "@/components/club/topic-icon";
 import { SiteBrand } from "@/components/site-brand";
@@ -46,6 +47,11 @@ const WORD_GAME: NavItem = {
   icon: SpellCheck,
 };
 const LIVES: NavItem = { href: "/lives", label: "Lives", icon: Radio };
+const MESSAGES: NavItem = {
+  href: "/mensagens",
+  label: "Mensagens",
+  icon: Mail,
+};
 const NOTICES: NavItem = { href: "/avisos", label: "Avisos", icon: Bell };
 const ADMIN: NavItem = { href: "/admin", label: "Admin", icon: Shield };
 
@@ -110,6 +116,7 @@ export function ClubSidebar({
     SHOWCASE,
     ...(hasWordGame ? [WORD_GAME] : []),
     LIVES,
+    MESSAGES,
     NOTICES,
     { href: ownHref, label: "Você", icon: UserRound },
   ];
@@ -130,6 +137,7 @@ export function ClubSidebar({
       <item.icon className="size-5 shrink-0" aria-hidden="true" />
       {item.label}
       {item === NOTICES ? <NoticeBadge /> : null}
+      {item === MESSAGES ? <MessageBadge /> : null}
       <LinkPending />
     </Link>
   );
@@ -185,13 +193,16 @@ export function ClubSidebar({
 const TAB_CLASSES =
   "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset aria-[current]:font-bold aria-[current]:text-foreground has-[[data-pending]]:font-bold has-[[data-pending]]:text-foreground";
 
-/** Barra do rodape no celular. No Post e na sala da live, o campo de texto a troca. */
+/** Onde o campo de texto ocupa o rodape do celular no lugar da barra. */
+const TYPING_PLACES = ["/posts/", "/lives/", "/mensagens/"];
+
+/** Barra do rodape no celular. */
 export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
   const pathname = usePathname();
   const openCompose = useCompose();
   const ownHref = ownProfileHref(viewer.author);
 
-  if (pathname.startsWith("/posts/") || pathname.startsWith("/lives/")) {
+  if (TYPING_PLACES.some((prefix) => pathname.startsWith(prefix))) {
     return null;
   }
 

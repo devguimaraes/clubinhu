@@ -1,13 +1,11 @@
 import type { LiveStatus } from "@/db/constants";
 import { resolveAvatarUrls } from "@/lib/presentation";
+import { dayKey } from "@/lib/relative-time";
 import type { RuntimeContext } from "@/lib/runtime";
 import type { LiveView } from "@/modules/lives";
 
 const TIME_ZONE = "America/Sao_Paulo";
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-const dayKey = (date: Date) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(date);
 
 /** "20h" ou "19h30". */
 function formatHour(date: Date): string {

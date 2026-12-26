@@ -7,6 +7,7 @@ import {
   promoteLocalUserToAdmin,
   seedLocalOpenReport,
   seedLocalMember,
+  seedLocalMessage,
   seedLocalProject,
   seedLocalReply,
   verifyLocalUserEmail,
@@ -468,12 +469,73 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
     await expect(async () => {
       const response = await page.request.get("/api/avisos");
-      expect(await response.json()).toEqual({ count: 0 });
+      expect(await response.json()).toMatchObject({ count: 0 });
     }).toPass();
     // Marcar como lido nao redesenha a pagina: o destaque fica e o envio e um so
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: "Novos" })).toBeVisible();
     expect(seenRequests).toBe(1);
+
+    // Mensagem direta: achar a pessoa, escrever, receber, apagar e bloquear
+    await page.goto("/mensagens");
+    await page.getByRole("combobox", { name: "Procurar uma pessoa" }).fill(mentioned);
+    await page.getByRole("option", { name: new RegExp(`@${mentioned}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/mensagens/${mentioned}$`));
+    const messageField = page.getByRole("textbox", {
+      name: "Mensagem para Lia Mota",
+    });
+    const chat = page.getByRole("log", { name: "Conversa com Lia Mota" });
+    await messageField.fill("Oi, Lia! Como você cobra por pacote?");
+    await page.getByRole("button", { name: "Enviar mensagem" }).click();
+    await expect(chat.getByText("Como você cobra por pacote?")).toBeVisible();
+    await expect(messageField).toHaveValue("");
+    seedLocalMessage({
+      from: mentioned,
+      to: handle,
+      body: "Por entrega. Mando o modelo.",
+    });
+    await expect(chat.getByText("Mando o modelo.")).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-conversa.png"),
+    });
+    // Ver a mensagem com a conversa aberta ja conta como ler
+    await expect(async () => {
+      const response = await page.request.get("/api/avisos");
+      expect(await response.json()).toMatchObject({ messages: { count: 0 } });
+    }).toPass();
+
+    await chat.getByRole("button", { name: /^Opções da mensagem/ }).last().click();
+    await page.getByRole("menuitem", { name: "Denunciar" }).click();
+    await page.getByRole("button", { name: "Enviar denúncia" }).click();
+    await expect(page.getByText(/Denúncia enviada/)).toBeVisible();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await chat.getByRole("button", { name: /^Opções da mensagem/ }).first().click();
+    await page.getByRole("menuitem", { name: "Apagar" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Apagar a mensagem?" })
+      .getByRole("button", { name: "Apagar" })
+      .click();
+    await expect(chat.getByText("Como você cobra por pacote?")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Opções da conversa" }).click();
+    await page.getByRole("menuitem", { name: "Bloquear" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Bloquear Lia Mota?" })
+      .getByRole("button", { name: "Bloquear" })
+      .click();
+    await expect(page.getByText("Você bloqueou Lia Mota.")).toBeVisible();
+    await expect(messageField).toHaveCount(0);
+    await page.getByRole("button", { name: "Desbloquear" }).click();
+    await expect(messageField).toBeVisible();
+
+    await page.getByRole("link", { name: "Voltar para as mensagens" }).click();
+    await expect(page.getByRole("link", { name: /Lia Mota/ }).first()).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-mensagens.png"),
+      fullPage: true,
+    });
 
     // 8. Exportacao LGPD via /api/account/export (autenticado)
     const exportResponse = await page.request.get("/api/account/export");

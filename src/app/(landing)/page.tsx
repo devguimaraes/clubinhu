@@ -76,13 +76,13 @@ function faq(isInviteOnly: boolean, hasGame: boolean) {
       question: "O que já funciona?",
       answer:
         hasGame
-          ? "As conversas, a Vitrine de projetos, os perfis, a busca por segmento, os avisos, a carteirinha e a Palavrinha. Os cases em grupo, as lives, a newsletter e as metas ainda vão estrear."
-          : "As conversas, a Vitrine de projetos, os perfis, a busca por segmento, os avisos e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
+          ? "As conversas, a Vitrine de projetos, os perfis, a busca por segmento, os avisos, as mensagens diretas, a carteirinha e a Palavrinha. Os cases em grupo, as lives, a newsletter e as metas ainda vão estrear."
+          : "As conversas, a Vitrine de projetos, os perfis, a busca por segmento, os avisos, as mensagens diretas e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
     },
     {
       question: "Quem lê o que eu escrevo?",
       answer:
-        "Só membros. Posts, comentários e perfis não aparecem no Google, e um post só pode ser compartilhado fora daqui se você liberar. Se algo passar do limite, denuncie: a equipe analisa, remove e, se precisar, suspende a conta.",
+        "Só membros. Posts, comentários e perfis não aparecem no Google, e um post só pode ser compartilhado fora daqui se você liberar. Mensagem direta só aparece para quem está na conversa. Se algo passar do limite, denuncie: a equipe analisa, remove e, se precisar, suspende a conta.",
     },
     {
       question: "Preciso postar sempre?",

@@ -1,6 +1,12 @@
 "use client";
 
-import { type EyeMood, Eyes, EyesAvatar, Mascot } from "@/components/brand";
+import {
+  type EyeMood,
+  Eyes,
+  EyesAvatar,
+  Mascot,
+  MemberCard,
+} from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 const ROWS: readonly (readonly { text: string; mood: EyeMood }[])[] = [
@@ -113,7 +119,29 @@ function Courier() {
   );
 }
 
-const VISUALS = { strip: Strip, stage: Stage, courier: Courier } as const;
+/** Tres carteirinhas em leque, cortadas pela borda do painel. */
+function Cards() {
+  return (
+    <div className="scroll-drop relative h-full w-full max-w-72">
+      <div className="absolute top-8 left-0 w-1/2 origin-bottom-right -rotate-12">
+        <MemberCard name="Rita Nunes" handle="ritanunes" color="tomato" />
+      </div>
+      <div className="absolute top-8 right-0 w-1/2 origin-bottom-left rotate-12">
+        <MemberCard name="Teo Prado" handle="teoprado" color="blue" />
+      </div>
+      <div className="absolute top-2 left-1/2 w-[58%] -translate-x-1/2">
+        <MemberCard name="Bia Rocha" handle="biarocha" color="ink" niche="Social Media" mood="happy" />
+      </div>
+    </div>
+  );
+}
+
+const VISUALS = {
+  strip: Strip,
+  stage: Stage,
+  courier: Courier,
+  cards: Cards,
+} as const;
 
 export type VisualName = keyof typeof VISUALS;
 

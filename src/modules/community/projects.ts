@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { Database } from "@/db";
+import type { Segment } from "@/db/constants";
 import { posts, projects } from "@/db/schema";
 import { AUTHOR_NOT_SUSPENDED_SQL } from "./posts";
 import {
@@ -21,6 +22,7 @@ const VOTE_COUNT_SQL = sql<number>`(
 
 export interface ListProjectsParams extends PostListParams {
   sort?: ProjectSort;
+  segment?: Segment;
   /** So os projetos de um Member. */
   authorId?: string;
 }
@@ -28,7 +30,13 @@ export interface ListProjectsParams extends PostListParams {
 export async function listProjects(
   db: Database,
   viewerUserId: string,
-  { sort = "recent", authorId, limit = 20, offset = 0 }: ListProjectsParams = {}
+  {
+    sort = "recent",
+    segment,
+    authorId,
+    limit = 20,
+    offset = 0,
+  }: ListProjectsParams = {}
 ): Promise<PostListPage> {
   const newestFirst: SQL[] = [desc(projects.createdAt), desc(projects.postId)];
   const rows = await db
@@ -39,6 +47,7 @@ export async function listProjects(
       and(
         isNull(posts.deletedAt),
         AUTHOR_NOT_SUSPENDED_SQL,
+        segment ? eq(posts.segment, segment) : undefined,
         authorId ? eq(posts.authorId, authorId) : undefined
       )
     )

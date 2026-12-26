@@ -453,7 +453,9 @@ describe("community module", () => {
       ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
 
       expect(
-        await countNewPostsSince(db, new Date(base.getTime() + 1_500), "estrategia")
+        await countNewPostsSince(db, new Date(base.getTime() + 1_500), {
+          topicSlug: "estrategia",
+        })
       ).toBe(2);
 
       // Busca FTS5 sem acento e com operadores maliciosos sanitizados.

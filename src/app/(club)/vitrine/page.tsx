@@ -4,8 +4,10 @@ import { ComposeButton } from "@/components/club/compose-button";
 import { EmptyState } from "@/components/club/empty-state";
 import { PageTitle } from "@/components/club/page-title";
 import { ProjectGrid } from "@/components/club/project-card";
+import { SegmentMenu } from "@/components/club/segment-menu";
 import { SortTabs } from "@/components/club/sort-tabs";
 import { Button } from "@/components/ui/button";
+import { parseSegment, type Segment } from "@/db/constants";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import {
@@ -13,6 +15,7 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/search-params";
+import { hrefsBySegment } from "@/lib/segment-hrefs";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { listProjects, type ProjectSort } from "@/modules/community";
 
@@ -29,9 +32,14 @@ const SORTS: readonly { value: ProjectSort; label: string }[] = [
   { value: "voted", label: "Mais votados" },
 ];
 
-function showcaseHref(sort: ProjectSort, page = 1): string {
+function showcaseHref(
+  sort: ProjectSort,
+  segment: Segment | undefined,
+  page = 1
+): string {
   const params = new URLSearchParams({
     ...(sort === "voted" ? { ordem: VOTED_PARAM } : {}),
+    ...(segment ? { segmento: segment } : {}),
     ...(page > 1 ? { pagina: String(page) } : {}),
   }).toString();
   return params ? `/vitrine?${params}` : "/vitrine";
@@ -50,15 +58,17 @@ export default async function ShowcasePage({
 
   const sort: ProjectSort =
     readParam(params.ordem) === VOTED_PARAM ? "voted" : "recent";
+  const segment = parseSegment(readParam(params.segmento));
   const page = readPage(params.pagina);
   const list = await listProjects(runtime.db, user.id, {
     sort,
+    segment,
     limit: PROJECTS_PER_PAGE,
     offset: (page - 1) * PROJECTS_PER_PAGE,
   });
   const projects = await serializePostsForClient(runtime, list.items);
 
-  if (projects.length === 0 && page === 1) {
+  if (projects.length === 0 && page === 1 && !segment) {
     return (
       <EmptyState
         level={1}
@@ -86,19 +96,31 @@ export default async function ShowcasePage({
           </ComposeButton>
         }
       />
-      <SortTabs
-        label="Ordem dos projetos"
-        tabs={SORTS.map((option) => ({
-          href: showcaseHref(option.value),
-          label: option.label,
-          active: option.value === sort,
-        }))}
-      />
-      <ProjectGrid posts={projects} viewerUserId={user.id} />
+      <div className="flex items-center justify-between gap-4">
+        <SortTabs
+          label="Ordem dos projetos"
+          tabs={SORTS.map((option) => ({
+            href: showcaseHref(option.value, segment),
+            label: option.label,
+            active: option.value === sort,
+          }))}
+        />
+        <SegmentMenu
+          current={segment}
+          hrefs={hrefsBySegment((option) => showcaseHref(sort, option))}
+        />
+      </div>
+      {projects.length > 0 ? (
+        <ProjectGrid posts={projects} viewerUserId={user.id} />
+      ) : (
+        <p className="text-muted-foreground">
+          Nenhum projeto desse segmento ainda.
+        </p>
+      )}
       {list.hasMore ? (
         <div className="flex justify-center py-6">
           <Button variant="secondary" className="h-11" asChild>
-            <Link href={showcaseHref(sort, page + 1)}>Ver mais projetos</Link>
+            <Link href={showcaseHref(sort, segment, page + 1)}>Ver mais projetos</Link>
           </Button>
         </div>
       ) : null}

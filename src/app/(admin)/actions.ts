@@ -38,6 +38,13 @@ import {
   suspendUser,
   suspendUserInputSchema,
 } from "@/modules/moderation";
+import {
+  deleteRound,
+  scheduleWords,
+  type ScheduleWordsInput,
+  updateRound,
+  type UpdateWordInput,
+} from "@/modules/word-game";
 
 export interface AdminActionResult<T = undefined> {
   ok: boolean;
@@ -446,13 +453,44 @@ async function withAdmin<T>(
     const runtime = await getRuntimeContext();
     const { user } = await requireServerAdmin({ runtime });
     const data = await run(runtime, { userId: user.id, role: user.role });
-    for (const path of ["/admin/lives", "/lives", "/feed"]) {
+    for (const path of ["/admin/lives", "/admin/palavrinha", "/lives", "/feed"]) {
       revalidatePath(path);
     }
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: getActionErrorMessage(error, fallback) };
   }
+}
+
+const roundIdSchema = z.object({
+  roundId: z.string().trim().min(1, "Palavra inválida."),
+});
+
+export async function scheduleWordsAction(
+  input: ScheduleWordsInput
+): Promise<AdminActionResult<{ count: number }>> {
+  return withAdmin(
+    "Não foi possível marcar as palavras.",
+    async (runtime, actor) => ({
+      count: await scheduleWords(runtime.db, actor, input),
+    })
+  );
+}
+
+export async function updateRoundAction(
+  input: UpdateWordInput
+): Promise<AdminActionResult<void>> {
+  return withAdmin("Não foi possível salvar a palavra.", (runtime, actor) =>
+    updateRound(runtime.db, actor, input)
+  );
+}
+
+export async function deleteRoundAction(
+  rawInput: unknown
+): Promise<AdminActionResult<void>> {
+  return withAdmin("Não foi possível apagar a palavra.", (runtime, actor) =>
+    deleteRound(runtime.db, actor, roundIdSchema.parse(rawInput).roundId)
+  );
 }
 
 export async function saveLiveAction(

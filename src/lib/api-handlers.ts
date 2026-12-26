@@ -6,6 +6,7 @@ import {
   privateNoStoreHeaders,
   withPrivateNoStore,
 } from "@/lib/api-response";
+import { SEGMENTS } from "@/db/constants";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
 import { resolveAvatarUrls } from "@/lib/presentation";
 import { sha256Hex } from "@/lib/crypto";
@@ -69,6 +70,7 @@ const feedUpdatesQuerySchema = z.object({
     .nonnegative("O parâmetro since não pode ser negativo.")
     .max(MAX_TIMESTAMP_MS, "Timestamp inválido."),
   topicSlug: topicSlugSchema.optional(),
+  segment: z.enum(SEGMENTS).optional(),
 });
 
 const claimInvitationBodySchema = z.object({
@@ -231,6 +233,7 @@ export async function handleFeedUpdatesGet(
         rawTopicSlug && rawTopicSlug.trim().length > 0
           ? rawTopicSlug
           : undefined,
+      segment: url.searchParams.get("segment") ?? undefined,
     });
 
     if (!parsed.success) {
@@ -248,7 +251,7 @@ export async function handleFeedUpdatesGet(
     const count = await countNewPostsSince(
       runtime.db,
       new Date(parsed.data.since),
-      parsed.data.topicSlug
+      parsed.data
     );
 
     return jsonNoStore({

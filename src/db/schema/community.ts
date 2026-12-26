@@ -15,6 +15,7 @@ import {
   MEDIA_PURPOSES,
   MEDIA_SOURCES,
   MEDIA_STATUSES,
+  SEGMENTS,
 } from "../constants";
 import { users } from "./auth";
 
@@ -44,6 +45,7 @@ export const posts = sqliteTable(
       .notNull()
       .references(() => topics.id, { onDelete: "restrict" }),
     body: text("body").notNull().default(""),
+    segment: text("segment", { enum: SEGMENTS }),
     // Opt-in do autor: sem isso, o texto nunca sai do Club.
     allowExternalShare: integer("allow_external_share", { mode: "boolean" })
       .notNull()
@@ -63,6 +65,13 @@ export const posts = sqliteTable(
     ),
     index("idx_posts_topic_feed").on(
       table.topicId,
+      table.deletedAt,
+      desc(table.pinnedAt),
+      desc(table.createdAt),
+      desc(table.id)
+    ),
+    index("idx_posts_segment_feed").on(
+      table.segment,
       table.deletedAt,
       desc(table.pinnedAt),
       desc(table.createdAt),

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Gabarito, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
 import { BRAND_DESCRIPTION, BRAND_NAME } from "@/components/brand";
@@ -26,6 +26,14 @@ export const metadata: Metadata = {
     template: `%s | ${BRAND_NAME}`,
   },
   description: BRAND_DESCRIPTION,
+};
+
+/** A barra do celular acompanha o fundo do tema (`--background`). */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#15121f" },
+  ],
 };
 
 export default async function RootLayout({

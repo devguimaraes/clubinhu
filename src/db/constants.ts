@@ -20,6 +20,38 @@ export const PROFILE_NICHE_LABELS: Record<ProfileNiche, string> = {
   outro: "Outro",
 };
 
+/**
+ * Mercado que o Member atende ou de que o Post trata. Comecamos com poucos:
+ * acrescentar um aqui basta, sem migration.
+ */
+export const SEGMENTS = [
+  "saude",
+  "beleza",
+  "gastronomia",
+  "moda",
+  "varejo",
+  "educacao",
+  "imoveis",
+  "tecnologia",
+] as const;
+export type Segment = (typeof SEGMENTS)[number];
+
+export const SEGMENT_LABELS: Record<Segment, string> = {
+  saude: "Saúde",
+  beleza: "Beleza",
+  gastronomia: "Gastronomia",
+  moda: "Moda",
+  varejo: "Varejo",
+  educacao: "Educação",
+  imoveis: "Imóveis",
+  tecnologia: "Tecnologia",
+};
+
+/** Le um segmento vindo do endereco; valor desconhecido vira `undefined`. */
+export function parseSegment(value: string | undefined): Segment | undefined {
+  return SEGMENTS.find((segment) => segment === value);
+}
+
 export interface InitialTopicDefinition {
   id: string;
   slug: string;

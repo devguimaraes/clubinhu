@@ -23,6 +23,8 @@ import {
   type ProfileNiche,
   PROJECT_TITLE_MAX,
   PROJECT_TOPIC_SLUG,
+  type Segment,
+  SEGMENTS,
   UPLOAD_LIMITS,
 } from "@/db/constants";
 import {
@@ -106,6 +108,7 @@ export const createPostInputSchema = z
       .max(5000, "A publicação pode ter no máximo 5.000 caracteres.")
       .default(""),
     mediaAssetIds: mediaAssetIdsSchema.default([]),
+    segment: z.enum(SEGMENTS).nullable().default(null),
     allowExternalShare: z.boolean().default(false),
     project: projectFieldsSchema.nullable().default(null),
   })
@@ -166,6 +169,7 @@ export type FeedSort = (typeof FEED_SORTS)[number];
 
 export const listFeedParamsSchema = z.object({
   topicSlug: z.string().trim().min(1).max(60).optional(),
+  segment: z.enum(SEGMENTS).optional(),
   sort: z.enum(FEED_SORTS).default("recent"),
   limit: z.number().int().min(1).max(50).default(20),
   cursor: z.string().trim().min(1).max(512).optional(),
@@ -222,6 +226,8 @@ export interface PostView {
     slug: string;
     name: string;
   };
+  /** Mercado de que o Post trata, quando o autor marcou. */
+  segment: Segment | null;
   /** Preenchido quando o Post e um Project. */
   project: ProjectFields | null;
   body: string;
@@ -350,6 +356,7 @@ export async function hydratePosts(
           topicId: topics.id,
           topicSlug: topics.slug,
           topicName: topics.name,
+          segment: posts.segment,
           body: posts.body,
           allowExternalShare: posts.allowExternalShare,
           pinnedAt: posts.pinnedAt,
@@ -515,6 +522,7 @@ export async function hydratePosts(
         slug: row.topicSlug,
         name: row.topicName,
       },
+      segment: row.segment,
       project: row.project,
       body: row.body,
       mentions: mentionsByPost.get(row.id) ?? [],
@@ -622,7 +630,8 @@ export async function createPost(
     );
   }
 
-  const { body, mediaAssetIds, allowExternalShare, project } = parsed.data;
+  const { body, mediaAssetIds, segment, allowExternalShare, project } =
+    parsed.data;
 
   const [topicRow] = await db
     .select({ id: topics.id })
@@ -657,6 +666,7 @@ export async function createPost(
       authorId: userId,
       topicId: topicRow.id,
       body,
+      segment,
       allowExternalShare,
       pinnedAt: null,
       editedAt: null,
@@ -1138,7 +1148,7 @@ export async function listFeedPosts(
     );
   }
 
-  const { topicSlug, sort, limit, cursor } = parsed.data;
+  const { topicSlug, segment, sort, limit, cursor } = parsed.data;
   const conditions = [isNull(posts.deletedAt), AUTHOR_NOT_SUSPENDED_SQL];
   let skipPinned = false;
   let pinnedAfter: SQL | undefined;
@@ -1154,6 +1164,10 @@ export async function listFeedPosts(
       return { items: [], nextCursor: null };
     }
     conditions.push(eq(posts.topicId, topicRow.id));
+  }
+
+  if (segment) {
+    conditions.push(eq(posts.segment, segment));
   }
 
   if (cursor) {
@@ -1258,7 +1272,7 @@ export async function listFeedPosts(
 export async function countNewPostsSince(
   db: Database,
   since: Date,
-  topicSlug?: string
+  { topicSlug, segment }: { topicSlug?: string; segment?: Segment } = {}
 ): Promise<number> {
   const conditions = [
     isNull(posts.deletedAt),
@@ -1276,6 +1290,10 @@ export async function countNewPostsSince(
       return 0;
     }
     conditions.push(eq(posts.topicId, topicRow.id));
+  }
+
+  if (segment) {
+    conditions.push(eq(posts.segment, segment));
   }
 
   // Separado por fixado ou nao para o indice do feed achar so os novos.

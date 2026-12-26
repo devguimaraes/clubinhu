@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ChevronDown } from "lucide-react";
 import Link from "@/components/link";
 import {
@@ -9,18 +9,23 @@ import {
   MemberCardBack,
   TiltCard,
 } from "@/components/brand";
-import { Conversations } from "@/components/landing/conversations";
+import { Cases } from "@/components/landing/cases";
+import { GamePanel } from "@/components/landing/game-panel";
 import { HeroLogo } from "@/components/landing/hero-logo";
+import { Inside } from "@/components/landing/inside";
 import { JobStrip } from "@/components/landing/job-strip";
-import { Learn } from "@/components/landing/learn";
-import { Play } from "@/components/landing/play";
+import { NextUp } from "@/components/landing/next-up";
 import { LANDING_TITLE, LANDING_WRAP } from "@/components/landing/styles";
 import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
 import { getRuntimeAccessMode, getRuntimeSiteOrigin } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
+import { hasWordGame } from "@/lib/word-game";
 
 export const dynamic = "force-dynamic";
+
+/** Continua o tomate do topo ate a barra do celular. */
+export const viewport: Viewport = { themeColor: "#db3a1e" };
 
 const TITLE = `${BRAND_NAME} | Comunidade de social media, creators e agências`;
 
@@ -50,7 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function faq(isInviteOnly: boolean) {
+function faq(isInviteOnly: boolean, hasGame: boolean) {
   return [
     {
       question: "Para quem é?",
@@ -70,7 +75,9 @@ function faq(isInviteOnly: boolean) {
     {
       question: "O que já funciona?",
       answer:
-        "As conversas, a Vitrine de projetos, os perfis, a busca, os avisos e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
+        hasGame
+          ? "As conversas, a Vitrine de projetos, os perfis, a busca por segmento, os avisos, a carteirinha e a Palavrinha. Os cases em grupo, as lives, a newsletter e as metas ainda vão estrear."
+          : "As conversas, a Vitrine de projetos, os perfis, a busca por segmento, os avisos e a carteirinha. Os cases em grupo, as lives, a newsletter, o jogo e as metas ainda vão estrear.",
     },
     {
       question: "Quem lê o que eu escrevo?",
@@ -91,9 +98,9 @@ function faq(isInviteOnly: boolean) {
 }
 
 const ANCHORS = [
-  { href: "#aprender", label: "Cases e lives" },
-  { href: "#conversas", label: "Conversas" },
-  { href: "#jogos", label: "Jogos e metas" },
+  { href: "#por-dentro", label: "Por dentro" },
+  { href: "#cases", label: "Cases" },
+  { href: "#em-breve", label: "Em breve" },
   { href: "#duvidas", label: "Dúvidas" },
 ] as const;
 
@@ -119,12 +126,13 @@ function JoinButton({
 }
 
 export default async function LandingPage() {
-  const [accessMode, origin] = await Promise.all([
+  const [accessMode, origin, hasGame] = await Promise.all([
     getRuntimeAccessMode(),
     getRuntimeSiteOrigin(),
+    hasWordGame(),
   ]);
   const isInviteOnly = accessMode === "invite_only";
-  const questions = faq(isInviteOnly);
+  const questions = faq(isInviteOnly, hasGame);
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -235,10 +243,10 @@ export default async function LandingPage() {
       </div>
 
       <main>
+        <Inside>{hasGame ? <GamePanel /> : null}</Inside>
         <JobStrip />
-        <Learn />
-        <Conversations />
-        <Play />
+        <Cases />
+        <NextUp />
 
         <section
           id="lista"

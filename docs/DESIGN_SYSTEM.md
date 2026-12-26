@@ -109,6 +109,7 @@ Duas regras valem para qualquer interação nova:
 | Compartilhar | Card animado de 6 s em 9:16; só o card escolhido se mexe | loop |
 | Salvar post | O marcador dá um pulo e preenche. Aviso "Salvo no seu perfil." | 450 ms |
 | Aviso novo | Com a aba aberta, o app confere a cada minuto e mostra "Você tem 1 aviso novo.". O sino balança e o contador pula | 4 s, sino 900 ms |
+| Mensagem nova | Mesma conferência do aviso, com "Bia mandou mensagem.". O envelope dá um pulo. Com os dois ao mesmo tempo, aparece um balão só | 4 s, envelope 450 ms |
 | Reagir na live | Olhos felizes ou apaixonados sobem ao lado do chat, para todo mundo na sala | 1,8 s |
 | Carteirinha no convite | Cai na tela e assenta torta | 750 ms |
 | Selo | Desce grande e bate na carteirinha | 450 ms |

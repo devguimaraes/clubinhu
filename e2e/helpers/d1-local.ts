@@ -223,6 +223,57 @@ export function seedLocalReply(params: {
   });
 }
 
+/** Resposta que chega enquanto a conversa esta aberta. */
+export function seedLocalMessage(params: {
+  from: string;
+  to: string;
+  body: string;
+}): void {
+  withLocalDb((db) => {
+    const idOf = (handle: string) =>
+      (
+        db.prepare(`SELECT user_id FROM profiles WHERE handle = ?`).get(handle) as
+          | { user_id: string }
+          | undefined
+      )?.user_id ?? "";
+    const author = idOf(params.from);
+    const [first, second] = [author, idOf(params.to)].sort();
+    const conversation = db
+      .prepare(
+        `UPDATE conversations SET revision = revision + 1 WHERE first_user_id = ? AND second_user_id = ? RETURNING id`
+      )
+      .get(first!, second!) as { id: string } | undefined;
+    if (!conversation) {
+      throw new Error("Could not find the conversation for E2E message");
+    }
+    db.prepare(
+      `INSERT INTO direct_messages (id, conversation_id, author_id, body, created_at)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(randomUUID(), conversation.id, author, params.body, Date.now());
+  });
+}
+
+/** Meta de outro membro e o convite dele para a dupla. */
+export function seedLocalGoalInvite(params: {
+  from: string;
+  to: string;
+  month: string;
+  body: string;
+}): void {
+  withLocalDb((db) => {
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO goals (id, user_id, month, body, visibility, created_at, updated_at)
+       SELECT ?, user_id, ?, ?, 'pair', ?, ? FROM profiles WHERE handle = ?`
+    ).run(randomUUID(), params.month, params.body, now, now, params.from);
+    db.prepare(
+      `INSERT INTO goal_pairs (id, month, inviter_id, invitee_id, created_at)
+       SELECT ?, ?, a.user_id, b.user_id, ? FROM profiles a, profiles b
+       WHERE a.handle = ? AND b.handle = ?`
+    ).run(randomUUID(), params.month, now, params.from, params.to);
+  });
+}
+
 /** Uma palavra que ja comecou nao sai pela tela, entao a limpeza e no banco. */
 export function clearLocalWords(): void {
   withLocalDb((db) => {

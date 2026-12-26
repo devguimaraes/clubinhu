@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, gt, isNull, sql } from "drizzle-orm";
 import {
   Flag,
   FolderKanban, Hourglass,
@@ -14,9 +14,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { invitations, reports, topics, users, waitlistEntries } from "@/db/schema";
+import { invitations, topics, users, waitlistEntries } from "@/db/schema";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
+import { countOpenReports } from "@/modules/moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function AdminOverviewPage() {
     [membersRow],
     [activeInvitesRow],
     [waitlistRow],
-    [openReportsRow],
+    openReports,
     [activeTopicsRow],
   ] = await Promise.all([
     runtime.db.select({ count: sql<number>`count(*)` }).from(users),
@@ -51,10 +52,7 @@ export default async function AdminOverviewPage() {
       .select({ count: sql<number>`count(*)` })
       .from(waitlistEntries)
       .where(isNull(waitlistEntries.invitedAt)),
-    runtime.db
-      .select({ count: sql<number>`count(*)` })
-      .from(reports)
-      .where(eq(reports.status, "open")),
+    countOpenReports(runtime.db),
     runtime.db
       .select({ count: sql<number>`count(*)` })
       .from(topics)
@@ -85,7 +83,7 @@ export default async function AdminOverviewPage() {
     },
     {
       title: "Denúncias abertas",
-      value: Number(openReportsRow?.count ?? 0),
+      value: openReports,
       description: "Aguardando análise da moderação",
       href: "/admin/denuncias",
       icon: Flag,

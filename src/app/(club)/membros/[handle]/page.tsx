@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Share2 } from "lucide-react";
+import { ExternalLink, Mail, Share2 } from "lucide-react";
 import {
   cardColorOf,
   CardStage,
@@ -226,6 +226,12 @@ export default async function MemberProfilePage({
             </div>
           </div>
           {about}
+          <Button size="lg" className="self-start" asChild>
+            <Link href={`/mensagens/${member.handle}`}>
+              <Mail aria-hidden="true" />
+              Mandar mensagem
+            </Link>
+          </Button>
         </>
       )}
 

@@ -3,9 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/app/(club)/actions";
-import { getActionErrorMessage } from "@/lib/presentation";
+import { asMember } from "@/lib/member-action";
 import { checkD1RateLimit } from "@/lib/rate-limit";
-import { getRuntimeContext, requireServerMember } from "@/lib/runtime";
 import {
   deleteLiveMessage,
   LIVE_REACTIONS,
@@ -30,32 +29,6 @@ const reactionSchema = z.object({
   reaction: z.enum(LIVE_REACTIONS),
   amount: z.number().int().min(1).max(10),
 });
-
-/** Valida, confere a sessao e devolve o erro ja escrito para a pessoa. */
-async function asMember<Schema extends z.ZodType>(
-  schema: Schema,
-  rawInput: unknown,
-  fallback: string,
-  run: (
-    input: z.output<Schema>,
-    context: {
-      runtime: Awaited<ReturnType<typeof getRuntimeContext>>;
-      user: Awaited<ReturnType<typeof requireServerMember>>["user"];
-    }
-  ) => Promise<ActionResult | void>
-): Promise<ActionResult> {
-  const parsed = schema.safeParse(rawInput);
-  if (!parsed.success) {
-    return { ok: false, error: fallback };
-  }
-  try {
-    const runtime = await getRuntimeContext();
-    const { user } = await requireServerMember({ runtime });
-    return (await run(parsed.data, { runtime, user })) ?? { ok: true };
-  } catch (error) {
-    return { ok: false, error: getActionErrorMessage(error, fallback) };
-  }
-}
 
 export async function setLiveReminderAction(
   rawInput: unknown

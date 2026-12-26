@@ -11,17 +11,22 @@ import {
 } from "@/db/schema";
 import {
   handleAccountExportGet,
+  handleConversationGet,
+  handleConversationSeenPost,
   handleFeedUpdatesGet,
   handleGifsSearchGet,
   handleInvitationClaimPost,
   handleLinkPreviewImageGet,
   handleMediaPresignPost,
+  handleNoticeCountGet,
 } from "@/lib/api-handlers";
 import { withPrivateNoStore } from "@/lib/api-response";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
 import { InMemoryMediaStorage } from "@/lib/seams/media-storage";
 import { LINK_PREVIEW_IMAGE_MAX_BYTES } from "@/modules/community";
 import type { SessionResolver } from "@/modules/identity";
+import { sendMessage } from "@/modules/messages";
+import { seedMember } from "@/test/seed";
 import { createTestD1, type TestD1Context } from "@/test/sqlite-d1";
 
 interface SeededSession {
@@ -425,6 +430,107 @@ describe("API Route Handlers", () => {
       });
       expect(response.status).toBe(404);
       expect(fetchImpl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/mensagens/[id]", () => {
+    const URL_BASE = "https://clubinhu.dev/api/mensagens/lia";
+    const request = (query = "", who: string | null = "leitor") =>
+      new Request(`${URL_BASE}${query}`, {
+        headers: who ? { "x-test-session": who } : {},
+      });
+
+    beforeEach(async () => {
+      for (const id of ["leitor", "lia", "outra"]) {
+        await seedMember(db, id);
+        sessionMap.set(id, { userId: id, sessionId: id, token: id });
+        await db.insert(sessions).values({
+          id,
+          userId: id,
+          token: id,
+          expiresAt: new Date(Date.now() + 60_000),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+      await sendMessage(db, "lia", "leitor", "Só para você");
+    });
+
+    it("refuses visitors and suspended users", async () => {
+      for (const [who, status] of [
+        [null, 401],
+        ["suspended", 403],
+      ] as const) {
+        const response = await handleConversationGet(
+          request("", who),
+          { auth, db },
+          "lia"
+        );
+        expect(response.status).toBe(status);
+        expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      }
+    });
+
+    it("sends the conversation once and 204 while it does not change", async () => {
+      const response = await handleConversationGet(request(), { auth, db }, "lia");
+      const room = (await response.json()) as {
+        revision: number;
+        messages: { body: string; isOwn: boolean }[];
+      };
+      expect(room.messages).toMatchObject([
+        { body: "Só para você", isOwn: false },
+      ]);
+      expect(JSON.stringify(room)).not.toContain("authorId");
+
+      const again = await handleConversationGet(
+        request(`?desde=${room.revision}`),
+        { auth, db },
+        "lia"
+      );
+      expect(again.status).toBe(204);
+    });
+
+    it("shows an outsider an empty conversation, never the one of the pair", async () => {
+      const response = await handleConversationGet(
+        request("", "outra"),
+        { auth, db },
+        "lia"
+      );
+      expect(await response.json()).toMatchObject({ messages: [], revision: 0 });
+    });
+
+    it("rejects bad parameters", async () => {
+      for (const query of ["?desde=-1", "?desde=abc", "?antes=abc&id=x"]) {
+        const response = await handleConversationGet(
+          request(query),
+          { auth, db },
+          "lia"
+        );
+        expect(response.status).toBe(400);
+      }
+    });
+
+    it("counts the message with the notices until it is read", async () => {
+      const unread = async () => {
+        const response = await handleNoticeCountGet(request(), { auth, db });
+        const payload = (await response.json()) as {
+          messages: { count: number; from: string | null };
+        };
+        return payload.messages;
+      };
+      expect(await unread()).toMatchObject({ count: 1, from: "lia" });
+
+      const seen = await handleConversationSeenPost(
+        new Request(URL_BASE, {
+          method: "POST",
+          headers: { "x-test-session": "leitor" },
+          body: JSON.stringify({ until: Date.now() }),
+        }),
+        { auth, db },
+        "lia"
+      );
+      expect(await seen.json()).toMatchObject({ count: 0 });
+      expect(await unread()).toMatchObject({ count: 0 });
     });
   });
 

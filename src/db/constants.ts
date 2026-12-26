@@ -174,6 +174,34 @@ export const UPLOAD_LIMITS: Record<MediaPurpose, UploadLimit> = {
 export const REPORT_TARGET_TYPES = ["post", "comment"] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
+export const MESSAGE_MAX = 2_000;
+
+export const GOAL_MAX = 120;
+export const CHECK_IN_MAX = 280;
+
+/** Quem le a meta: so a dupla, ou qualquer Member. */
+export const GOAL_VISIBILITIES = ["pair", "club"] as const;
+export type GoalVisibility = (typeof GOAL_VISIBILITIES)[number];
+
+export const GOAL_OUTCOMES = ["done", "partial", "missed"] as const;
+export type GoalOutcome = (typeof GOAL_OUTCOMES)[number];
+
+export const GOAL_OUTCOME_LABELS: Record<GoalOutcome, string> = {
+  done: "Cumprida",
+  partial: "Cumprida em parte",
+  missed: "Não cumprida",
+};
+
+/** So quem recebeu ou acompanha ve: a denuncia leva uma copia do texto. */
+export const PRIVATE_REPORT_TYPES = ["message", "goal"] as const;
+export type PrivateReportType = (typeof PRIVATE_REPORT_TYPES)[number];
+
+export const REPORTABLE_TYPES = [
+  ...REPORT_TARGET_TYPES,
+  ...PRIVATE_REPORT_TYPES,
+] as const;
+export type ReportableType = (typeof REPORTABLE_TYPES)[number];
+
 export const REPORT_REASON_CATEGORIES = [
   "spam",
   "harassment",

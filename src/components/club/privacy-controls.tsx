@@ -50,8 +50,9 @@ export function PrivacyControls() {
           <CardTitle className="text-base">Exportar seus dados</CardTitle>
           <CardDescription>
             Baixe uma cópia em formato JSON com seu perfil, publicações,
-            comentários, curtidas e metadados de mídia vinculados à sua conta
-            (sem chaves internas ou URLs assinadas).
+            comentários, curtidas, mensagens que você escreveu, metas e
+            metadados de mídia vinculados à sua conta (sem chaves internas ou
+            URLs assinadas).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -70,8 +71,10 @@ export function PrivacyControls() {
             Excluir conta definitivamente (LGPD)
           </CardTitle>
           <CardDescription>
-            Esta ação é permanente e remove seu perfil, publicações, sessões e
-            arquivos de mídia vinculados no armazenamento. Comentários com
+            Esta ação é permanente e remove seu perfil, publicações, conversas
+            por mensagem, metas, sessões e arquivos de mídia vinculados no
+            armazenamento. As conversas somem também para a outra pessoa.
+            Comentários com
             respostas de outros membros são anonimizados para preservar o
             contexto da conversa. Registros de acesso obrigatórios permanecem
             isolados pelo prazo legal de 6 meses antes do expurgo automático.

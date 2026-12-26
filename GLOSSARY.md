@@ -83,11 +83,35 @@ _Avoid_: Favorite, Bookmark, Pin
 _Avoid_: Tag, Marcação
 
 **Notice**:
-Aviso para um `Member` sobre resposta, `Mention`, curtida, `Vote`, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
+Aviso para um `Member` sobre resposta, `Mention`, curtida, `Vote`, `LiveSession`, `Goal` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
 _Avoid_: Notification, Alert, Inbox
 
+**Conversation**:
+Conversa particular entre dois `Member`s. Existe uma por dupla e nasce com a primeira `DirectMessage`. O `Admin` não a abre.
+_Avoid_: Chat, Thread, Inbox, Room
+
+**DirectMessage**:
+Mensagem de texto em uma `Conversation`. Só quem escreveu apaga, e ela some para os dois. Na tela, "mensagem".
+_Avoid_: DM, ChatMessage, Note
+
+**MemberBlock**:
+Escolha de um `Member` de não trocar mais `DirectMessage`s com outro. Vale nos dois sentidos, só quem bloqueou desfaz, e o outro lado não é avisado. Não esconde `Post`s nem `Comment`s.
+_Avoid_: Mute, Ban, Suspension
+
+**Goal**:
+Meta de um `Member` para um mês. Existe no máximo uma por mês, visível para a dupla ou para o clube todo, e termina como cumprida, cumprida em parte ou não cumprida. Na tela, "meta".
+_Avoid_: Task, Objective, Challenge, OKR
+
+**CheckIn**:
+Registro do que andou em uma `Goal` durante uma das quatro semanas do mês. Só a dupla lê o texto. Na tela, "registro da semana".
+_Avoid_: Update, Progress, Report, Log
+
+**GoalPair**:
+Dois `Member`s que acompanham a `Goal` um do outro em um mês. Nasce de um convite aceito e acaba quando um dos dois sai. Na tela, "dupla".
+_Avoid_: Partner, Buddy, Team, Match
+
 **Report**:
-Sinalização enviada por um `Member` sobre um `Post` ou `Comment` suspeito de violar as regras da comunidade, encaminhada para fila de análise do `Admin`.
+Sinalização enviada por um `Member` sobre um `Post`, `Comment`, `Goal` ou `DirectMessage` recebida suspeitos de violar as regras da comunidade, encaminhada para fila de análise do `Admin`. No caso da mensagem e da meta, a fila guarda uma cópia do texto denunciado.
 _Avoid_: Flag, Complaint, Ticket
 
 **LiveSession**:

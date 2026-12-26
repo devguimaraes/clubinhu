@@ -27,6 +27,7 @@ export default async function AdminReportsPage() {
     details: report.details,
     targetPreview: report.targetPreview,
     targetExists: report.targetExists,
+    targetAuthorHandle: report.targetAuthorHandle,
     createdAt: report.createdAt.toISOString(),
   }));
 

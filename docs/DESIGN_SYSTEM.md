@@ -84,11 +84,11 @@ As seções ficam em `src/components/landing/`:
 
 | Arquivo | O que vende | Quando mudar |
 | --- | --- | --- |
-| `inside.tsx` | A comunidade por dentro: conversas, Vitrine, pessoas, avisos e carteirinha | Ao lançar algo de uso diário |
+| `inside.tsx` | A comunidade por dentro: conversas, Vitrine, pessoas, avisos, carteirinha e metas em dupla | Ao lançar algo de uso diário |
 | `conversations.tsx` | A troca do dia a dia, com um exemplo por motivo | Ao trocar um exemplo |
 | `game-panel.tsx` | A Palavrinha, a única parte aberta sem conta. Só aparece com palavra no ar | Ao mudar a regra do jogo |
 | `cases.tsx` | Cases de marcas grandes para analisar em grupo | Ao trocar um case ou estrear o formato |
-| `next-up.tsx` | O que ainda vai estrear: lives, newsletter, horário aberto e metas em dupla | Ao estrear um deles, que então sobe para `inside.tsx` |
+| `next-up.tsx` | O que ainda vai estrear: lives, newsletter e horário aberto | Ao estrear um deles, que então sobe para `inside.tsx` |
 
 Os painéis de "por dentro" usam peças do app (voto, chips, avatar, carteirinha) com dados de exemplo. A linha abaixo do título diz uma vez se aquilo já funciona ou estreia em breve, sem etiqueta em cada painel. Ao estrear, mude essa linha e a resposta de "O que já funciona?" em `page.tsx`.
 
@@ -109,6 +109,7 @@ Duas regras valem para qualquer interação nova:
 | Compartilhar | Card animado de 6 s em 9:16; só o card escolhido se mexe | loop |
 | Salvar post | O marcador dá um pulo e preenche. Aviso "Salvo no seu perfil." | 450 ms |
 | Aviso novo | Com a aba aberta, o app confere a cada minuto e mostra "Você tem 1 aviso novo.". O sino balança e o contador pula | 4 s, sino 900 ms |
+| Mensagem nova | Mesma conferência do aviso, com "Bia mandou mensagem.". O envelope dá um pulo. Com os dois ao mesmo tempo, aparece um balão só | 4 s, envelope 450 ms |
 | Reagir na live | Olhos felizes ou apaixonados sobem ao lado do chat, para todo mundo na sala | 1,8 s |
 | Carteirinha no convite | Cai na tela e assenta torta | 750 ms |
 | Selo | Desce grande e bate na carteirinha | 450 ms |
@@ -150,6 +151,14 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 - O resultado de cada letra está nos olhos: abertos no lugar certo, de lado em outro lugar, fechados quando não tem. A cor (azul, coral, neutro) só reforça.
 - `LetterTile` desenha a letra com os olhos, na tela do jogo e na landing. O texto para leitor de tela sai de `describeGuess`.
 - Nunca use em exemplo, teste ou imagem uma palavra que possa entrar no jogo: o repositório é público.
+
+## Metas em dupla
+
+- `GoalWeeks` mostra uma bola por semana: cheia com o visto quando há registro, com contorno na semana atual e apagada nas outras. Semana perdida não ganha cor de erro. A landing usa a mesma peça.
+- As duas metas ficam no mesmo quadro, com a da pessoa em cima.
+- Só um botão cheio por vez: aceitar o convite, criar a meta ou registrar a semana. As três respostas do fim têm o mesmo peso, porque não cumprir também é resposta.
+- O lembrete nos avisos é do Prazo e aparece uma vez por semana, sem cobrar.
+- No celular, a entrada fica no Explorar, como a da Vitrine.
 
 ## Árvore de comentários
 
@@ -204,7 +213,7 @@ Curta, com humor seco e sem exclamação. A piada é com a situação, nunca com
 
 ### Na landing
 
-A frase central é "Feito para quem vive de social media". A página mostra primeiro o que existe na comunidade, depois os cases e, por último, o que ainda vai estrear (lives, newsletter, metas). O cuidado com quem escreve (leitura só para membros, liberação do autor, denúncia) é apoio: fica em uma linha das conversas e nas dúvidas, nunca no título.
+A frase central é "Feito para quem vive de social media". A página mostra primeiro o que existe na comunidade, depois os cases e, por último, o que ainda vai estrear (lives, newsletter, horário aberto). O cuidado com quem escreve (leitura só para membros, liberação do autor, denúncia) é apoio: fica em uma linha das conversas e nas dúvidas, nunca no título.
 
 - **Primeiro o que a pessoa ganha, depois como funciona.** Sim: "Troque com quem vive a mesma rotina". Não: "Feed com tópicos".
 - **Palavra do ofício**, a que se usa com o cliente: pacote, escopo, aprovação, orçamento, job. Quem é da área entende na primeira leitura.

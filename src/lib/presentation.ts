@@ -17,9 +17,11 @@ import {
   type PostView,
   type ProjectFields,
 } from "@/modules/community";
+import { GoalError } from "@/modules/goals";
 import { IdentityError, type PublicProfile } from "@/modules/identity";
 import { LiveError } from "@/modules/lives";
 import { getSignedMediaReadUrls, MediaError } from "@/modules/media";
+import { MessageError } from "@/modules/messages";
 import { ModerationError } from "@/modules/moderation";
 import { WordGameError } from "@/modules/word-game";
 
@@ -116,8 +118,10 @@ export function getActionErrorMessage(
   if (
     error instanceof IdentityError ||
     error instanceof CommunityError ||
+    error instanceof GoalError ||
     error instanceof LiveError ||
     error instanceof MediaError ||
+    error instanceof MessageError ||
     error instanceof ModerationError ||
     error instanceof RateLimitError ||
     error instanceof WordGameError

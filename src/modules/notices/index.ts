@@ -1,7 +1,15 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db";
-import type { LikeTargetType, LiveStatus } from "@/db/constants";
+import type { GoalOutcome, LikeTargetType, LiveStatus } from "@/db/constants";
+import { notSuspended } from "@/db/filters";
 import { profiles } from "@/db/schema";
+import {
+  closingReminderMs,
+  goalMonth,
+  goalWeek,
+  shiftMonth,
+  weekReminderMs,
+} from "@/lib/goal-month";
 
 const MAX_NOTICES = 40;
 const NAMES_PER_LIKE = 2;
@@ -57,8 +65,22 @@ export type Notice = NoticeBase &
         startsAt: Date;
         status: LiveStatus;
       }
+    | ({ kind: "goal"; actor: NoticeActor; month: string } & GoalEvent)
+    | {
+        kind: "goalReminder";
+        month: string;
+        /** O mes acabou e falta dizer como terminou. Senao, falta a semana. */
+        isClosing: boolean;
+        excerpt: string;
+      }
     | { kind: "welcome" }
   );
+
+/** O que a outra pessoa fez no convite ou na dupla. */
+type GoalEvent =
+  | { event: "invited" | "accepted" | "declined" | "left" }
+  | { event: "checkedIn"; excerpt: string }
+  | { event: "closed"; outcome: GoalOutcome };
 
 interface ReplyRow {
   id: string;
@@ -98,10 +120,32 @@ interface LikeRow {
   avatar: string | null;
 }
 
-const notSuspended = (column: string) =>
-  sql.raw(
-    `NOT EXISTS (SELECT 1 FROM suspensions s WHERE s.user_id = ${column} AND s.active = 1)`
-  );
+interface GoalPairRow {
+  id: string;
+  month: string;
+  by_me: number;
+  other_id: string;
+  created_at: number;
+  accepted_at: number | null;
+  ended_at: number | null;
+  ended_by_id: string | null;
+  name: string | null;
+  handle: string | null;
+  avatar: string | null;
+  outcome: GoalOutcome | null;
+  closed_at: number | null;
+  week: number | null;
+  note: string | null;
+  checked_at: number | null;
+}
+
+interface OpenGoalRow {
+  id: string;
+  month: string;
+  body: string;
+  created_at: number;
+  is_checked: number;
+}
 
 const actorOf = (
   id: string,
@@ -113,21 +157,89 @@ const actorOf = (
   avatarMediaId: row.avatar,
 });
 
+/** O que aconteceu com um convite ou uma dupla, do lado de quem recebe o aviso. */
+function goalEvents(
+  row: GoalPairRow,
+  currentMonth: string
+): { id: string; at: number; event: GoalEvent }[] {
+  const byMe = Number(row.by_me) === 1;
+  if (row.ended_at !== null) {
+    // Quem terminou ja sabe.
+    if (row.ended_by_id !== row.other_id) {
+      return [];
+    }
+    if (row.accepted_at !== null) {
+      return [{ id: "left", at: row.ended_at, event: { event: "left" } }];
+    }
+    return byMe
+      ? [{ id: "declined", at: row.ended_at, event: { event: "declined" } }]
+      : [];
+  }
+  if (row.accepted_at === null) {
+    return byMe || row.month < currentMonth
+      ? []
+      : [{ id: "invited", at: row.created_at, event: { event: "invited" } }];
+  }
+  return [
+    ...(byMe
+      ? [
+          {
+            id: "accepted",
+            at: row.accepted_at,
+            event: { event: "accepted" as const },
+          },
+        ]
+      : []),
+    ...(row.checked_at !== null && row.note !== null
+      ? [
+          {
+            id: `week-${row.week}`,
+            at: row.checked_at,
+            event: { event: "checkedIn" as const, excerpt: row.note },
+          },
+        ]
+      : []),
+    ...(row.closed_at !== null && row.outcome !== null
+      ? [
+          {
+            id: "closed",
+            at: row.closed_at,
+            event: { event: "closed" as const, outcome: row.outcome },
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Quando a semana, ou o fim do mes, passa a pedir uma resposta. */
+function goalReminderMs(row: OpenGoalRow, now: Date): number | null {
+  const isCurrent = row.month === goalMonth(now);
+  const at = isCurrent
+    ? weekReminderMs(row.month, goalWeek(now))
+    : closingReminderMs(row.month);
+  const isDue = at <= now.getTime() && Number(row.created_at) < at;
+  return isDue && !(isCurrent && Number(row.is_checked) === 1) ? at : null;
+}
+
 /**
  * Os avisos nao tem tabela propria: saem do que ja existe (comentarios,
- * mencoes, curtidas e lives). Assim, apagou o comentario, o aviso some junto.
+ * mencoes, curtidas, metas e lives). Assim, apagou o comentario, o aviso some
+ * junto.
  */
 export async function listNotices(
   db: Database,
-  userId: string
+  userId: string,
+  now: Date = new Date()
 ): Promise<Notice[]> {
+  const currentMonth = goalMonth(now);
+  const lastMonth = shiftMonth(currentMonth, -1);
   const [profile] = await db
     .select({ seenAt: profiles.noticesSeenAt, createdAt: profiles.createdAt })
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .limit(1);
 
-  const [replies, mentions, likes, lives] = await Promise.all([
+  const [replies, mentions, likes, lives, pairs, openGoals] = await Promise.all([
     db.all<ReplyRow>(sql`
       SELECT r.*, pr.display_name AS name, pr.handle AS handle, pr.avatar_media_id AS avatar
       FROM (
@@ -211,6 +323,33 @@ export async function listNotices(
       ORDER BY at DESC
       LIMIT 5
     `),
+    db.all<GoalPairRow>(sql`
+      SELECT r.*, p.display_name AS name, p.handle, p.avatar_media_id AS avatar,
+        g.outcome, g.closed_at,
+        c.week, c.note, c.created_at AS checked_at
+      FROM (
+        SELECT id, month, 1 AS by_me, invitee_id AS other_id,
+          created_at, accepted_at, ended_at, ended_by_id
+        FROM goal_pairs WHERE inviter_id = ${userId} AND month >= ${lastMonth}
+        UNION ALL
+        SELECT id, month, 0, inviter_id, created_at, accepted_at, ended_at, ended_by_id
+        FROM goal_pairs WHERE invitee_id = ${userId} AND month >= ${lastMonth}
+      ) r
+      JOIN profiles p ON p.user_id = r.other_id
+      LEFT JOIN goals g ON g.user_id = r.other_id AND g.month = r.month
+      LEFT JOIN goal_check_ins c ON c.goal_id = g.id
+        AND c.week = (SELECT max(week) FROM goal_check_ins WHERE goal_id = g.id)
+      WHERE ${notSuspended("r.other_id")}
+    `),
+    db.all<OpenGoalRow>(sql`
+      SELECT g.id, g.month, g.body, g.created_at, EXISTS (
+        SELECT 1 FROM goal_check_ins c
+        WHERE c.goal_id = g.id AND c.week = ${goalWeek(now)}
+      ) AS is_checked
+      FROM goals g
+      WHERE g.user_id = ${userId} AND g.month IN (${lastMonth}, ${currentMonth})
+        AND g.outcome IS NULL
+    `),
   ]);
 
   const seenMs = profile?.seenAt?.getTime() ?? 0;
@@ -269,6 +408,29 @@ export async function listNotices(
       startsAt: new Date(Number(row.starts_at)),
       status: row.status,
     })),
+    ...pairs.flatMap((row) =>
+      goalEvents(row, currentMonth).map(({ id, at, event }) => ({
+        ...base(`goal:${row.id}:${id}`, Number(at)),
+        kind: "goal" as const,
+        actor: actorOf(row.other_id, row),
+        month: row.month,
+        ...event,
+      }))
+    ),
+    ...openGoals.flatMap((row) => {
+      const at = goalReminderMs(row, now);
+      return at === null
+        ? []
+        : [
+            {
+              ...base(`goal-reminder:${row.id}:${at}`, at),
+              kind: "goalReminder" as const,
+              month: row.month,
+              isClosing: row.month !== currentMonth,
+              excerpt: row.body,
+            },
+          ];
+    }),
     ...(profile
       ? [
           {
@@ -286,9 +448,10 @@ export async function listNotices(
 
 export async function countNewNotices(
   db: Database,
-  userId: string
+  userId: string,
+  now: Date = new Date()
 ): Promise<number> {
-  return (await listNotices(db, userId)).filter((notice) => notice.isNew)
+  return (await listNotices(db, userId, now)).filter((notice) => notice.isNew)
     .length;
 }
 

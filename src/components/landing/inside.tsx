@@ -5,6 +5,7 @@ import { Play } from "lucide-react";
 import { EyesAvatar } from "@/components/brand";
 import { BURST_MS, LikeButton, type LikeState } from "@/components/club/like-button";
 import { chipClasses } from "@/components/club/segment-picker";
+import { GoalWeeks } from "@/components/goals/goal-weeks";
 import {
   PROFILE_NICHE_LABELS,
   type ProfileNiche,
@@ -227,6 +228,11 @@ const NOTICES = [
   },
 ] as const;
 
+const GOALS = [
+  { seed: "ritanunes", name: "Rita", goal: "Fechar dois clientes", weeks: [1, 2, 3] },
+  { seed: "caioandrade", name: "Caio", goal: "Atualizar o portfólio", weeks: [1, 2] },
+] as const;
+
 /** O que ja funciona no clube, com pecas iguais as do app. */
 export function Inside({ children }: { children?: ReactNode }) {
   return (
@@ -291,6 +297,34 @@ export function Inside({ children }: { children?: ReactNode }) {
           className="bg-brand-yellow [&>div:last-child]:pb-0"
         >
           <Visual name="cards" className="h-76" />
+        </Panel>
+
+        <Panel
+          title="Metas em dupla"
+          text="Você escolhe a meta do mês, e outro membro acompanha até o fim."
+          className="lg:col-span-3"
+        >
+          <ul className="light grid gap-3 sm:gap-5 lg:grid-cols-2">
+            {GOALS.map((item) => (
+              <li
+                key={item.seed}
+                className="scroll-drop flex items-center gap-4 rounded-3xl bg-white p-4 sm:p-5"
+              >
+                <span className="size-14 shrink-0">
+                  <EyesAvatar seed={item.seed} />
+                </span>
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <p className="leading-snug">
+                    {item.name}
+                    <strong className="block font-heading text-xl leading-tight">
+                      {item.goal}
+                    </strong>
+                  </p>
+                  <GoalWeeks firstWeek={1} registered={item.weeks} />
+                </div>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
       {children}

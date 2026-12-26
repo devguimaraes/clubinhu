@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-response";
 import { SEGMENTS } from "@/db/constants";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
+import { toClientMessages } from "@/lib/message-view";
 import { resolveAvatarUrls } from "@/lib/presentation";
 import { sha256Hex } from "@/lib/crypto";
 import { createD1RateLimiter, enforceUsageLimit } from "@/lib/rate-limit";
@@ -32,6 +33,13 @@ import {
   presignUploadInputSchema,
   searchGiphyGifs,
 } from "@/modules/media";
+import {
+  getRoom,
+  getRoomSince,
+  getUnreadMessages,
+  listOlderMessages,
+  markConversationSeen,
+} from "@/modules/messages";
 import { countNewNotices, markNoticesSeen } from "@/modules/notices";
 
 const MAX_TIMESTAMP_MS = 8_640_000_000_000_000;
@@ -59,7 +67,7 @@ const gifSearchQuerySchema = z.object({
 
 const memberSuggestionsQuerySchema = z.string().trim().min(1).max(30);
 
-const noticesSeenSchema = z.object({
+const seenUntilSchema = z.object({
   until: z.number().int().positive().max(MAX_TIMESTAMP_MS),
 });
 
@@ -303,6 +311,7 @@ export async function handleMemberSuggestionsGet(
   }
 }
 
+/** Avisos e mensagens numa chamada so: ela se repete com a tela aberta. */
 export async function handleNoticeCountGet(
   request: Request,
   runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver }
@@ -313,7 +322,11 @@ export async function handleNoticeCountGet(
       db: runtime.db,
       headers: request.headers,
     });
-    return jsonNoStore({ count: await countNewNotices(runtime.db, user.id) });
+    const [count, messages] = await Promise.all([
+      countNewNotices(runtime.db, user.id),
+      getUnreadMessages(runtime.db, user.id),
+    ]);
+    return jsonNoStore({ count, messages });
   } catch (error) {
     return handleApiError(error);
   }
@@ -335,7 +348,7 @@ export async function handleNoticesSeenPost(
       headers: request.headers,
     });
     const body: unknown = await request.json().catch(() => null);
-    const parsed = noticesSeenSchema.safeParse(body);
+    const parsed = seenUntilSchema.safeParse(body);
     if (!parsed.success) {
       return jsonNoStore(
         { error: "INVALID_INPUT", message: "Dados inválidos." },
@@ -381,6 +394,94 @@ export async function handleLiveRoomGet(
       heartCount: live.heartCount,
       messages,
     });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+const conversationQuerySchema = z.object({
+  desde: z.coerce.number().int().min(0).optional(),
+  antes: z.coerce.number().int().min(0).max(MAX_TIMESTAMP_MS).optional(),
+  id: z.string().min(1).max(64).optional(),
+});
+
+/**
+ * Sem parametro, o fim da conversa. Com `desde`, 204 se nada mudou. Com `antes`
+ * e `id`, a pagina anterior a essa mensagem.
+ */
+export async function handleConversationGet(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver },
+  otherId: string
+): Promise<Response> {
+  try {
+    const { user } = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    const parsed = conversationQuerySchema.safeParse(
+      Object.fromEntries(new URL(request.url).searchParams)
+    );
+    if (!parsed.success) {
+      return jsonNoStore(
+        { error: "INVALID_INPUT", message: "Dados inválidos." },
+        { status: 400 }
+      );
+    }
+    const { desde, antes, id } = parsed.data;
+    if (antes !== undefined && id) {
+      const older = await listOlderMessages(runtime.db, user.id, otherId, {
+        at: new Date(antes),
+        id,
+      });
+      return jsonNoStore({
+        ...older,
+        messages: toClientMessages(older.messages, user.id),
+      });
+    }
+    const room =
+      desde === undefined
+        ? await getRoom(runtime.db, user.id, otherId)
+        : await getRoomSince(runtime.db, user.id, otherId, desde);
+    return room
+      ? jsonNoStore({
+          ...room,
+          messages: toClientMessages(room.messages, user.id),
+        })
+      : withPrivateNoStore(new Response(null, { status: 204 }));
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** Marca como lida e devolve o que ainda falta ler nas outras conversas. */
+export async function handleConversationSeenPost(
+  request: Request,
+  runtime: Pick<RuntimeContext, "db"> & { auth: SessionResolver },
+  otherId: string
+): Promise<Response> {
+  try {
+    const { user } = await requireMember({
+      auth: runtime.auth,
+      db: runtime.db,
+      headers: request.headers,
+    });
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = seenUntilSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonNoStore(
+        { error: "INVALID_INPUT", message: "Dados inválidos." },
+        { status: 400 }
+      );
+    }
+    await markConversationSeen(
+      runtime.db,
+      user.id,
+      otherId,
+      new Date(Math.min(parsed.data.until, Date.now()))
+    );
+    return jsonNoStore(await getUnreadMessages(runtime.db, user.id));
   } catch (error) {
     return handleApiError(error);
   }

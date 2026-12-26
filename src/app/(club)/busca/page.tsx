@@ -5,6 +5,7 @@ import {
   type LucideIcon,
   Search,
   SpellCheck,
+  Target,
   X,
 } from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
@@ -209,7 +210,7 @@ export default async function ExplorePage({
         </form>
       </div>
 
-      {/* No desktop as duas ja estao no menu ao lado. */}
+      {/* No desktop ja estao no menu ao lado. */}
       {!query && !onlyPeople ? (
         <div className="space-y-2.5 md:hidden">
           <Doorway
@@ -228,6 +229,13 @@ export default async function ExplorePage({
               className="bg-brand-blue text-brand-ink"
             />
           ) : null}
+          <Doorway
+            href="/metas"
+            icon={Target}
+            title="Metas"
+            text="Escolha a sua do mês e faça dupla."
+            className="bg-brand-yellow text-brand-ink"
+          />
         </div>
       ) : null}
 

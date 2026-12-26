@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, ne, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import {
@@ -7,6 +17,7 @@ import {
   type Segment,
   SEGMENTS,
 } from "@/db/constants";
+import { notSuspended } from "@/db/filters";
 import { mediaAssets, profiles, suspensions, users } from "@/db/schema";
 import { IdentityError } from "./errors";
 
@@ -518,4 +529,21 @@ export async function searchDirectory(
     )
     .limit(limit)
     .offset(offset);
+}
+
+/** Quais destas pessoas estao no clube agora: com carteirinha e sem suspensao. */
+export async function findActiveMembers(
+  db: Database,
+  userIds: readonly string[]
+): Promise<Set<string>> {
+  const rows = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .where(
+      and(
+        inArray(profiles.userId, [...userIds]),
+        notSuspended("profiles.user_id")
+      )
+    );
+  return new Set(rows.map((row) => row.userId));
 }

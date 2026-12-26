@@ -7,10 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  ReportReasonCategory,
-  ReportTargetType,
-} from "@/db/constants";
+import type { ReportableType, ReportReasonCategory } from "@/db/constants";
 
 const REASON_LABELS: readonly { value: ReportReasonCategory; label: string }[] = [
   { value: "spam", label: "Spam ou autopromoção excessiva" },
@@ -20,8 +17,21 @@ const REASON_LABELS: readonly { value: ReportReasonCategory; label: string }[] =
   { value: "other", label: "Outro motivo" },
 ];
 
+const TARGET_LABELS: Record<ReportableType, string> = {
+  post: "publicação",
+  comment: "comentário",
+  message: "mensagem",
+  goal: "meta",
+};
+
+/** O que a moderacao passa a ler, quando o texto nao e aberto ao clube. */
+const PRIVACY_NOTES: Partial<Record<ReportableType, string>> = {
+  message: "A moderação lê só esta mensagem.",
+  goal: "A moderação lê a meta e os registros que você vê.",
+};
+
 export interface ReportInlineProps {
-  targetType: ReportTargetType;
+  targetType: ReportableType;
   targetId: string;
   onClose: () => void;
 }
@@ -68,8 +78,10 @@ export function ReportInline({
     return (
       <Alert variant="muted" className="mt-3">
         <CheckCircle2 aria-hidden="true" />
-        <AlertDescription className="flex w-full items-center justify-between gap-2">
-          <span>Denúncia enviada para análise da moderação.</span>
+        <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="min-w-40 flex-1">
+            Denúncia enviada para análise da moderação.
+          </span>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Fechar
           </Button>
@@ -86,9 +98,7 @@ export function ReportInline({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <Flag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-          <span>
-            Denunciar {targetType === "post" ? "publicação" : "comentário"}
-          </span>
+          <span>Denunciar {TARGET_LABELS[targetType]}</span>
         </div>
         <Button
           type="button"
@@ -101,6 +111,10 @@ export function ReportInline({
           <X className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
+
+      {PRIVACY_NOTES[targetType] ? (
+        <p className="text-sm">{PRIVACY_NOTES[targetType]}</p>
+      ) : null}
 
       {errorMessage ? (
         <Alert variant="destructive">

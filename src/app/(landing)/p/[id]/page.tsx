@@ -30,8 +30,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Página não encontrada", robots: { index: false } };
   }
   const title = post.shared
-    ? `${post.shared.authorName} no Grupinho`
-    : `Conversa em ${post.topicName}`;
+    ? post.shared.projectTitle
+      ? `${post.shared.projectTitle}, de ${post.shared.authorName}`
+      : `${post.shared.authorName} no Grupinho`
+    : post.isProject
+      ? "Projeto na Vitrine"
+      : `Conversa em ${post.topicName}`;
   const description = post.shared
     ? shareQuote(post.shared.body)
     : "A conversa completa é só para membros.";
@@ -75,7 +79,8 @@ export default async function PublicPostPage({ params }: Props) {
   if (member) {
     redirect(`/posts/${id}`);
   }
-  const { shared, topicName, commentCount } = post;
+  const { shared, commentCount } = post;
+  const place = post.isProject ? "na Vitrine" : `em ${post.topicName}`;
 
   return (
     <div className="min-h-dvh bg-brand-sky text-brand-ink">
@@ -106,22 +111,32 @@ export default async function PublicPostPage({ params }: Props) {
                   <strong className="block truncate text-base">
                     {shared.authorName}
                   </strong>
-                  {shared.authorNiche
-                    ? `${PROFILE_NICHE_LABELS[shared.authorNiche]}, em `
-                    : "Em "}
-                  {topicName}
+                  <span className="block first-letter:uppercase">
+                    {shared.authorNiche
+                      ? `${PROFILE_NICHE_LABELS[shared.authorNiche]}, `
+                      : null}
+                    {place}
+                  </span>
                 </p>
               </div>
-              <h1 className="sr-only">
-                Post de {shared.authorName} em {topicName}
-              </h1>
+              {shared.projectTitle ? (
+                <h1 className="mt-4 text-3xl leading-tight font-extrabold wrap-anywhere">
+                  {shared.projectTitle}
+                </h1>
+              ) : (
+                <h1 className="sr-only">
+                  Post de {shared.authorName} {place}
+                </h1>
+              )}
               <p className="mt-4 text-xl leading-snug font-medium break-words whitespace-pre-wrap">
                 {shared.body}
               </p>
             </article>
           ) : (
             <h1 className="rounded-3xl bg-white p-6 text-3xl leading-tight font-extrabold text-balance">
-              Tem conversa boa em {topicName}.
+              {post.isProject
+                ? "Tem projeto novo na Vitrine."
+                : `Tem conversa boa ${place}.`}
             </h1>
           )}
 

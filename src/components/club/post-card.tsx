@@ -34,16 +34,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import { softScroll } from "@/lib/motion";
 import type { ClientPostView } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 import { useJustPublished } from "./compose-provider";
 import { ConfirmDialog } from "./confirm-dialog";
-import { LikeButton, pillClasses } from "./like-button";
+import { LikeButton, pillClasses, VoteCount } from "./like-button";
 import { MemberAvatar } from "./member-avatar";
 import { MentionText } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
+import { ProjectForm } from "./project-form";
 import { RelativeTime } from "./relative-time";
 import { ReportInline } from "./report-inline";
 import { useToast } from "./toast";
@@ -113,6 +115,9 @@ export function PostCard({
   const savePendingRef = useRef(false);
 
   const isOwn = post.authorId === viewerUserId;
+  const { project } = post;
+  // No proprio projeto nao se vota.
+  const canLike = !(project && isOwn);
   // Estavel entre renders: a folha recalcula os cards quando ele muda.
   const shareSubject = useMemo(
     () => ({ kind: "post" as const, post, isOwn }),
@@ -121,6 +126,7 @@ export function PostCard({
   const canDelete = isOwn || viewerIsAdmin;
   const authorLabel = post.author.displayName ?? "Membro";
   const postHref = `/posts/${post.id}`;
+  const projectHref = getSafeHref(project?.url);
   const safePreviewHref = getSafeHref(post.linkPreview?.url);
   const safePreviewImage = getSafeHref(post.linkPreview?.imageUrl);
   const errorMessage = actionError ?? like.errorMessage;
@@ -164,9 +170,9 @@ export function PostCard({
       "Não foi possível apagar."
     );
     if (deleted) {
-      showToast("Post apagado.", "idle");
+      showToast(project ? "Projeto apagado." : "Post apagado.", "idle");
       if (isDetailView) {
-        router.push("/feed");
+        router.push(project ? "/vitrine" : "/feed");
       } else {
         router.refresh();
       }
@@ -221,6 +227,9 @@ export function PostCard({
 
   // Dois toques na imagem so curtem, nunca descurtem.
   function handleMediaTap() {
+    if (!canLike) {
+      return;
+    }
     const now = Date.now();
     if (now - lastTapRef.current > DOUBLE_TAP_MS) {
       lastTapRef.current = now;
@@ -273,14 +282,24 @@ export function PostCard({
               {post.author.niche ? (
                 <>{PROFILE_NICHE_LABELS[post.author.niche]} · </>
               ) : null}
-              <RelativeTime iso={post.createdAt} />
-              {post.editedAt ? " · editado" : null} em{" "}
+              <RelativeTime iso={post.createdAt} />{" "}
+              {project ? "na" : "em"}{" "}
               <Link
-                href={`/feed?topico=${encodeURIComponent(post.topic.slug)}`}
+                href={
+                  project
+                    ? "/vitrine"
+                    : `/feed?topico=${encodeURIComponent(post.topic.slug)}`
+                }
                 className="rounded-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
               >
-                {post.topic.name}
+                {project ? "Vitrine" : post.topic.name}
               </Link>
+              {post.editedAt ? (
+                <>
+                  {" "}
+                  <span className="whitespace-nowrap">· editado</span>
+                </>
+              ) : null}
             </p>
           </div>
 
@@ -350,7 +369,30 @@ export function PostCard({
           </Alert>
         ) : null}
 
-        {isEditing ? (
+        {project ? (
+          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            {isDetailView ? (
+              <h1 className="text-3xl leading-tight font-extrabold wrap-anywhere">
+                {project.title}
+              </h1>
+            ) : (
+              <Link
+                href={postHref}
+                className="rounded-sm font-heading text-xl leading-tight font-extrabold wrap-anywhere outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                {project.title}
+                <LinkPending />
+              </Link>
+            )}
+            {project.inProgress ? (
+              <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground">
+                Em andamento
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {isEditing && !project ? (
           <form onSubmit={handleSaveEdit} className="mt-2 space-y-2">
             <MentionTextarea
               aria-label="Editar post"
@@ -390,14 +432,22 @@ export function PostCard({
               >
                 <LinkPending />
               </Link>
-              <p className="pointer-events-none relative leading-normal break-words whitespace-pre-wrap">
+              <p
+                className={cn(
+                  "pointer-events-none relative leading-normal break-words whitespace-pre-wrap",
+                  project && "line-clamp-4"
+                )}
+              >
                 <MentionText text={post.body} mentions={post.mentions} />
               </p>
             </div>
           ) : (
             <Link
               href={postHref}
-              className="mt-1.5 block rounded-sm leading-normal break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              className={cn(
+                "mt-1.5 block rounded-sm leading-normal break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+                project && "line-clamp-4"
+              )}
             >
               {post.body}
               <LinkPending />
@@ -410,7 +460,9 @@ export function PostCard({
             onClick={handleMediaTap}
             className={cn(
               "relative mt-2.5 grid touch-manipulation gap-2 select-none",
-              post.media.length > 1 && "grid-cols-2"
+              post.media.length > 1 && "grid-cols-2",
+              // Com tres, a primeira ocupa a linha e nao sobra buraco.
+              post.media.length === 3 && "[&>img:first-child]:col-span-2"
             )}
           >
             {post.media.map((item) => (
@@ -473,8 +525,30 @@ export function PostCard({
           </a>
         ) : null}
 
+        {projectHref && !safePreviewHref ? (
+          <a
+            href={projectHref}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            {new URL(projectHref).hostname.replace(/^www\./, "")}
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        ) : null}
+
         <div className="mt-2.5 flex items-center gap-1.5">
-          <LikeButton like={like} targetLabel={`post de ${authorLabel}`} />
+          {canLike ? (
+            <LikeButton
+              like={like}
+              targetLabel={project?.title ?? `post de ${authorLabel}`}
+              vote={project ? "icon" : undefined}
+            />
+          ) : (
+            <span className="pr-2">
+              <VoteCount count={like.count} iconOnly />
+            </span>
+          )}
           <Link
             href={isDetailView ? "#comentarios" : `${postHref}#comentarios`}
             aria-label={`${post.commentCount} ${post.commentCount === 1 ? "comentário" : "comentários"}`}
@@ -520,11 +594,36 @@ export function PostCard({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        description="O post some junto com os comentários. Não dá para desfazer."
-        confirmLabel="Apagar post"
+        description={
+          project
+            ? "O projeto some junto com os votos e comentários. Não dá para desfazer."
+            : "O post some junto com os comentários. Não dá para desfazer."
+        }
+        confirmLabel={project ? "Apagar projeto" : "Apagar post"}
         onConfirm={() => void handleDelete()}
         returnFocusRef={menuTriggerRef}
       />
+      {project ? (
+        <Sheet open={isEditing} onOpenChange={setIsEditing}>
+          <SheetContent
+            title="Editar projeto"
+            className="sm:max-w-xl"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              menuTriggerRef.current?.focus();
+            }}
+          >
+            <ProjectForm
+              post={post}
+              onSaved={() => {
+                setIsEditing(false);
+                showToast("Projeto salvo.");
+                router.refresh();
+              }}
+            />
+          </SheetContent>
+        </Sheet>
+      ) : null}
     </article>
   );
 }

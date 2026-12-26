@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { Search, X } from "lucide-react";
+import { GalleryVerticalEnd, Search, X } from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
 import { MemberRow } from "@/components/club/member-row";
 import { PostCard } from "@/components/club/post-card";
@@ -9,6 +9,7 @@ import {
   topicHref,
   topicTint,
 } from "@/components/club/topic-icon";
+import { LinkPending } from "@/components/link-pending";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -151,6 +152,21 @@ export default async function ExplorePage({
           ) : null}
         </form>
       </div>
+
+      {/* No desktop a Vitrine ja esta no menu ao lado. */}
+      {!query && !onlyPeople ? (
+        <Link
+          href="/vitrine"
+          className="flex items-center gap-4 rounded-2xl bg-brand-ink p-4 text-white outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none md:hidden"
+        >
+          <GalleryVerticalEnd className="size-7 shrink-0" aria-hidden="true" />
+          <span className="leading-snug">
+            <span className="block text-lg font-extrabold">Vitrine</span>
+            Vote nos projetos dos membros.
+          </span>
+          <LinkPending />
+        </Link>
+      ) : null}
 
       {topics.length > 0 ? (
         <section aria-labelledby="explore-topics" className="space-y-3">

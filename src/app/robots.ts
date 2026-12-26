@@ -22,6 +22,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         "/membros",
         "/onboarding",
         "/posts/",
+        "/vitrine",
       ],
     },
     sitemap: `${origin}/sitemap.xml`,

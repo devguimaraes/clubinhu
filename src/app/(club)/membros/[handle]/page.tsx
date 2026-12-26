@@ -15,6 +15,7 @@ import { MemberAvatar } from "@/components/club/member-avatar";
 import { PageTitle } from "@/components/club/page-title";
 import { PostCard } from "@/components/club/post-card";
 import { ProfileSettings } from "@/components/club/profile-settings";
+import { ProjectGrid } from "@/components/club/project-card";
 import { UnderlineTabs } from "@/components/club/underline-tabs";
 import { ShareButton } from "@/components/share/share-button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -35,7 +36,12 @@ import {
 } from "@/lib/search-params";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
-import { listPostsByAuthor, listSavedPosts } from "@/modules/community";
+import {
+  hasProjects,
+  listPostsByAuthor,
+  listProjects,
+  listSavedPosts,
+} from "@/modules/community";
 import { getProfileByHandle } from "@/modules/identity";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +52,7 @@ export const metadata: Metadata = {
 
 const POSTS_PER_PAGE = 20;
 const SAVED_TAB = "salvos";
+const PROJECTS_TAB = "projetos";
 
 export default async function MemberProfilePage({
   params,
@@ -70,18 +77,26 @@ export default async function MemberProfilePage({
   }
 
   const isOwn = user.id === profile.userId;
-  const showSaved = isOwn && readParam(query.aba) === SAVED_TAB;
+  const tab = readParam(query.aba);
+  const showSaved = isOwn && tab === SAVED_TAB;
+  const showProjects = tab === PROJECTS_TAB;
   const page = readPage(query.pagina);
   const paging = {
     limit: POSTS_PER_PAGE,
     offset: (page - 1) * POSTS_PER_PAGE,
   };
 
-  const [[member], list] = await Promise.all([
+  const [[member], withProjects, list] = await Promise.all([
     serializeProfilesForClient(runtime, [profile]),
+    hasProjects(runtime.db, profile.userId),
     showSaved
       ? listSavedPosts(runtime.db, user.id, paging)
-      : listPostsByAuthor(runtime.db, profile.userId, user.id, paging),
+      : showProjects
+        ? listProjects(runtime.db, user.id, {
+            ...paging,
+            authorId: profile.userId,
+          })
+        : listPostsByAuthor(runtime.db, profile.userId, user.id, paging),
   ]);
   if (!member) {
     notFound();
@@ -99,7 +114,7 @@ export default async function MemberProfilePage({
     isSafeHttpUrl(entry.url)
   );
   const nextParams = new URLSearchParams({
-    ...(showSaved ? { aba: SAVED_TAB } : {}),
+    ...(showSaved || showProjects ? { aba: tab } : {}),
     pagina: String(page + 1),
   });
 
@@ -204,30 +219,57 @@ export default async function MemberProfilePage({
       )}
 
       <div className="flex flex-1 flex-col">
-        {isOwn ? (
+        {isOwn || withProjects ? (
           <UnderlineTabs
-            label="Seus posts"
+            label={isOwn ? "Suas publicações" : "Publicações"}
             tabs={[
-              { href: baseHref, label: "Posts", active: !showSaved },
               {
-                href: `${baseHref}?aba=${SAVED_TAB}`,
-                label: "Salvos",
-                active: showSaved,
+                href: baseHref,
+                label: "Posts",
+                active: !showSaved && !showProjects,
               },
+              ...(withProjects
+                ? [
+                    {
+                      href: `${baseHref}?aba=${PROJECTS_TAB}`,
+                      label: "Projetos",
+                      active: showProjects,
+                    },
+                  ]
+                : []),
+              ...(isOwn
+                ? [
+                    {
+                      href: `${baseHref}?aba=${SAVED_TAB}`,
+                      label: "Salvos",
+                      active: showSaved,
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : (
           <h2 className="border-b pb-3 text-lg font-extrabold">Posts</h2>
         )}
 
-        {posts.map((post) => (
-          <PostCard
-            key={post.id}
-            post={post}
-            viewerUserId={user.id}
-            viewerIsAdmin={user.role === "admin"}
-          />
-        ))}
+        {showProjects ? (
+          <div className="pt-5">
+            <ProjectGrid
+              posts={posts}
+              viewerUserId={user.id}
+              showAuthor={false}
+            />
+          </div>
+        ) : (
+          posts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              viewerUserId={user.id}
+              viewerIsAdmin={user.role === "admin"}
+            />
+          ))
+        )}
 
         {posts.length > 0 ? null : showSaved ? (
           <EmptyState
@@ -235,6 +277,10 @@ export default async function MemberProfilePage({
             title="Nada guardado."
             text="Salve um post e ele fica aqui. Só você vê."
           />
+        ) : showProjects ? (
+          <p className="py-10 text-center text-muted-foreground">
+            Nenhum projeto publicado.
+          </p>
         ) : isOwn ? (
           <EmptyState
             title="Você ainda não postou."
@@ -253,7 +299,7 @@ export default async function MemberProfilePage({
           <div className="flex justify-center py-6">
             <Button variant="secondary" className="h-11" asChild>
               <Link href={`${baseHref}?${nextParams.toString()}`}>
-                Ver mais posts
+                {showProjects ? "Ver mais projetos" : "Ver mais posts"}
               </Link>
             </Button>
           </div>

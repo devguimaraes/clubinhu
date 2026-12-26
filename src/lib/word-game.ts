@@ -9,6 +9,7 @@ import {
 import { IdentityError } from "@/modules/identity";
 import {
   addGuess,
+  adoptGuesses,
   cleanGuesses,
   getCurrentRound,
   getMemberGuesses,
@@ -51,6 +52,20 @@ async function readVisitorGuesses(round: WordRound): Promise<string[]> {
   return roundId === round.id ? cleanGuesses(round, guesses) : [];
 }
 
+async function readMemberGuesses(
+  runtime: RuntimeContext,
+  round: WordRound,
+  memberId: string
+): Promise<string[]> {
+  const saved = await getMemberGuesses(runtime.db, round.id, memberId);
+  if (saved.length > 0) {
+    return saved;
+  }
+  const asVisitor = await readVisitorGuesses(round);
+  await adoptGuesses(runtime.db, round, memberId, asVisitor);
+  return asVisitor;
+}
+
 async function toState(
   runtime: RuntimeContext,
   round: WordRound,
@@ -80,7 +95,7 @@ export async function loadWordGame(
     return { isMember: memberId !== null, state: null, nextStart };
   }
   const guesses = memberId
-    ? await getMemberGuesses(runtime.db, round.id, memberId)
+    ? await readMemberGuesses(runtime, round, memberId)
     : await readVisitorGuesses(round);
   return {
     isMember: memberId !== null,

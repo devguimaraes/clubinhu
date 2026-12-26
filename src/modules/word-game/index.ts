@@ -72,14 +72,22 @@ export async function getRoundNumber(
   return row?.value ?? 0;
 }
 
+function hasWon(round: WordRound, guesses: readonly string[]): boolean {
+  return guesses.at(-1) === foldWord(round.word);
+}
+
+function isFinished(round: WordRound, guesses: readonly string[]): boolean {
+  return guesses.length >= MAX_GUESSES || hasWon(round, guesses);
+}
+
 export function toWordGameView(
   round: WordRound,
   number: number,
   guesses: readonly string[]
 ): WordGameView {
   const answer = foldWord(round.word);
-  const won = guesses.at(-1) === answer;
-  const isOver = won || guesses.length >= MAX_GUESSES;
+  const won = hasWon(round, guesses);
+  const isOver = isFinished(round, guesses);
   return {
     roundId: round.id,
     number,
@@ -107,7 +115,7 @@ export function addGuess(
 ): string[] {
   const answer = foldWord(round.word);
   const guess = foldWord(rawGuess);
-  if (guesses.length >= MAX_GUESSES || guesses.at(-1) === answer) {
+  if (isFinished(round, guesses)) {
     throw new WordGameError("CONFLICT", 409, "Você já terminou esta palavra.");
   }
   if (!isPlainWord(guess) || guess.length !== answer.length) {
@@ -161,10 +169,7 @@ export async function guessAsMember(
 ): Promise<string[]> {
   const before = await getMemberGuesses(db, round.id, userId);
   const guesses = addGuess(round, before, rawGuess);
-  const finishedAt =
-    guesses.length >= MAX_GUESSES || guesses.at(-1) === foldWord(round.word)
-      ? now
-      : null;
+  const finishedAt = isFinished(round, guesses) ? now : null;
   const values = { guesses, finishedAt, updatedAt: now };
 
   // So grava por cima do que leu: dois palpites juntos nao apagam um ao outro.
@@ -194,6 +199,32 @@ export async function guessAsMember(
     );
   }
   return guesses;
+}
+
+/**
+ * Quem jogou de visita e depois criou a conta continua de onde parou. Nunca
+ * troca o que o Member ja tem nesta rodada.
+ */
+export async function adoptGuesses(
+  db: Database,
+  round: WordRound,
+  userId: string,
+  guesses: readonly string[],
+  now: Date = new Date()
+): Promise<void> {
+  if (guesses.length > 0) {
+    await db
+      .insert(wordPlays)
+      .values({
+        roundId: round.id,
+        userId,
+        guesses: [...guesses],
+        finishedAt: isFinished(round, guesses) ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing();
+  }
 }
 
 /**

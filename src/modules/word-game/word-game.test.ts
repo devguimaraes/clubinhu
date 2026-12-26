@@ -9,6 +9,7 @@ import { createTestD1, type TestD1Context } from "@/test/sqlite-d1";
 import { minutes, seedMember, seedTopic, T0 } from "@/test/seed";
 import {
   addGuess,
+  adoptGuesses,
   cleanGuesses,
   deleteRound,
   foldWord,
@@ -188,6 +189,23 @@ describe("word game rounds", () => {
     expect(saved).toHaveLength(
       results.filter((result) => result.status === "fulfilled").length
     );
+  });
+
+  it("keeps what someone played before creating the account", async () => {
+    await schedule(["limão"]);
+    const round = await roundAt(T0);
+    await adoptGuesses(db, round, "ana", [], T0);
+    expect(await getMemberGuesses(db, round.id, "ana")).toEqual([]);
+
+    await adoptGuesses(db, round, "ana", ["MILHO", "LIMAO"], T0);
+    expect(await getMemberGuesses(db, round.id, "ana")).toEqual([
+      "MILHO",
+      "LIMAO",
+    ]);
+    expect(await getWordStreak(db, "ana", T0)).toBe(1);
+
+    await adoptGuesses(db, round, "ana", ["LIMBO"], T0);
+    expect(await getMemberGuesses(db, round.id, "ana")).toHaveLength(2);
   });
 
   it("counts the rounds in a row, and the open one does not break it", async () => {

@@ -9,7 +9,7 @@ A Palavrinha é um jogo de adivinhar uma palavra do universo de social media em 
 
 1. **A lista de palavras fica só no banco.** Este repositório é público, e uma lista no código entregaria todas as respostas. O `Admin` cola a lista em `/admin/palavrinha`, uma por linha.
 2. **O servidor confere cada palpite.** O navegador recebe o tamanho da palavra e as marcas. A palavra e a explicação só vão quando a rodada termina para aquela pessoa.
-3. **Qualquer pessoa joga; só `Member` guarda sequência.** Quem abre um resultado compartilhado precisa conseguir jogar. As tentativas de um `Visitor` ficam em um cookie `httpOnly`, e o servidor refaz as marcas a cada visita.
+3. **Qualquer pessoa joga; só `Member` guarda sequência.** Quem abre um resultado compartilhado precisa conseguir jogar. As tentativas de um `Visitor` ficam em um cookie `httpOnly`, e o servidor refaz as marcas a cada visita. Quem cria a conta depois de jogar continua de onde parou.
 4. **Uma rodada por vez, sem fechar a anterior à mão.** Vale a última que já começou. A mudança de quinzenal para diário é só o intervalo escolhido ao marcar as palavras.
 5. **Olhos em vez de quadrados coloridos.** Olho aberto é lugar certo, olho de lado é outro lugar, olho fechado é "não tem". A identidade é nossa e o resultado não depende de enxergar a cor.
 6. **Sem ranking e sem dicionário.** Qualquer sequência de letras do tamanho certo vale como palpite, porque muito termo da área não está em dicionário.

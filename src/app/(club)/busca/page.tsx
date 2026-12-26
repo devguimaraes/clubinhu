@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { GalleryVerticalEnd, Search, X } from "lucide-react";
+import {
+  GalleryVerticalEnd,
+  type LucideIcon,
+  Search,
+  SpellCheck,
+  X,
+} from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
 import { MemberRow } from "@/components/club/member-row";
 import { PostCard } from "@/components/club/post-card";
+import { SegmentMenu } from "@/components/club/segment-menu";
 import {
   TopicIcon,
   topicHref,
@@ -15,7 +22,9 @@ import { Input } from "@/components/ui/input";
 import {
   PROFILE_NICHE_LABELS,
   PROFILE_NICHES,
+  parseSegment,
   type ProfileNiche,
+  type Segment,
 } from "@/db/constants";
 import {
   serializePostsForClient,
@@ -27,10 +36,12 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/search-params";
+import { hrefsBySegment } from "@/lib/segment-hrefs";
 import { requireMemberOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listActiveTopics, searchPostsFts } from "@/modules/community";
 import { searchDirectory } from "@/modules/identity";
+import { getCurrentRound } from "@/modules/word-game";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +55,7 @@ const PEOPLE_PREVIEW = 6;
 interface ExploreParams {
   q?: string;
   nicho?: ProfileNiche;
+  segmento?: Segment;
   ver?: "pessoas";
   pagina?: number;
 }
@@ -66,6 +78,38 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
+/** Porta para um lugar que no celular nao tem aba. */
+function Doorway({
+  href,
+  icon: Icon,
+  title,
+  text,
+  className,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  className: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "flex items-center gap-4 rounded-2xl p-4 outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none",
+        className
+      )}
+    >
+      <Icon className="size-7 shrink-0" aria-hidden="true" />
+      <span className="leading-snug">
+        <span className="block text-lg font-extrabold">{title}</span>
+        {text}
+      </span>
+      <LinkPending />
+    </Link>
+  );
+}
+
 export default async function ExplorePage({
   searchParams,
 }: {
@@ -79,15 +123,18 @@ export default async function ExplorePage({
 
   const query = readParam(params.q).slice(0, 100);
   const niche = parseNiche(readParam(params.nicho));
-  const onlyPeople = readParam(params.ver) === "pessoas" || Boolean(niche);
+  const segment = parseSegment(readParam(params.segmento));
+  const onlyPeople =
+    readParam(params.ver) === "pessoas" || Boolean(niche ?? segment);
   const page = onlyPeople ? readPage(params.pagina) : 1;
   const peopleLimit = onlyPeople ? PEOPLE_PER_PAGE : PEOPLE_PREVIEW;
 
-  const [allTopics, people, posts] = await Promise.all([
+  const [allTopics, people, posts, wordRound] = await Promise.all([
     listActiveTopics(runtime.db),
     searchDirectory(runtime.db, {
       query: query || undefined,
       niche,
+      segment,
       sort: query || onlyPeople ? "name" : "newest",
       limit: peopleLimit + 1,
       offset: (page - 1) * PEOPLE_PER_PAGE,
@@ -95,6 +142,7 @@ export default async function ExplorePage({
     query && !onlyPeople
       ? searchPostsFts(runtime.db, { query, limit: 20, offset: 0 }, user.id)
       : [],
+    query || onlyPeople ? null : getCurrentRound(runtime.db),
   ]);
   const [members, postViews] = await Promise.all([
     serializeProfilesForClient(runtime, people.slice(0, peopleLimit)),
@@ -126,6 +174,9 @@ export default async function ExplorePage({
             <input type="hidden" name="ver" value="pessoas" />
           ) : null}
           {niche ? <input type="hidden" name="nicho" value={niche} /> : null}
+          {segment ? (
+            <input type="hidden" name="segmento" value={segment} />
+          ) : null}
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -143,7 +194,12 @@ export default async function ExplorePage({
           />
           {query ? (
             <Link
-              href={exploreHref({ ...shared, q: undefined, nicho: niche })}
+              href={exploreHref({
+                ...shared,
+                q: undefined,
+                nicho: niche,
+                segmento: segment,
+              })}
               aria-label="Limpar busca"
               className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
             >
@@ -153,19 +209,26 @@ export default async function ExplorePage({
         </form>
       </div>
 
-      {/* No desktop a Vitrine ja esta no menu ao lado. */}
+      {/* No desktop as duas ja estao no menu ao lado. */}
       {!query && !onlyPeople ? (
-        <Link
-          href="/vitrine"
-          className="flex items-center gap-4 rounded-2xl bg-brand-ink p-4 text-white outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none md:hidden"
-        >
-          <GalleryVerticalEnd className="size-7 shrink-0" aria-hidden="true" />
-          <span className="leading-snug">
-            <span className="block text-lg font-extrabold">Vitrine</span>
-            Vote nos projetos dos membros.
-          </span>
-          <LinkPending />
-        </Link>
+        <div className="space-y-2.5 md:hidden">
+          <Doorway
+            href="/vitrine"
+            icon={GalleryVerticalEnd}
+            title="Vitrine"
+            text="Vote nos projetos dos membros."
+            className="bg-brand-ink text-white"
+          />
+          {wordRound ? (
+            <Doorway
+              href="/palavrinha"
+              icon={SpellCheck}
+              title="Palavrinha"
+              text="Descubra a palavra em até 6 tentativas."
+              className="bg-brand-blue text-brand-ink"
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {topics.length > 0 ? (
@@ -194,9 +257,19 @@ export default async function ExplorePage({
 
       {!query || onlyPeople || members.length > 0 ? (
         <section aria-labelledby="explore-people" className="space-y-3">
-          <h2 id="explore-people" className="text-lg font-extrabold">
-            {query ? "Pessoas" : "Quem tá aqui"}
-          </h2>
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            <h2 id="explore-people" className="text-lg font-extrabold">
+              {query ? "Pessoas" : "Quem tá aqui"}
+            </h2>
+            {!query || onlyPeople ? (
+              <SegmentMenu
+                current={segment}
+                hrefs={hrefsBySegment((option) =>
+                  exploreHref({ ...shared, nicho: niche, segmento: option })
+                )}
+              />
+            ) : null}
+          </div>
           {!query || onlyPeople ? (
             <nav
               aria-label="Filtrar por área"
@@ -205,7 +278,11 @@ export default async function ExplorePage({
               {[undefined, ...PROFILE_NICHES].map((option) => (
                 <Link
                   key={option ?? "all"}
-                  href={exploreHref({ ...shared, nicho: option })}
+                  href={exploreHref({
+                    ...shared,
+                    nicho: option,
+                    segmento: segment,
+                  })}
                   scroll={false}
                   aria-current={option === niche ? "true" : undefined}
                   className="flex h-11 shrink-0 items-center rounded-full border border-input px-4 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background"
@@ -224,7 +301,7 @@ export default async function ExplorePage({
               ))}
             </ul>
           ) : !isEmpty || !query ? (
-            <p className="text-muted-foreground">Ninguém dessa área ainda.</p>
+            <p className="text-muted-foreground">Ninguém com esse filtro ainda.</p>
           ) : null}
           {hasMorePeople ? (
             <Button variant="secondary" className="h-11" asChild>
@@ -232,6 +309,7 @@ export default async function ExplorePage({
                 href={exploreHref({
                   ...shared,
                   nicho: niche,
+                  segmento: segment,
                   ver: "pessoas",
                   pagina: onlyPeople ? page + 1 : undefined,
                 })}

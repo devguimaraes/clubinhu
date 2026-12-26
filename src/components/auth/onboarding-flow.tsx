@@ -12,6 +12,7 @@ import {
 } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
 import { ShareButton } from "@/components/share/share-button";
+import { chipClasses, SegmentPicker } from "@/components/club/segment-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +20,7 @@ import {
   PROFILE_NICHE_LABELS,
   PROFILE_NICHES,
   type ProfileNiche,
+  type Segment,
 } from "@/db/constants";
 import { suggestHandle } from "@/lib/handle";
 import { cn } from "@/lib/utils";
@@ -52,6 +54,7 @@ export function OnboardingFlow({
   const [handle, setHandle] = useState(() => suggestHandle(defaultName));
   const [handleStatus, setHandleStatus] = useState<HandleStatus>("unknown");
   const [niche, setNiche] = useState<ProfileNiche | null>(null);
+  const [segments, setSegments] = useState<Segment[]>([]);
   const [bio, setBio] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [stamping, setStamping] = useState(false);
@@ -151,6 +154,7 @@ export function OnboardingFlow({
         displayName: name.trim(),
         handle,
         niche,
+        segments,
         bio: bio.trim() || null,
         avatarMediaId: null,
         instagramUrl: null,
@@ -294,12 +298,13 @@ export function OnboardingFlow({
                 type="button"
                 aria-pressed={niche === slug}
                 onClick={() => setNiche(slug)}
-                className="h-11 rounded-full border border-input px-4 text-sm font-semibold transition-[background-color,transform] outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring active:scale-95 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+                className={chipClasses}
               >
                 {PROFILE_NICHE_LABELS[slug]}
               </button>
             ))}
           </div>
+          <SegmentPicker value={segments} onValueChange={setSegments} />
           <div className="space-y-2">
             <Label htmlFor="onboarding-bio">
               Uma linha sobre você (opcional)

@@ -55,7 +55,7 @@ export function TopicTabs({ topics, selectedSlug }: TopicTabsProps) {
 
   return (
     <nav
-      aria-label="Tópicos"
+      aria-label="Filtrar por tópico"
       className="sticky top-14 z-30 -mx-4 flex border-b bg-background md:top-0 md:mx-0"
     >
       <div

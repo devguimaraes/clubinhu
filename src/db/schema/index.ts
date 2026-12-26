@@ -19,3 +19,4 @@ export {
 } from "./identity";
 export { liveChatMessages, liveReminders, liveSessions } from "./lives";
 export { reports } from "./moderation";
+export { wordPlays, wordRounds } from "./word-game";

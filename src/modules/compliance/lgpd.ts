@@ -17,6 +17,7 @@ import {
   sessions,
   users,
   waitlistEntries,
+  wordPlays,
 } from "@/db/schema";
 import type { MediaStorage } from "@/lib/seams/media-storage";
 
@@ -70,6 +71,7 @@ export interface UserDataExport {
   liveReminders: (typeof liveReminders.$inferSelect)[];
   liveChatMessages: (typeof liveChatMessages.$inferSelect)[];
   mentions: (typeof mentions.$inferSelect)[];
+  wordPlays: (typeof wordPlays.$inferSelect)[];
   waitlistEntry: { name: string; email: string; createdAt: Date } | null;
 }
 
@@ -121,6 +123,7 @@ export async function exportUserData(
     chatRows,
     mentionRows,
     projectRows,
+    wordRows,
   ] = await Promise.all([
       db
         .select()
@@ -171,6 +174,7 @@ export async function exportUserData(
         .from(projects)
         .innerJoin(posts, eq(posts.id, projects.postId))
         .where(eq(posts.authorId, userId)),
+      db.select().from(wordPlays).where(eq(wordPlays.userId, userId)),
     ]);
 
   return {
@@ -187,6 +191,7 @@ export async function exportUserData(
     liveReminders: reminderRows,
     liveChatMessages: chatRows,
     mentions: mentionRows,
+    wordPlays: wordRows,
     waitlistEntry: waitlistRows[0] ?? null,
   };
 }

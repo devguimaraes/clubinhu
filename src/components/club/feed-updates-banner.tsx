@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Eyes } from "@/components/brand";
+import type { Segment } from "@/db/constants";
 
 export interface FeedUpdatesBannerProps {
   initialSinceMs?: number;
   topicSlug?: string;
+  segment?: Segment;
 }
 
 const POLL_INTERVAL_MS = 60_000;
@@ -14,6 +16,7 @@ const POLL_INTERVAL_MS = 60_000;
 export function FeedUpdatesBanner({
   initialSinceMs,
   topicSlug,
+  segment,
 }: FeedUpdatesBannerProps) {
   const router = useRouter();
   const [sinceMs, setSinceMs] = useState<number>(
@@ -38,6 +41,9 @@ export function FeedUpdatesBanner({
       if (topicSlug) {
         params.set("topicSlug", topicSlug);
       }
+      if (segment) {
+        params.set("segment", segment);
+      }
       try {
         const response = await fetch(`/api/feed/updates?${params.toString()}`, {
           cache: "no-store",
@@ -59,7 +65,7 @@ export function FeedUpdatesBanner({
       active = false;
       window.clearInterval(timer);
     };
-  }, [hasNew, sinceMs, topicSlug]);
+  }, [hasNew, sinceMs, topicSlug, segment]);
 
   if (newCount <= 0) {
     return null;

@@ -20,7 +20,7 @@ import { UnderlineTabs } from "@/components/club/underline-tabs";
 import { ShareButton } from "@/components/share/share-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { PROFILE_NICHE_LABELS } from "@/db/constants";
+import { PROFILE_NICHE_LABELS, SEGMENT_LABELS } from "@/db/constants";
 import {
   formatMonthYear,
   formatShortDate,
@@ -51,6 +51,7 @@ export const metadata: Metadata = {
 };
 
 const POSTS_PER_PAGE = 20;
+const listFormat = new Intl.ListFormat("pt-BR");
 const SAVED_TAB = "salvos";
 const PROJECTS_TAB = "projetos";
 
@@ -129,6 +130,16 @@ export default async function MemberProfilePage({
     <>
       {member.bio ? (
         <p className="break-words whitespace-pre-wrap">{member.bio}</p>
+      ) : null}
+      {member.segments.length > 0 ? (
+        <p>
+          Atende{" "}
+          <strong>
+            {listFormat.format(
+              member.segments.map((segment) => SEGMENT_LABELS[segment])
+            )}
+          </strong>
+        </p>
       ) : null}
       {links.length > 0 ? (
         <ul className="flex flex-wrap gap-x-5 text-sm">

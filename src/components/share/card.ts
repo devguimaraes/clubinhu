@@ -1,4 +1,9 @@
-import { EYE_PATH_RADIUS, EYE_SHAPES, HAPPY_EYE } from "@/components/brand/eyes";
+import {
+  ASLEEP_EYE,
+  EYE_PATH_RADIUS,
+  EYE_SHAPES,
+  HAPPY_EYE,
+} from "@/components/brand/eyes";
 import { pickEyesAvatar } from "@/components/brand/eyes-avatar";
 import { CARD_STAGES } from "@/components/brand/member-card";
 import {
@@ -11,6 +16,7 @@ import {
   fitText,
 } from "./canvas";
 import type { BrandColor, ShareKit } from "./kit";
+import type { LetterMark } from "@/modules/word-game/marks";
 import type { CardMedia } from "./media";
 import { createMemberArt } from "./member-card-art";
 
@@ -46,8 +52,12 @@ export const POST_STYLES = [
 export const MEMBER_STYLES = [
   { id: "carteirinha", label: "A carteirinha gira e carimba" },
 ] as const;
+export const WORD_STYLES = [
+  { id: "placar", label: "Os olhos contam como foi" },
+] as const;
 export type CardStyle =
   | (typeof POST_STYLES)[number]["id"]
+  | (typeof WORD_STYLES)[number]["id"]
   | (typeof MEMBER_STYLES)[number]["id"];
 
 export interface CardContent {
@@ -58,6 +68,8 @@ export interface CardContent {
   avatarSeed: string | null;
   /** So na carteirinha. */
   member?: { handle: string; niche?: string; since?: string };
+  /** So no resultado do jogo: uma linha por tentativa, sem as letras. */
+  marks?: readonly (readonly LetterMark[])[];
 }
 
 export interface ShareCard {
@@ -128,7 +140,7 @@ export function createCard(
     radius: number,
     options: {
       rim: string;
-      mood?: "idle" | "awake" | "searching" | "happy";
+      mood?: "idle" | "awake" | "searching" | "happy" | "asleep";
       look?: number;
       lid?: number;
     }
@@ -142,17 +154,17 @@ export function createCard(
       context.beginPath();
       context.arc(0, 0, radius, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = "#ffffff";
+      context.fillStyle = mood === "asleep" ? colors.tomato : "#ffffff";
       context.beginPath();
       context.arc(0, 0, inner, 0, Math.PI * 2);
       context.fill();
-      if (mood === "happy") {
+      if (mood === "happy" || mood === "asleep") {
         const scale = inner / EYE_PATH_RADIUS;
         context.scale(scale, scale);
         context.strokeStyle = colors.ink;
-        context.lineWidth = 13;
+        context.lineWidth = mood === "happy" ? 13 : 9;
         context.lineCap = "round";
-        context.stroke(new Path2D(HAPPY_EYE));
+        context.stroke(new Path2D(mood === "happy" ? HAPPY_EYE : ASLEEP_EYE));
       } else {
         const shape = EYE_SHAPES[mood][side === 0 ? 0 : 1];
         const open = lid ?? shape.open;
@@ -327,6 +339,65 @@ export function createCard(
         drawText(context, block, MARGIN, height + 64);
         paintAuthor(context, height + 460, seconds);
         paintLogo(context, MARGIN, 1660, 300);
+      };
+    },
+
+    placar: () => {
+      const rows = content.marks ?? [];
+      const columns = rows[0]?.length ?? 1;
+      const block = fit({ width: INNER, height: 300, max: 116 });
+      const space = {
+        top: SAFE_TOP + 180 + block.height + 60,
+        bottom: SAFE_BOTTOM - 130,
+      };
+      const cell = Math.min(INNER / columns, 190);
+      const pitch = Math.min(
+        cell * 0.74,
+        (space.bottom - space.top) / Math.max(rows.length, 1)
+      );
+      const left = (CARD_WIDTH - cell * columns) / 2;
+      const top = (space.top + space.bottom - pitch * rows.length) / 2;
+      const radius = Math.min(cell * 0.215, pitch * 0.42);
+      // Uma linha por vez, e sobra tempo para ler o placar inteiro.
+      const step = Math.min(0.5, 2.6 / rows.length);
+      return (context, seconds) => {
+        const close = clamp01((seconds - 5.55) / 0.4);
+        paintLogo(context, MARGIN, SAFE_TOP, 460);
+        context.fillStyle = text;
+        drawText(context, block, MARGIN, SAFE_TOP + 180);
+        rows.forEach((marks, row) => {
+          marks.forEach((mark, column) => {
+            const since = seconds - 0.4 - row * step - column * 0.05;
+            const open = easeOut(since / 0.3) * (1 - close);
+            const lid = open * (mark === "miss" ? 0 : mark === "hit" ? 1 : 0.8);
+            paintEyes(
+              context,
+              left + column * cell + (cell - radius * 4.077) / 2 + radius,
+              top + (row + 0.5) * pitch,
+              radius,
+              {
+                rim: text,
+                mood:
+                  lid < 0.05
+                    ? "asleep"
+                    : mark === "near"
+                      ? "searching"
+                      : "awake",
+                lid,
+              }
+            );
+          });
+        });
+        drawLine(
+          context,
+          content.detail,
+          MARGIN,
+          SAFE_BOTTOM - 20,
+          INNER,
+          700,
+          60,
+          fonts.body
+        );
       };
     },
 

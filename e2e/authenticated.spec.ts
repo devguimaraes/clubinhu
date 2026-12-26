@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import {
+  clearLocalWords,
   createLocalInvitation,
   promoteLocalUserToAdmin,
   seedLocalOpenReport,
@@ -101,11 +102,15 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     });
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("button", { name: "Social Media" }).click();
+    await page.getByRole("button", { name: "Saúde" }).click();
     await page.getByRole("button", { name: "Carimbar carteirinha" }).click();
     await expect(page.getByText("Carimbado. Pode entrar.")).toBeVisible();
     await page.getByRole("link", { name: "Entrar no grupinho" }).click();
 
     await expect(page).toHaveURL(/\/feed/);
+    await page.goto(`/membros/${handle}`);
+    await expect(page.getByText("Atende Saúde")).toBeVisible();
+    await page.goto("/feed");
 
     // 4. Criar Post no /feed e verificar renderizacao
     await expect(page.getByRole("heading", { name: "Timeline" })).toBeAttached();
@@ -589,6 +594,71 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await liveRow.getByRole("button", { name: "Apagar" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Apagar live" }).click();
     await expect(liveRow).toHaveCount(0);
+
+    // Palavrinha: o admin marca, a visita joga sem conta e o membro tambem
+    clearLocalWords();
+    await page.goto("/palavrinha");
+    await expect(
+      page.getByRole("heading", { name: "A Palavrinha ainda não começou" })
+    ).toBeVisible();
+    await page.goto("/admin/palavrinha");
+    await page.getByRole("button", { name: "Marcar palavras" }).click();
+    const wordsForm = page.getByRole("dialog", { name: "Marcar palavras" });
+    await wordsForm
+      .getByLabel("Palavras e explicações")
+      .fill("LIMÃO | Fruta azeda, só para este teste.");
+    await wordsForm.getByLabel("Primeira palavra em").fill("2026-01-10T08:00");
+    await wordsForm.getByRole("button", { name: "Marcar palavras" }).click();
+    await expect(page.getByText("1 palavra marcada.")).toBeVisible();
+    await expect(page.getByText("No ar")).toBeVisible();
+
+    const playerContext = await browser.newContext({
+      viewport: page.viewportSize(),
+    });
+    const player = await playerContext.newPage();
+    const response = await player.goto("/palavrinha");
+    // A resposta nunca chega antes do fim, nem escondida no codigo da pagina.
+    expect(await response?.text()).not.toMatch(/lim[aã]o|azeda/i);
+    const attempts = player.getByRole("list", { name: "Tentativas" });
+    for (const letter of "MILHO") {
+      await player.getByRole("button", { name: letter, exact: true }).click();
+    }
+    await player.getByRole("button", { name: "Tentar" }).click();
+    await expect(
+      attempts.getByText("MILHO: M em outro lugar, I no lugar certo")
+    ).toBeAttached();
+    // Teclas antes de a pagina hidratar se perdem.
+    await player.reload({ waitUntil: "networkidle" });
+    await expect(attempts.getByText(/^MILHO:/)).toBeAttached();
+    await player.keyboard.type("limao");
+    await player.keyboard.press("Enter");
+    await expect(
+      player.getByRole("heading", { name: "Você acertou em 2 tentativas" })
+    ).toBeFocused();
+    await expect(player.getByText("Fruta azeda")).toBeVisible();
+    await expect(
+      player.getByRole("link", { name: "Pedir convite" })
+    ).toBeVisible();
+    await player.screenshot({
+      path: capturePath(testInfo.project.name, "palavrinha.png"),
+      fullPage: true,
+    });
+    await player.goto("/");
+    await player.getByRole("link", { name: "Jogar agora" }).click();
+    await expect(player).toHaveURL(/\/palavrinha$/);
+    await playerContext.close();
+
+    await page.goto("/palavrinha", { waitUntil: "networkidle" });
+    await page.keyboard.type("LIMAO");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Você acertou de primeira" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Compartilhar resultado" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Compartilhar resultado" })
+    ).toBeVisible();
+    clearLocalWords();
 
     // 10. Privacidade e exclusao definitiva LGPD
     await page.goto("/conta/privacidade");

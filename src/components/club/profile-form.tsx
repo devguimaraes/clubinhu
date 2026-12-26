@@ -9,6 +9,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { upsertProfileAction } from "@/app/(club)/actions";
+import { EyesAvatar } from "@/components/brand";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -20,9 +21,11 @@ import {
   PROFILE_NICHE_LABELS,
   PROFILE_NICHES,
   type ProfileNiche,
+  type Segment,
 } from "@/db/constants";
 import type { ClientProfileView } from "@/lib/presentation";
 import { uploadImageToR2 } from "./media-upload-helper";
+import { SegmentPicker } from "./segment-picker";
 
 export interface ProfileFormProps {
   initialProfile: ClientProfileView;
@@ -42,6 +45,7 @@ export function ProfileForm({
   const [niche, setNiche] = useState<ProfileNiche>(
     initialProfile.niche
   );
+  const [segments, setSegments] = useState<Segment[]>(initialProfile.segments);
   const [avatarMediaId, setAvatarMediaId] = useState<string | null>(
     initialProfile.avatarMediaId
   );
@@ -103,6 +107,7 @@ export function ProfileForm({
         handle,
         bio: bio.trim() || null,
         niche,
+        segments,
         avatarMediaId,
         instagramUrl: instagramUrl.trim() || null,
         tiktokUrl: tiktokUrl.trim() || null,
@@ -125,14 +130,6 @@ export function ProfileForm({
     }
   }
 
-  const initials = displayName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0] ?? "")
-    .join("")
-    .toUpperCase() || "M";
-
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {errorMessage ? (
@@ -150,11 +147,13 @@ export function ProfileForm({
       ) : null}
 
       <div className="flex items-center gap-4">
-        <Avatar className="size-16 border">
+        <Avatar className="size-16">
           {avatarPreviewUrl ? (
             <AvatarImage src={avatarPreviewUrl} alt={displayName || "Avatar"} />
           ) : null}
-          <AvatarFallback className="text-base">{initials}</AvatarFallback>
+          <AvatarFallback>
+            <EyesAvatar seed={initialProfile.handle} />
+          </AvatarFallback>
         </Avatar>
         <div className="space-y-1.5">
           <input
@@ -176,22 +175,21 @@ export function ProfileForm({
             ) : (
               <ImagePlus aria-hidden="true" />
             )}
-            Enviar foto (máx. 2 MB)
+            Enviar foto
           </Button>
           <p className="text-xs text-muted-foreground">
-            JPG, PNG, WebP ou GIF. O envio é opcional.
+            JPG, PNG, WebP ou GIF, até 2 MB.
           </p>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="profile-display-name">Nome de exibição</Label>
+          <Label htmlFor="profile-display-name">Nome</Label>
           <Input
             id="profile-display-name"
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
-            placeholder="Como você quer aparecer"
             minLength={2}
             maxLength={60}
             required
@@ -199,24 +197,23 @@ export function ProfileForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="profile-handle">@handle</Label>
+          <Label htmlFor="profile-handle">Arroba</Label>
           <Input
             id="profile-handle"
             value={handle}
             onChange={(event) => setHandle(event.target.value)}
-            placeholder="seuperfil"
             minLength={3}
             maxLength={30}
             required
           />
-          <p className="text-[11px] text-muted-foreground">
-            Apenas letras minúsculas, números, hífen ou underline.
+          <p className="text-sm text-muted-foreground">
+            Letras, números, hífen ou underline.
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="profile-niche">Nicho principal</Label>
+        <Label htmlFor="profile-niche">Área</Label>
         <select
           id="profile-niche"
           value={niche}
@@ -231,13 +228,15 @@ export function ProfileForm({
         </select>
       </div>
 
+      <SegmentPicker value={segments} onValueChange={setSegments} />
+
       <div className="space-y-2">
-        <Label htmlFor="profile-bio">Bio profissional</Label>
+        <Label htmlFor="profile-bio">Bio</Label>
         <Textarea
           id="profile-bio"
           value={bio}
           onChange={(event) => setBio(event.target.value)}
-          placeholder="Conte em poucas linhas com o que você trabalha e que tipo de troca busca na comunidade."
+          placeholder="Com o que você trabalha e que troca procura aqui"
           maxLength={500}
           rows={3}
         />
@@ -247,9 +246,9 @@ export function ProfileForm({
 
       <div className="space-y-4">
         <div>
-          <h3 className="text-sm font-medium">Links profissionais (opcional)</h3>
+          <h2 className="text-sm font-medium">Links (opcional)</h2>
           <p className="text-xs text-muted-foreground">
-            Use URLs completas começando com https://.
+            Cole o endereço completo, com https://.
           </p>
         </div>
 

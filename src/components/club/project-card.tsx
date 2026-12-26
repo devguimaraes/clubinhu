@@ -93,7 +93,7 @@ function ProjectCard({
       <h2 className="line-clamp-2 text-lg leading-tight font-extrabold wrap-anywhere">
         <Link
           href={`/posts/${post.id}`}
-          className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
+          className="outline-none after:absolute after:-inset-2 after:rounded-3xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
         >
           {title}
           <LinkPending />

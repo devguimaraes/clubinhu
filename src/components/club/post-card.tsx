@@ -564,7 +564,8 @@ export function PostCard({
             className={pillClasses}
           >
             <Share className="size-[1.125rem]" aria-hidden="true" />
-            Compartilhar
+            {/* Em 320 px a palavra passaria da borda. */}
+            <span className="max-[22rem]:sr-only">Compartilhar</span>
           </ShareButton>
           <button
             type="button"

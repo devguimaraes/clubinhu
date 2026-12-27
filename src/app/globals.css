@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+/* Celular com a barra do navegador aberta. */
+@custom-variant short (@media (max-height: 46rem));
 
 /*
  * Tokens da identidade visual. Regras de uso em docs/DESIGN_SYSTEM.md.

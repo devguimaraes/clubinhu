@@ -212,7 +212,7 @@ export function ReportsQueue({
             : ""
         }?`}
         description={`${removingTarget?.removal ?? ""} Não dá para desfazer.`}
-        confirmLabel="Remover"
+        confirmLabel={`Remover ${removingTarget?.label.toLowerCase() ?? "conteúdo"}`}
         onConfirm={() => removing && void resolve(removing, "resolved_removed")}
       />
     </>

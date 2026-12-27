@@ -3,6 +3,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import type { EyeMood } from "@/components/brand";
+import Link from "@/components/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -29,12 +30,14 @@ export function PasswordField({
   onChange,
   state,
   isNew = false,
+  forgotHref,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   state: ReturnType<typeof usePasswordMood>;
   isNew?: boolean;
+  forgotHref?: string;
 }) {
   const Icon = state.revealed ? EyeOff : Eye;
   return (
@@ -66,8 +69,16 @@ export function PasswordField({
       </div>
       {isNew ? (
         <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-          Oito caracteres ou mais. O Pauta não olha.
+          Oito caracteres ou mais.
         </p>
+      ) : null}
+      {forgotHref ? (
+        <Link
+          href={forgotHref}
+          className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+        >
+          Esqueci a senha
+        </Link>
       ) : null}
     </div>
   );

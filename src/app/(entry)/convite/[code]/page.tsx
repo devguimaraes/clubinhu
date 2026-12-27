@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import Link from "@/components/link";
+import { EntryLink } from "@/components/auth/entry-link";
 import {
   EntryHeading,
   EntryIntro,
@@ -28,34 +31,27 @@ function formatExpirationDate(date: Date): string {
   }).format(date);
 }
 
-function getInvalidStateCopy(status: PublicInvitationValidation["status"]) {
-  switch (status) {
-    case "expired":
-      return {
-        title: "Convite expirado",
-        description:
-          "O prazo de validade deste convite terminou. Solicite um novo link a um administrador.",
-      };
-    case "exhausted":
-      return {
-        title: "Convite esgotado",
-        description:
-          "Todas as vagas deste convite já foram utilizadas. Solicite um novo link a um administrador.",
-      };
-    case "revoked":
-      return {
-        title: "Convite revogado",
-        description:
-          "Este link não está mais ativo. Caso ache que houve engano, fale com quem enviou o convite.",
-      };
-    default:
-      return {
-        title: "Convite inválido",
-        description:
-          "Não encontramos um convite ativo para este link. Confira se o endereço foi copiado por completo.",
-      };
-  }
-}
+const INVALID_STATE_COPY: Record<
+  Exclude<PublicInvitationValidation["status"], "valid">,
+  { title: string; description: string }
+> = {
+  expired: {
+    title: "Este convite venceu",
+    description: "Peça um link novo a quem convidou você.",
+  },
+  exhausted: {
+    title: "Este convite já foi usado",
+    description: "Peça um link novo a quem convidou você.",
+  },
+  revoked: {
+    title: "Este convite foi cancelado",
+    description: "Se foi engano, fale com quem convidou você.",
+  },
+  not_found: {
+    title: "Convite não encontrado",
+    description: "Confira se você copiou o link inteiro.",
+  },
+};
 
 export default async function InvitationPage({
   params,
@@ -65,31 +61,28 @@ export default async function InvitationPage({
   const { code } = await params;
   const normalizedCode = code.trim().toUpperCase();
 
-  let validation: PublicInvitationValidation = {
-    valid: false,
-    status: "not_found",
-  };
-  let googleEnabled = false;
+  const runtime = await getRuntimeContext();
+  const validation = await validatePublicInvitation(runtime.db, normalizedCode);
 
-  try {
-    const runtime = await getRuntimeContext();
-    googleEnabled = runtime.hasGoogleAuth;
-    validation = await validatePublicInvitation(runtime.db, normalizedCode);
-  } catch {
-    validation = { valid: false, status: "not_found" };
-  }
+  if (validation.status !== "valid") {
+    // Quem criou a conta neste navegador volta para onde parou.
+    const pending = await runtime.auth.api.getPendingSignUp({
+      headers: await headers(),
+    });
+    if (pending.email) {
+      redirect("/verificar-email");
+    }
 
-  if (!validation.valid) {
-    const copy = getInvalidStateCopy(validation.status);
+    const copy = INVALID_STATE_COPY[validation.status];
     return (
       <EntryScreen mood="doubtful">
         <EntryHeading title={copy.title} text={copy.description} />
         <Button size="lg" asChild>
-          <Link href="/#lista">Entrar na lista de espera</Link>
+          <Link href="/#lista">Pedir convite</Link>
         </Button>
-        <Button variant="outline" size="lg" asChild>
-          <Link href="/entrar">Já tenho conta</Link>
-        </Button>
+        <EntryLink question="Já tem conta?" href="/entrar">
+          Entrar
+        </EntryLink>
       </EntryScreen>
     );
   }
@@ -112,7 +105,7 @@ export default async function InvitationPage({
           </>
         }
       />
-      <InviteActions code={normalizedCode} googleEnabled={googleEnabled} />
+      <InviteActions code={normalizedCode} methods={runtime.signInMethods} />
     </EntryScreen>
   );
 }

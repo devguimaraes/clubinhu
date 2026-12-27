@@ -7,10 +7,16 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import * as schema from "@/db/schema";
+import {
+  confirmEmailMessage,
+  existingAccountMessage,
+  resetPasswordMessage,
+} from "@/lib/account-emails";
 import { type EnvSource, getAccessMode, getAuthEnv } from "@/lib/env";
 import { sha256Hex } from "@/lib/crypto";
+import { pendingSignUp } from "@/lib/pending-sign-up";
 import { checkD1RateLimit } from "@/lib/rate-limit";
-import type { EmailSender } from "@/lib/seams/email-sender";
+import type { EmailMessage, EmailSender } from "@/lib/seams/email-sender";
 import { recordAccessLog } from "@/modules/compliance";
 import {
   consumeInvitationAtomic,
@@ -21,18 +27,13 @@ import {
 export const INVITE_COOKIE_NAME = "clubinhu_invite_code";
 export const INVITE_HEADER_NAME = "x-invitation-code";
 
+const HOUR_SECONDS = 60 * 60;
+/** Por conta: sem isso, trocar de IP bastaria para encher a caixa de alguem. */
+const ACCOUNT_EMAILS_PER_HOUR = 8;
+
 const invitationBodySchema = z.object({
   invitationCode: z.string().trim().min(1).max(64).optional(),
 });
-
-function escapeHtml(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 function extractInvitationCode(
   headers: Headers | undefined,
@@ -64,10 +65,17 @@ export interface CreateAuthParams {
   db: Database;
   env: EnvSource;
   emailSender: EmailSender;
+  /** `waitUntil` do Worker: a resposta nao espera o envio, nem denuncia por ele quem tem conta. */
+  runInBackground?: (task: Promise<unknown>) => void;
 }
 
 // Factory pura por requisicao: zero singleton em escopo de modulo (Cloudflare Workers).
-export function createAuth({ db, env, emailSender }: CreateAuthParams) {
+export function createAuth({
+  db,
+  env,
+  emailSender,
+  runInBackground,
+}: CreateAuthParams) {
   const authEnv = getAuthEnv(env);
   const accessMode = getAccessMode(env);
   const isSecure = authEnv.BETTER_AUTH_URL.startsWith("https://");
@@ -111,6 +119,28 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
     });
   }
 
+  async function sendAccountEmail(
+    userId: string,
+    message: EmailMessage
+  ): Promise<void> {
+    const { allowed } = await checkD1RateLimit(db, {
+      key: `auth-email:${userId}`,
+      maxRequests: ACCOUNT_EMAILS_PER_HOUR,
+      windowMs: HOUR_SECONDS * 1000,
+    });
+    if (allowed) {
+      await emailSender.send(message);
+    }
+  }
+
+  async function tellExistingUser(user: {
+    id: string;
+    name: string;
+    email: string;
+  }): Promise<void> {
+    await sendAccountEmail(user.id, existingAccountMessage(user, trustedOrigin));
+  }
+
   const rawAuth = betterAuth({
     appName: "O Grupinho",
     secret: authEnv.BETTER_AUTH_SECRET,
@@ -147,18 +177,35 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
       autoSignIn: false,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: HOUR_SECONDS,
+      // Quem troca a senha pode ter perdido o controle da conta: sai de todo lugar.
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        await sendAccountEmail(user.id, resetPasswordMessage(user, url));
+      },
+      onPasswordReset: async ({ user }, request) => {
+        // O link so chega na caixa da pessoa, entao tambem confirma o e-mail.
+        await db
+          .update(schema.users)
+          .set({ emailVerified: true })
+          .where(eq(schema.users.id, user.id));
+        await recordAccessLog(db, {
+          userId: user.id,
+          action: "auth.password.reset",
+          ipAddress: request?.headers.get("cf-connecting-ip") ?? null,
+          userAgent: request?.headers.get("user-agent") ?? null,
+        });
+      },
+      onExistingUserSignUp: async ({ user }) => {
+        await tellExistingUser(user);
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
-      autoSignInAfterVerification: false,
+      autoSignInAfterVerification: true,
+      expiresIn: 24 * HOUR_SECONDS,
       sendVerificationEmail: async ({ user, url }) => {
-        const safeUrl = escapeHtml(url);
-        await emailSender.send({
-          to: user.email,
-          subject: "Confirme seu e-mail no Grupinho",
-          html: `<p>Olá.</p><p>Para confirmar seu cadastro no Grupinho, clique no link abaixo:</p><p><a href="${safeUrl}">Confirmar meu e-mail</a></p><p>Se você não criou uma conta, pode ignorar esta mensagem.</p>`,
-          text: `Olá.\n\nPara confirmar seu cadastro no Grupinho, acesse o link abaixo:\n${url}\n\nSe você não criou uma conta, pode ignorar esta mensagem.`,
-        });
+        await sendAccountEmail(user.id, confirmEmailMessage(user, url));
       },
     },
     ...(authEnv.GOOGLE_CLIENT_ID && authEnv.GOOGLE_CLIENT_SECRET
@@ -179,6 +226,10 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
         "/sign-in/social": { window: 60, max: 30 },
         "/sign-up/email": { window: 60 * 60, max: 20 },
         "/send-verification-email": { window: 60 * 60, max: 5 },
+        "/pending-sign-up/change-email": { window: 60 * 60, max: 5 },
+        "/pending-sign-up/status": false,
+        "/request-password-reset": { window: 60 * 60, max: 10 },
+        "/reset-password": { window: 15 * 60, max: 20 },
         "/get-session": false,
         "/sign-out": false,
         "/callback/*": false,
@@ -207,6 +258,11 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
       },
     },
     advanced: {
+      // O padrao ja confere; explicito, vale tambem nos testes.
+      disableOriginCheck: false,
+      ...(runInBackground
+        ? { backgroundTasks: { handler: runInBackground } }
+        : {}),
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"],
       },
@@ -360,7 +416,11 @@ export function createAuth({ db, env, emailSender }: CreateAuthParams) {
         },
       },
     },
-    plugins: [nextCookies()],
+    // nextCookies fica por ultimo: e ele que entrega os cookies dos outros.
+    plugins: [
+      pendingSignUp({ onExistingUser: tellExistingUser }),
+      nextCookies(),
+    ],
   });
 
   const wrappedHandler = async (request: Request): Promise<Response> => {

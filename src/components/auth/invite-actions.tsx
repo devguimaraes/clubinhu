@@ -12,6 +12,7 @@ import { FormError } from "@/components/auth/form-error";
 import { GoogleButton } from "@/components/auth/google-button";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import type { SignInMethods } from "@/lib/runtime";
 
 /** Guarda o convite em cookie; o cadastro le de la. */
 async function claimInvitation(code: string): Promise<string | null> {
@@ -29,25 +30,25 @@ async function claimInvitation(code: string): Promise<string | null> {
     } | null;
     switch (payload?.status) {
       case "expired":
-        return "Este convite expirou. Peça um novo link ao administrador.";
+        return "Este convite venceu. Peça outro a quem convidou você.";
       case "exhausted":
-        return "Este convite já atingiu o limite de usos.";
+        return "Este convite já foi usado. Peça outro a quem convidou você.";
       case "revoked":
-        return "Este convite foi revogado.";
+        return "Este convite foi cancelado. Fale com quem convidou você.";
       default:
-        return "Não foi possível validar este convite agora.";
+        return "Não foi possível abrir este convite agora. Tente de novo em instantes.";
     }
   } catch {
-    return "Falha de conexão ao validar o convite.";
+    return "Falha de conexão. Tente de novo em instantes.";
   }
 }
 
 export function InviteActions({
   code,
-  googleEnabled,
+  methods,
 }: {
   code: string;
-  googleEnabled: boolean;
+  methods: SignInMethods;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<"google" | "email" | null>(null);
@@ -84,7 +85,7 @@ export function InviteActions({
   return (
     <div className="space-y-2.5">
       <FormError message={error} />
-      {googleEnabled ? (
+      {methods.google ? (
         <GoogleButton
           className={PAPER_BUTTON}
           loading={pending === "google"}
@@ -92,16 +93,18 @@ export function InviteActions({
           onClick={() => start("google")}
         />
       ) : null}
-      <Button
-        type="button"
-        size="lg"
-        className={INK_BUTTON}
-        loading={pending === "email"}
-        disabled={pending !== null}
-        onClick={() => start("email")}
-      >
-        Criar conta com e-mail
-      </Button>
+      {methods.email ? (
+        <Button
+          type="button"
+          size="lg"
+          className={INK_BUTTON}
+          loading={pending === "email"}
+          disabled={pending !== null}
+          onClick={() => start("email")}
+        >
+          Criar conta com e-mail
+        </Button>
+      ) : null}
       <Button variant="ghost" size="lg" className={GHOST_BUTTON} asChild>
         <Link href="/entrar">Já tenho conta</Link>
       </Button>

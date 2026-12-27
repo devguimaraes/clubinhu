@@ -42,7 +42,7 @@ export interface RuntimeContext {
   env: EnvSource;
   giphyApiKey: string | null;
   adminAlertEmail: string | null;
-  hasGoogleAuth: boolean;
+  signInMethods: SignInMethods;
 }
 
 class UnconfiguredPresignStorage implements MediaStorage {
@@ -212,6 +212,17 @@ function buildEmailSender(env: EnvSource): EmailSender {
   return new UnconfiguredEmailSender(process.env.NODE_ENV === "production");
 }
 
+/** O remetente de teste do Resend so entrega no endereco do dono da conta. */
+function canEmailAnyone(env: EnvSource): boolean {
+  return Boolean(
+    env.RESEND_API_KEY && env.EMAIL_FROM && !/@resend\.dev\b/i.test(env.EMAIL_FROM)
+  );
+}
+
+function hasGoogleKeys(env: EnvSource): boolean {
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
+
 function isD1Binding(value: unknown): value is D1Database {
   return (
     typeof value === "object" &&
@@ -234,12 +245,16 @@ function isR2Binding(value: unknown): value is R2Bucket {
   );
 }
 
-async function readCloudflareEnvMap(): Promise<Map<string, unknown>> {
-  const { env } = await getCloudflareContext({ async: true });
+function toEnvMap(env: unknown): Map<string, unknown> {
   if (!env || typeof env !== "object") {
     return new Map();
   }
   return new Map(Object.entries(env));
+}
+
+async function readCloudflareEnvMap(): Promise<Map<string, unknown>> {
+  const { env } = await getCloudflareContext({ async: true });
+  return toEnvMap(env);
 }
 
 // Leitura leve para rotas publicas que precisam apenas de ACCESS_MODE dinamico do Worker.
@@ -267,23 +282,30 @@ export async function getRuntimeSiteOrigin(): Promise<string> {
     : "http://localhost:3000";
 }
 
-export async function getRuntimeGoogleAuthEnabled(): Promise<boolean> {
+export interface SignInMethods {
+  google: boolean;
+  /** Conta por e-mail so faz sentido se a confirmacao chega; sem Google, e a unica porta. */
+  email: boolean;
+}
+
+function readSignInMethods(env: EnvSource): SignInMethods {
+  const google = hasGoogleKeys(env);
+  return { google, email: !google || canEmailAnyone(env) };
+}
+
+export async function getRuntimeSignInMethods(): Promise<SignInMethods> {
   try {
-    const rawEnv = await readCloudflareEnvMap();
-    const env = collectEnvSource(rawEnv);
-    return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+    return readSignInMethods(collectEnvSource(await readCloudflareEnvMap()));
   } catch {
-    return Boolean(
-      process.env.GOOGLE_CLIENT_ID?.trim() &&
-        process.env.GOOGLE_CLIENT_SECRET?.trim()
-    );
+    return readSignInMethods(process.env);
   }
 }
 
 // Factory por request (zero singleton global em Cloudflare Workers).
 // `cache` do React so vale dentro de um render: layout e pagina dividem o mesmo.
 export const getRuntimeContext = cache(async (): Promise<RuntimeContext> => {
-  const rawEnv = await readCloudflareEnvMap();
+  const { env: bindings, ctx } = await getCloudflareContext({ async: true });
+  const rawEnv = toEnvMap(bindings);
   const env = collectEnvSource(rawEnv);
 
   const rawDb = rawEnv.get("DB");
@@ -297,7 +319,12 @@ export const getRuntimeContext = cache(async (): Promise<RuntimeContext> => {
   const db = createDb(rawDb);
   const mediaStorage = buildMediaStorage(env, bucket);
   const emailSender = buildEmailSender(env);
-  const auth = createAuth({ db, env, emailSender });
+  const auth = createAuth({
+    db,
+    env,
+    emailSender,
+    runInBackground: (task) => ctx.waitUntil(task),
+  });
   const publicEnv = getPublicEnv(env);
 
   return {
@@ -309,7 +336,7 @@ export const getRuntimeContext = cache(async (): Promise<RuntimeContext> => {
     env,
     giphyApiKey: env.GIPHY_API_KEY ?? null,
     adminAlertEmail: env.ADMIN_ALERT_EMAIL ?? null,
-    hasGoogleAuth: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    signInMethods: readSignInMethods(env),
   };
 });
 

@@ -19,7 +19,11 @@ import {
 } from "@/db/constants";
 import { notSuspended } from "@/db/filters";
 import { mediaAssets, profiles, suspensions, users } from "@/db/schema";
-import { type ProfileNetwork, toProfileUrl } from "@/lib/profile-links";
+import {
+  isProfileUrl,
+  type ProfileNetwork,
+  toProfileUrl,
+} from "@/lib/profile-links";
 import { IdentityError } from "./errors";
 
 export const handleSchema = z
@@ -38,27 +42,14 @@ export const handleSchema = z
       )
   );
 
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return false;
-    }
-    if (parsed.username !== "" || parsed.password !== "") {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function profileLinkSchema(network: ProfileNetwork, message: string) {
   return z
     .union([z.string(), z.null()])
     .optional()
     .transform((value) => toProfileUrl(network, value ?? "") || null)
-    .refine((value) => value === null || isSafeHttpUrl(value), { message })
+    .refine((value) => value === null || isProfileUrl(network, value), {
+      message,
+    })
     .refine((value) => value === null || value.length <= 500, {
       message: "O endereço pode ter no máximo 500 caracteres.",
     });

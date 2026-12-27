@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toProfileUrl } from "./profile-links";
+import { isProfileUrl, toProfileUrl } from "./profile-links";
 
 describe("toProfileUrl", () => {
   it("completes a handle with the network address", () => {
@@ -34,5 +34,24 @@ describe("toProfileUrl", () => {
     expect(toProfileUrl("website", "@bia")).toBe("@bia");
     expect(toProfileUrl("instagram", "bia fontes")).toBe("bia fontes");
     expect(toProfileUrl("website", "bia@empresa.com")).toBe("bia@empresa.com");
+  });
+});
+
+describe("isProfileUrl", () => {
+  it("only accepts an address of the network itself", () => {
+    expect(isProfileUrl("instagram", "https://www.instagram.com/bia")).toBe(true);
+    expect(isProfileUrl("instagram", "https://instagram.com/bia")).toBe(true);
+    expect(isProfileUrl("youtube", "https://youtu.be/abc")).toBe(true);
+    expect(isProfileUrl("linkedin", "https://br.linkedin.com/in/bia")).toBe(true);
+    expect(isProfileUrl("instagram", "https://exemplo.com/bia")).toBe(false);
+    expect(isProfileUrl("instagram", "https://notinstagram.com/bia")).toBe(false);
+    expect(isProfileUrl("instagram", "https://instagram.com.golpe.test/")).toBe(
+      false
+    );
+  });
+
+  it("accepts any http address as the own site, and no other scheme", () => {
+    expect(isProfileUrl("website", "https://bia.com.br")).toBe(true);
+    expect(isProfileUrl("website", "javascript:alert(1)")).toBe(false);
   });
 });

@@ -22,10 +22,10 @@ import { ShareButton } from "@/components/share/share-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PROFILE_NICHE_LABELS, SEGMENT_LABELS } from "@/db/constants";
+import { isSafeHttpUrl } from "@/lib/links";
 import {
   formatMonthYear,
   formatShortDate,
-  isSafeHttpUrl,
   serializePostsForClient,
   serializeProfilesForClient,
 } from "@/lib/presentation";

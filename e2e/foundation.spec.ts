@@ -169,6 +169,8 @@ test.describe("Clubinhu foundation & public flows", () => {
     ).json()) as { start_url: string; icons: { src: string }[] };
     expect(manifest.start_url).toBe("/feed");
     const icons = manifest.icons.map((icon) => icon.src);
+    // Alguns navegadores pedem este endereco sem olhar o <link rel="icon">.
+    expect((await request.get("/favicon.ico")).status()).toBe(200);
     for (const image of ["/og.png", "/og-palavrinha.png", ...icons]) {
       expect((await request.get(image)).headers()["content-type"]).toBe(
         "image/png"

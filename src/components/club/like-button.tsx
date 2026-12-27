@@ -28,8 +28,9 @@ export interface LikeState {
 }
 
 export interface LikeButtonProps {
-  like: LikeState;
-  /** Complemento do nome acessivel, por exemplo "publicação de Rita". */
+  /** Sem total, na demonstracao da landing. */
+  like: Omit<LikeState, "count"> & { count: number | null };
+  /** Complemento do nome acessivel, por exemplo "post de Rita". */
   targetLabel: string;
   size?: "sm" | "default";
   /** Em um projeto, a curtida vale como voto. Em fila apertada, so o icone. */
@@ -85,19 +86,25 @@ export function LikeButton({
       <span className="sr-only">
         {vote === "text" ? "em" : vote ? "Votar em" : "Curtir"} {targetLabel},
       </span>
-      <span className="overflow-hidden tabular-nums">
-        <span
-          key={count}
-          className={cn(
-            "block",
-            direction === "up" && "count-up",
-            direction === "down" && "count-down"
-          )}
-        >
-          {count}
-        </span>
-      </span>
-      <span className="sr-only">{vote ? votesUnit(count) : likesUnit(count)}</span>
+      {count === null ? null : (
+        <>
+          <span className="overflow-hidden tabular-nums">
+            <span
+              key={count}
+              className={cn(
+                "block",
+                direction === "up" && "count-up",
+                direction === "down" && "count-down"
+              )}
+            >
+              {count}
+            </span>
+          </span>
+          <span className="sr-only">
+            {vote ? votesUnit(count) : likesUnit(count)}
+          </span>
+        </>
+      )}
     </button>
   );
 }

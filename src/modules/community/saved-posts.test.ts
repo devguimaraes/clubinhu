@@ -47,7 +47,7 @@ describe("saved posts", () => {
 
   it("refuses missing posts and hides deleted or suspended content", async () => {
     await expect(setPostSaved(db, "ana", "nada", true)).rejects.toThrow(
-      "não encontrada"
+      "não encontrado"
     );
     const deleted = await post("bia", "some");
     await setPostSaved(db, "ana", deleted, true);

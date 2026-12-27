@@ -86,7 +86,7 @@ const mediaAssetIdsSchema = z
   .array(z.string().uuid("Identificador de mídia inválido."))
   .max(
     UPLOAD_LIMITS.post.maxFiles,
-    `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`
+    `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por post.`
   )
   .refine((ids) => new Set(ids).size === ids.length, {
     message: "Não é permitido anexar o mesmo arquivo duas vezes.",
@@ -105,7 +105,7 @@ export const createPostInputSchema = z
     body: z
       .string()
       .trim()
-      .max(5000, "A publicação pode ter no máximo 5.000 caracteres.")
+      .max(5000, "O post pode ter no máximo 5.000 caracteres.")
       .default(""),
     mediaAssetIds: mediaAssetIdsSchema.default([]),
     segment: z.enum(SEGMENTS).nullable().default(null),
@@ -145,7 +145,7 @@ export const updatePostInputSchema = z.object({
   body: z
     .string()
     .trim()
-    .max(5000, "A publicação pode ter no máximo 5.000 caracteres."),
+    .max(5000, "O post pode ter no máximo 5.000 caracteres."),
   /** So para quem ja e Project; um Post comum nao vira Project depois. */
   project: projectFieldsSchema.optional(),
   /** A lista final, na ordem. Ausente, as imagens ficam como estao. */
@@ -626,7 +626,7 @@ export async function createPost(
     throw new CommunityError(
       "VALIDATION_ERROR",
       400,
-      parsed.error.issues[0]?.message ?? "Dados da publicação inválidos."
+      parsed.error.issues[0]?.message ?? "Dados do post inválidos."
     );
   }
 
@@ -734,7 +734,7 @@ export async function createPost(
       throw new CommunityError(
         "INVALID_MEDIA",
         409,
-        "Uma ou mais mídias já foram anexadas a outra publicação."
+        "Uma ou mais mídias já foram anexadas a outro post."
       );
     }
   }
@@ -794,14 +794,14 @@ export async function updatePost(
     .limit(1);
 
   if (!existing || existing.deletedAt !== null) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
 
   if (existing.authorId !== userId) {
     throw new CommunityError(
       "FORBIDDEN",
       403,
-      "Você só pode editar suas próprias publicações."
+      "Você só pode editar os seus próprios posts."
     );
   }
 
@@ -809,7 +809,7 @@ export async function updatePost(
     throw new CommunityError(
       "VALIDATION_ERROR",
       400,
-      "Esta publicação não é um projeto."
+      "Este post não é um projeto."
     );
   }
   const project = existing.project
@@ -833,7 +833,7 @@ export async function updatePost(
       throw new CommunityError(
         "VALIDATION_ERROR",
         400,
-        "A publicação precisa ter texto ou pelo menos uma mídia."
+        "O post precisa ter texto ou pelo menos uma mídia."
       );
     }
   }
@@ -888,7 +888,7 @@ export async function updatePost(
 
   const updated = await getPostById(db, postId, userId);
   if (!updated) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
   return updated;
 }
@@ -957,14 +957,14 @@ export async function deletePost(
     .limit(1);
 
   if (!existing || existing.deletedAt !== null) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
 
   if (existing.authorId !== actor.userId && actor.role !== "admin") {
     throw new CommunityError(
       "FORBIDDEN",
       403,
-      "Você não tem permissão para apagar esta publicação."
+      "Você não tem permissão para apagar este post."
     );
   }
 
@@ -1045,7 +1045,7 @@ export async function setPostExternalShare(
     .returning({ id: posts.id });
 
   if (!updated) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
 }
 
@@ -1101,7 +1101,7 @@ export async function setPostPinned(
     throw new CommunityError(
       "FORBIDDEN",
       403,
-      "Apenas administradores podem fixar publicações."
+      "Apenas administradores podem fixar posts."
     );
   }
 
@@ -1115,12 +1115,12 @@ export async function setPostPinned(
     .returning({ id: posts.id });
 
   if (!updated) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
 
   const post = await getPostById(db, postId, actor.userId);
   if (!post) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
   return post;
 }

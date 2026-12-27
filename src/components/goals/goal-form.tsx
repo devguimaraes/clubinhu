@@ -17,7 +17,7 @@ const VISIBILITIES: readonly {
   { value: "pair", label: "Só a minha dupla" },
   {
     value: "club",
-    label: "O clube todo",
+    label: "Todos os membros",
     hint: "Se você estiver sem dupla, podem convidar você.",
   },
 ];

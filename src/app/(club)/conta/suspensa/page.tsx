@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { SiteLinks } from "@/components/site-links";
 import { requireUserOrRedirect } from "@/lib/server-guards";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function SuspendedAccountPage() {
       <Button variant="secondary" size="lg" asChild>
         <Link href="/conta/privacidade">Seus dados e conta</Link>
       </Button>
+      <SiteLinks />
     </div>
   );
 }

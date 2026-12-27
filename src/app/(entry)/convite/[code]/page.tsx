@@ -90,7 +90,7 @@ export default async function InvitationPage({
   return (
     <EntryScreen tone="full">
       <EntryIntro
-        title="Tem convite pra você."
+        title="Tem convite para você."
         text={
           <>
             <p>

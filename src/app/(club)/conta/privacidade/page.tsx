@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageTitle } from "@/components/club/page-title";
 import { PrivacyControls } from "@/components/club/privacy-controls";
+import { SiteLinks } from "@/components/site-links";
 import { requireUserOrRedirect } from "@/lib/server-guards";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function PrivacyPage() {
         </p>
       </div>
       <PrivacyControls />
+      <SiteLinks />
     </div>
   );
 }

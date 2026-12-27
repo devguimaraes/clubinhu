@@ -17,13 +17,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -219,7 +212,7 @@ export default async function DesignSystemPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="ds-post">Post</Label>
-            <Textarea id="ds-post" placeholder="Conta pra gente." />
+            <Textarea id="ds-post" placeholder="O que você quer contar ou perguntar?" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="ds-disabled">E-mail</Label>
@@ -259,7 +252,7 @@ export default async function DesignSystemPage() {
         </Tabs>
       </Section>
 
-      <Section title="Avatares, cartão e carregamento">
+      <Section title="Avatares e carregamento">
         <div className="flex flex-wrap items-center gap-3">
           {["ritanunes", "caioandrade", "teosantana", "marina", "bruno", "ana"].map(
             (handle) => (
@@ -271,22 +264,11 @@ export default async function DesignSystemPage() {
             )
           )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Silêncio. O Prazo agradece.</CardTitle>
-              <CardDescription>Ninguém postou aqui ainda.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button size="sm">Postar oportunidade</Button>
-            </CardContent>
-          </Card>
-          <div className="space-y-3 rounded-xl border p-6">
-            <EyesLoader />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
+        <div className="max-w-md space-y-3">
+          <EyesLoader />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-1/2" />
         </div>
       </Section>
     </div>

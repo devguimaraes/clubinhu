@@ -48,7 +48,8 @@ export function WaitlistForm() {
         <div className="space-y-3">
           <h2 className={LANDING_TITLE}>Peça o seu convite</h2>
           <p className="text-lg">
-            Ele chega no seu e-mail, por ordem de chegada na lista.
+            Entrar é gratuito. O convite chega no seu e-mail, por ordem de
+            chegada.
           </p>
         </div>
 
@@ -62,7 +63,7 @@ export function WaitlistForm() {
               <strong className="block font-heading text-2xl font-extrabold">
                 Você está na lista.
               </strong>
-              Quando for a sua vez, o convite chega por e-mail.
+              Quando for a sua vez, o convite chega no seu e-mail.
             </p>
           </div>
         ) : (

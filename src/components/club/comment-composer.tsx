@@ -227,7 +227,7 @@ export function CommentComposer({
           aria-label={
             replyTo ? `Resposta para ${replyTo.authorLabel}` : "Comentário"
           }
-          placeholder="Dá o seu pitaco"
+          placeholder="Escreva um comentário"
           maxLength={COMMENT_MAX}
           readOnly={isSubmitting}
           rows={1}

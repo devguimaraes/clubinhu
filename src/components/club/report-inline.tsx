@@ -96,7 +96,17 @@ export function ReportInline({
       onSubmit={handleSubmit}
       className="mt-3 space-y-3 rounded-xl bg-muted p-4"
     >
-      <p className="font-bold">Denunciar {TARGET_LABELS[targetType]}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="font-bold">Denunciar {TARGET_LABELS[targetType]}</p>
+        {/* Em outra aba, para nao perder o que ja foi escrito. */}
+        <a
+          href="/regras"
+          target="_blank"
+          className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        >
+          Ler as regras
+        </a>
+      </div>
 
       {PRIVACY_NOTES[targetType] ? (
         <p className="text-sm">{PRIVACY_NOTES[targetType]}</p>

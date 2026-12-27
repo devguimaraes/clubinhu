@@ -86,7 +86,7 @@ export function OnboardingFlow({
         />
         <div className="space-y-2.5">
           <Button size="lg" className={PAPER_BUTTON} asChild>
-            <Link href="/feed">Entrar no grupinho</Link>
+            <Link href="/feed">Entrar no Grupinho</Link>
           </Button>
           <ShareButton
             subject={{
@@ -99,7 +99,7 @@ export function OnboardingFlow({
             className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-white font-semibold outline-none hover:bg-white/15 focus-visible:ring-[3px] focus-visible:ring-white"
           >
             <Share2 className="size-5" aria-hidden="true" />
-            Mostrar carteirinha
+            Compartilhar carteirinha
           </ShareButton>
         </div>
       </EntryScreen>
@@ -189,7 +189,7 @@ export function OnboardingFlow({
         >
           <EntryHeading
             title="Quem é você?"
-            text="Vai preenchendo e a carteirinha escreve junto."
+            text="Preencha e veja a carteirinha ficar pronta."
             step={2}
           />
           <FormError message={error} />

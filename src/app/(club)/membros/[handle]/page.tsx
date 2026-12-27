@@ -200,7 +200,7 @@ export default async function MemberProfilePage({
               className={cn(buttonVariants({ size: "lg" }), "flex-1 px-4")}
             >
               <Share2 className="size-[1.125rem]" aria-hidden="true" />
-              Mostrar carteirinha
+              Compartilhar carteirinha
             </ShareButton>
             <Button variant="outline" size="lg" asChild>
               <Link href="/conta/perfil">Editar</Link>
@@ -244,7 +244,7 @@ export default async function MemberProfilePage({
       <div className="flex flex-1 flex-col">
         {isOwn || withProjects ? (
           <UnderlineTabs
-            label={isOwn ? "Suas publicações" : "Publicações"}
+            label={isOwn ? "Seus posts" : "Posts"}
             tabs={[
               {
                 href: baseHref,

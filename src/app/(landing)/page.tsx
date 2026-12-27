@@ -15,6 +15,7 @@ import { HeroLogo } from "@/components/landing/hero-logo";
 import { Inside } from "@/components/landing/inside";
 import { JobStrip } from "@/components/landing/job-strip";
 import { NextUp } from "@/components/landing/next-up";
+import { SiteFooter } from "@/components/landing/site-footer";
 import { LANDING_TITLE, LANDING_WRAP } from "@/components/landing/styles";
 import { WaitlistForm } from "@/components/landing/waitlist-form";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export const dynamic = "force-dynamic";
 /** Continua o tomate do topo ate a barra do celular. */
 export const viewport: Viewport = { themeColor: "#db3a1e" };
 
-const TITLE = `${BRAND_NAME} | Comunidade de social media, creators e agências`;
+const TITLE = `${BRAND_NAME}: comunidade de social media, creators e agências`;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -82,7 +83,7 @@ function faq(isInviteOnly: boolean, hasGame: boolean) {
     {
       question: "Quem lê o que eu escrevo?",
       answer:
-        "Só membros. Posts, comentários e perfis não aparecem no Google, e um post só pode ser compartilhado fora daqui se você liberar. Mensagem direta só aparece para quem está na conversa, e a meta do mês fica entre a dupla ou aberta ao clube, como você escolher. Se algo passar do limite, denuncie: a equipe analisa, remove e, se precisar, suspende a conta.",
+        "Só membros. Posts, comentários e perfis não aparecem no Google, e um post só pode ser compartilhado fora daqui se você liberar. Mensagem direta só aparece para quem está na conversa, e a meta do mês fica entre a dupla ou aberta a todos os membros, como você escolher. Se algo passar do limite, denuncie: a equipe analisa, remove e, se precisar, suspende a conta.",
     },
     {
       question: "Preciso postar sempre?",
@@ -92,7 +93,7 @@ function faq(isInviteOnly: boolean, hasGame: boolean) {
     {
       question: "Posso apagar os meus dados?",
       answer:
-        "Sim. Nas configurações, você baixa tudo o que publicou ou exclui a conta quando quiser.",
+        "Sim. Em Seus dados e conta, você baixa tudo o que publicou ou exclui a conta quando quiser.",
     },
   ];
 }
@@ -216,14 +217,14 @@ export default async function LandingPage() {
       <div className="sticky top-0 z-40 border-b bg-background">
         <nav
           aria-label="Nesta página"
-          className={cn(LANDING_WRAP, "flex h-16 items-center gap-2")}
+          className={cn(LANDING_WRAP, "flex h-16 items-center gap-1 sm:gap-2")}
         >
           <a
             href="#topo"
             aria-label="Voltar ao topo"
             className="mr-auto flex min-h-11 items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           >
-            <Logo className="w-32" />
+            <Logo className="w-24 min-[25rem]:w-32" />
           </a>
           {ANCHORS.map((anchor) => (
             <a
@@ -234,10 +235,16 @@ export default async function LandingPage() {
               {anchor.label}
             </a>
           ))}
+          <Link
+            href="/entrar"
+            className="flex min-h-11 items-center rounded-lg px-3 font-semibold outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            Entrar
+          </Link>
           <JoinButton
             isInviteOnly={isInviteOnly}
             variant="outline"
-            className="ml-2 h-11 px-5"
+            className="h-11 px-3.5 sm:px-5"
           />
         </nav>
       </div>
@@ -310,11 +317,7 @@ export default async function LandingPage() {
         </section>
       </main>
 
-      <footer className="mt-auto bg-brand-ink text-white">
-        <div className={cn(LANDING_WRAP, "py-9")}>
-          <Logo className="w-36" />
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

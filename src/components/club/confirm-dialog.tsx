@@ -50,7 +50,7 @@ export function ConfirmDialog({
             <div className="mt-6 grid grid-cols-2 gap-2.5">
               <AlertDialog.Cancel asChild>
                 <Button variant="secondary" size="lg">
-                  Deixa lá
+                  Cancelar
                 </Button>
               </AlertDialog.Cancel>
               <AlertDialog.Action asChild>

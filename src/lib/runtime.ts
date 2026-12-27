@@ -7,6 +7,7 @@ import {
   type AccessMode,
   type EnvSource,
   getAccessMode,
+  getContactEmail,
   getPublicEnv,
 } from "@/lib/env";
 import {
@@ -167,6 +168,7 @@ function collectEnvSource(rawEnv: ReadonlyMap<string, unknown>): EnvSource {
     "RESEND_API_KEY",
     "EMAIL_FROM",
     "ADMIN_ALERT_EMAIL",
+    "CONTACT_EMAIL",
     "GIPHY_API_KEY",
     "R2_ACCOUNT_ID",
     "R2_ACCESS_KEY_ID",
@@ -282,6 +284,15 @@ export async function getRuntimeSiteOrigin(): Promise<string> {
   return raw && URL.canParse(raw)
     ? new URL(raw).origin
     : "http://localhost:3000";
+}
+
+/** E-mail publico da equipe. Sem ele, os links de contato nao aparecem. */
+export async function getRuntimeContactEmail(): Promise<string | undefined> {
+  try {
+    return getContactEmail(collectEnvSource(await readCloudflareEnvMap()));
+  } catch {
+    return getContactEmail(process.env);
+  }
 }
 
 export interface SignInMethods {

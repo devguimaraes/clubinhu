@@ -96,7 +96,7 @@ export default async function GoalsPage({
       {clubGoals.length > 0 ? (
         <section aria-labelledby="club-goals" className="space-y-4">
           <h2 id="club-goals" className="text-lg font-extrabold">
-            Metas do clube
+            Metas dos membros
           </h2>
           <ClubGoals
             goals={clubGoals}

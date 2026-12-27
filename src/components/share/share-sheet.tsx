@@ -68,7 +68,7 @@ export type ShareSubject =
 
 const TITLES: Record<ShareSubject["kind"], string> = {
   post: "Compartilhar",
-  member: "Mostrar carteirinha",
+  member: "Compartilhar carteirinha",
   word: "Compartilhar resultado",
 };
 const STYLES = {

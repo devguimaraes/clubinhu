@@ -9,7 +9,7 @@ export default function ClubNotFound() {
       mascot="pauta"
       mood="doubtful"
       title="Isto não está mais aqui"
-      text="Alguém apagou, ou o link veio pela metade."
+      text="Pode ter sido apagado, ou o link veio incompleto."
     >
       <Button size="lg" asChild>
         <Link href="/feed">Voltar para a timeline</Link>

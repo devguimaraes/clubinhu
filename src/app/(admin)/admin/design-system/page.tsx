@@ -231,7 +231,9 @@ export default async function DesignSystemPage() {
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
             <AlertTitle>Esta tela não abriu</AlertTitle>
-            <AlertDescription>Já estamos vendo. Tente de novo.</AlertDescription>
+            <AlertDescription>
+              O erro foi nosso. Tente de novo em instantes.
+            </AlertDescription>
           </Alert>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -30,14 +30,14 @@ export function PasswordField({
   onChange,
   state,
   isNew = false,
-  forgotHref,
+  forgot,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   state: ReturnType<typeof usePasswordMood>;
   isNew?: boolean;
-  forgotHref?: string;
+  forgot?: { href: string; onClick: () => void };
 }) {
   const Icon = state.revealed ? EyeOff : Eye;
   return (
@@ -72,9 +72,10 @@ export function PasswordField({
           Oito caracteres ou mais.
         </p>
       ) : null}
-      {forgotHref ? (
+      {forgot ? (
         <Link
-          href={forgotHref}
+          href={forgot.href}
+          onClick={forgot.onClick}
           className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
         >
           Esqueci a senha

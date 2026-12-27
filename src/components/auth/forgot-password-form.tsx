@@ -5,11 +5,14 @@ import { EmailField } from "@/components/auth/email-field";
 import { EntryLink } from "@/components/auth/entry-link";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
+import { useRememberedEmail } from "@/components/auth/remembered-email";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export function ForgotPasswordForm() {
-  const [email, setEmail] = useState("");
+  const typedAtLogin = useRememberedEmail("login");
+  const [draft, setDraft] = useState<string | null>(null);
+  const email = draft ?? typedAtLogin ?? "";
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -70,12 +73,12 @@ export function ForgotPasswordForm() {
     <EntryScreen mood="doubtful">
       <EntryHeading
         title="Esqueci a senha"
-        text="Mandamos um link para você criar outra."
+        text="Digite o e-mail da sua conta para receber um link e criar uma senha nova."
         back={{ href: "/entrar" }}
       />
       <FormError message={error} />
       <form onSubmit={handleSubmit} className="space-y-4">
-        <EmailField id="forgot-email" value={email} onChange={setEmail} />
+        <EmailField id="forgot-email" value={email} onChange={setDraft} />
         <Button type="submit" size="lg" className="w-full" loading={pending}>
           Mandar link
         </Button>

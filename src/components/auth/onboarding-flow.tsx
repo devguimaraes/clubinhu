@@ -286,7 +286,7 @@ export function OnboardingFlow({
         <form action={submitProfile} className="flex flex-col gap-4">
           <EntryHeading
             title="O que você faz?"
-            text="É assim que os outros membros te encontram."
+            text="É assim que os outros membros encontram você."
             step={3}
             back={{ onClick: () => setStep("name") }}
           />

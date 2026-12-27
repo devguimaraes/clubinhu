@@ -92,30 +92,55 @@ export function pendingSignUp(options: {
             ctx.context.secret,
             cookie.attributes
           );
-          if (email === user.email) {
-            await sendVerificationEmailFn(ctx, user);
-            return ctx.json({ status: true });
-          }
+          const taken =
+            email === user.email
+              ? null
+              : await ctx.context.internalAdapter.findUserByEmail(email);
+          const updated =
+            taken || email === user.email
+              ? user
+              : await ctx.context.internalAdapter.updateUser(user.id, {
+                  email,
+                  ...(isPlaceholderName(user)
+                    ? { name: email.split("@")[0] }
+                    : {}),
+                });
 
-          const taken = await ctx.context.internalAdapter.findUserByEmail(email);
-          if (taken) {
-            await ctx.context.runInBackgroundOrAwait(
-              options.onExistingUser(taken.user)
-            );
-            return ctx.json({ status: true });
+          // A falha no envio tambem responde igual, com ou sem dono do endereco.
+          try {
+            await (taken
+              ? options.onExistingUser(taken.user)
+              : sendVerificationEmailFn(ctx, { ...user, ...updated, email }));
+            return ctx.json({ sent: true });
+          } catch (error) {
+            ctx.context.logger.error("Failed to send pending email", error);
+            return ctx.json({ sent: false });
           }
-
-          const updated = await ctx.context.internalAdapter.updateUser(user.id, {
-            email,
-            ...(isPlaceholderName(user) ? { name: email.split("@")[0] } : {}),
-          });
-          await sendVerificationEmailFn(ctx, { ...user, ...updated, email });
-          return ctx.json({ status: true });
         }
       ),
     },
     hooks: {
       after: [
+        {
+          // Conta ja confirmada nao recebe outro link; recebe o aviso de que existe.
+          matcher: (ctx) => ctx.path === "/send-verification-email",
+          handler: createAuthMiddleware(async (ctx) => {
+            if (isAPIError(ctx.context.returned)) {
+              return;
+            }
+            const email = z
+              .object({ email: z.string() })
+              .safeParse(ctx.body).data?.email;
+            const found = email
+              ? await ctx.context.internalAdapter.findUserByEmail(email)
+              : null;
+            if (found?.user.emailVerified) {
+              await ctx.context.runInBackgroundOrAwait(
+                options.onExistingUser(found.user)
+              );
+            }
+          }),
+        },
         {
           matcher: (ctx) =>
             ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email",

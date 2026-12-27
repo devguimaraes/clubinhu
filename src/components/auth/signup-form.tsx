@@ -8,7 +8,7 @@ import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
 import { GoogleButton, OrWithEmail } from "@/components/auth/google-button";
 import { PasswordField, usePasswordMood } from "@/components/auth/password-field";
-import { rememberPendingEmail } from "@/components/auth/pending-email";
+import { rememberEmail } from "@/components/auth/remembered-email";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/entry-paths";
@@ -75,7 +75,7 @@ export function SignupForm({ methods, invitationCode }: SignupFormProps) {
         );
         return;
       }
-      rememberPendingEmail(address);
+      rememberEmail("pending", address);
       router.push("/verificar-email");
     } catch {
       setErrorMessage("Falha de conexão. Tente de novo em instantes.");

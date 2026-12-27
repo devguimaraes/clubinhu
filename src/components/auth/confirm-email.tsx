@@ -7,9 +7,9 @@ import { EntryLink } from "@/components/auth/entry-link";
 import { EntryHeading } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
 import {
-  rememberPendingEmail,
-  usePendingEmail,
-} from "@/components/auth/pending-email";
+  rememberEmail,
+  useRememberedEmail,
+} from "@/components/auth/remembered-email";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/entry-paths";
@@ -26,10 +26,12 @@ export function ConfirmEmail({
   linkExpired: boolean;
 }) {
   const router = useRouter();
-  const typedEmail = usePendingEmail();
+  const typedEmail = useRememberedEmail("pending");
   const [corrected, setCorrected] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
-  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
+  const [status, setStatus] = useState<
+    "idle" | "sending" | "sent" | "failed"
+  >("idle");
   const [error, setError] = useState<string | null>(null);
   const email = corrected ?? knownEmail ?? typedEmail;
   const expired = linkExpired && status !== "sent";
@@ -44,13 +46,13 @@ export function ConfirmEmail({
       });
       if (result.error) {
         setError(result.error.status === 429 ? RATE_LIMITED : NOT_SENT);
-        setStatus("idle");
+        setStatus("failed");
         return;
       }
       setStatus("sent");
     } catch {
       setError(NOT_SENT);
-      setStatus("idle");
+      setStatus("failed");
     }
   }
 
@@ -74,10 +76,12 @@ export function ConfirmEmail({
         setStatus("idle");
         return;
       }
-      rememberPendingEmail(address);
+      // O endereco ja mudou na conta, mesmo quando o envio falha.
+      rememberEmail("pending", address);
       setCorrected(address);
       setDraft(null);
-      setStatus("sent");
+      setError(result.data.sent ? null : NOT_SENT);
+      setStatus(result.data.sent ? "sent" : "failed");
     } catch {
       setError(NOT_SENT);
       setStatus("idle");
@@ -89,7 +93,7 @@ export function ConfirmEmail({
       <>
         <EntryHeading
           title="Corrija o e-mail"
-          text="Mandamos outro link. O seu convite continua valendo."
+          text="Digite o endereço certo para receber outro link. O seu convite continua valendo."
           step={1}
           back={{ onClick: () => setDraft(null) }}
         />
@@ -123,11 +127,13 @@ export function ConfirmEmail({
             <p role="status">
               {expired
                 ? "Peça outro. Ele vai para "
-                : status === "sent"
-                  ? "Mandamos outro link para "
-                  : "Mandamos um link para "}
+                : status === "failed"
+                  ? "O link vai para "
+                  : status === "sent"
+                    ? "Mandamos outro link para "
+                    : "Mandamos um link para "}
               <strong className="break-all text-foreground">{email}</strong>.
-              {expired
+              {expired || status === "failed"
                 ? null
                 : " Se não chegar em alguns minutos, olhe o spam."}
             </p>

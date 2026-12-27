@@ -228,6 +228,26 @@ describe("account access by e-mail", () => {
     expect(mail.sent[0]?.subject).toBe("Você já tem conta no Grupinho");
     expect(mail.sent[0]?.text).toContain(`${ORIGIN}/esqueci-senha`);
     expect(await usesCount()).toBe(0);
+
+    // "Mandar de novo" responde igual ao de quem ainda vai confirmar.
+    const resend = await browser.post("/send-verification-email", {
+      email: "admin@clubinhu.test",
+      callbackURL: EMAIL_CONFIRMED_PATH,
+    });
+    expect(resend.status).toBe(200);
+    expect(await resend.json()).toEqual({ status: true });
+    expect(mail.sent).toHaveLength(2);
+    expect(mail.sent[1]?.subject).toBe("Você já tem conta no Grupinho");
+  });
+
+  it("answers a resend to an unknown address without sending anything", async () => {
+    const response = await new Browser(auth).post("/send-verification-email", {
+      email: "ninguem@clubinhu.test",
+      callbackURL: EMAIL_CONFIRMED_PATH,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: true });
+    expect(mail.sent).toHaveLength(0);
   });
 
   it("does not reveal that the corrected address belongs to someone else", async () => {
@@ -238,7 +258,7 @@ describe("account access by e-mail", () => {
       callbackURL: EMAIL_CONFIRMED_PATH,
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: true });
+    expect(await response.json()).toEqual({ sent: true });
     expect(mail.sent.at(-1)?.subject).toBe("Você já tem conta no Grupinho");
     // Recarregar a pagina tambem nao pode contar.
     expect(await browser.pendingEmail()).toBe("admin@clubinhu.test");
@@ -249,6 +269,29 @@ describe("account access by e-mail", () => {
     });
     expect(fixed.status).toBe(200);
     expect(await browser.pendingEmail()).toBe("joana.prado@clubinhu.test");
+    await browser.open(linkOf(mail.sent.at(-1)));
+    expect(await browser.isSignedIn()).toBe(true);
+  });
+
+  it("keeps the corrected address when the e-mail fails, whoever owns it", async () => {
+    const browser = new Browser(auth);
+    await signUp(browser, "joana@clubinhu.test");
+    mail.shouldFail = true;
+    for (const email of ["admin@clubinhu.test", "joana.prado@clubinhu.test"]) {
+      const response = await browser.post("/pending-sign-up/change-email", {
+        email,
+        callbackURL: EMAIL_CONFIRMED_PATH,
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ sent: false });
+      expect(await browser.pendingEmail()).toBe(email);
+    }
+
+    mail.shouldFail = false;
+    await browser.post("/send-verification-email", {
+      email: "joana.prado@clubinhu.test",
+      callbackURL: EMAIL_CONFIRMED_PATH,
+    });
     await browser.open(linkOf(mail.sent.at(-1)));
     expect(await browser.isSignedIn()).toBe(true);
   });

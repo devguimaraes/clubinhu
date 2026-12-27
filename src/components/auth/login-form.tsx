@@ -8,7 +8,7 @@ import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
 import { GoogleButton, OrWithEmail } from "@/components/auth/google-button";
 import { PasswordField, usePasswordMood } from "@/components/auth/password-field";
-import { rememberPendingEmail } from "@/components/auth/pending-email";
+import { rememberEmail } from "@/components/auth/remembered-email";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { LOGIN_NOTICES, type LoginNotice } from "@/lib/login-notice";
@@ -53,7 +53,7 @@ export function LoginForm({
           return;
         }
         if (error.code === "EMAIL_NOT_VERIFIED" || error.status === 403) {
-          rememberPendingEmail(email.trim());
+          rememberEmail("pending", email.trim());
           router.push("/verificar-email");
           return;
         }
@@ -121,7 +121,14 @@ export function LoginForm({
           value={password}
           onChange={setPassword}
           state={passwordState}
-          forgotHref={methods.email ? "/esqueci-senha" : undefined}
+          forgot={
+            methods.email
+              ? {
+                  href: "/esqueci-senha",
+                  onClick: () => rememberEmail("login", email.trim()),
+                }
+              : undefined
+          }
         />
         <Button
           type="submit"

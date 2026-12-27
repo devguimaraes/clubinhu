@@ -3,7 +3,7 @@ import type { ActionResult } from "@/app/(club)/actions";
 import { getActionErrorMessage } from "@/lib/presentation";
 import {
   getRuntimeContext,
-  requireServerMember,
+  requireServerCardholder,
   type RuntimeContext,
 } from "@/lib/runtime";
 
@@ -16,7 +16,7 @@ export async function asMember<Schema extends z.ZodType, Data = undefined>(
     input: z.output<Schema>,
     context: {
       runtime: RuntimeContext;
-      user: Awaited<ReturnType<typeof requireServerMember>>["user"];
+      user: Awaited<ReturnType<typeof requireServerCardholder>>["user"];
     }
   ) => Promise<ActionResult<Data> | void>
 ): Promise<ActionResult<Data>> {
@@ -26,7 +26,7 @@ export async function asMember<Schema extends z.ZodType, Data = undefined>(
   }
   try {
     const runtime = await getRuntimeContext();
-    const { user } = await requireServerMember({ runtime });
+    const { user } = await requireServerCardholder({ runtime });
     return (await run(parsed.data, { runtime, user })) ?? { ok: true };
   } catch (error) {
     return { ok: false, error: getActionErrorMessage(error, fallback) };

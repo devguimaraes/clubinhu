@@ -2,12 +2,14 @@ import { redirect } from "next/navigation";
 import {
   getServerSessionContext,
   requireServerAdmin,
+  requireServerCardholder,
   requireServerMember,
   type RuntimeContext,
 } from "@/lib/runtime";
 import {
   type AuthSessionContext,
   IdentityError,
+  type PublicProfile,
 } from "@/modules/identity";
 
 function buildLoginRedirect(nextPath: string): string {
@@ -20,57 +22,55 @@ function buildLoginRedirect(nextPath: string): string {
   return `/entrar?next=${encodeURIComponent(safeNext)}`;
 }
 
-export async function requireUserOrRedirect(
+/** Cada falta tem a tela que a resolve. */
+async function orRedirect<Session>(
   nextPath: string,
-  runtime?: RuntimeContext
-): Promise<AuthSessionContext> {
+  load: () => Promise<Session>
+): Promise<Session> {
   try {
-    return await getServerSessionContext({ runtime });
-  } catch (error) {
-    if (error instanceof IdentityError && error.code === "UNAUTHENTICATED") {
-      redirect(buildLoginRedirect(nextPath));
-    }
-    throw error;
-  }
-}
-
-export async function requireMemberOrRedirect(
-  nextPath: string,
-  runtime?: RuntimeContext
-): Promise<AuthSessionContext> {
-  try {
-    return await requireServerMember({ runtime });
+    return await load();
   } catch (error) {
     if (error instanceof IdentityError) {
-      if (error.code === "UNAUTHENTICATED") {
-        redirect(buildLoginRedirect(nextPath));
-      }
-      if (error.code === "SUSPENDED") {
-        redirect("/conta/suspensa");
+      switch (error.code) {
+        case "UNAUTHENTICATED":
+          redirect(buildLoginRedirect(nextPath));
+        case "SUSPENDED":
+          redirect("/conta/suspensa");
+        case "PROFILE_REQUIRED":
+          redirect("/onboarding");
+        case "FORBIDDEN":
+          redirect("/feed");
       }
     }
     throw error;
   }
 }
 
-export async function requireAdminOrRedirect(
+export function requireUserOrRedirect(
   nextPath: string,
   runtime?: RuntimeContext
 ): Promise<AuthSessionContext> {
-  try {
-    return await requireServerAdmin({ runtime });
-  } catch (error) {
-    if (error instanceof IdentityError) {
-      if (error.code === "UNAUTHENTICATED") {
-        redirect(buildLoginRedirect(nextPath));
-      }
-      if (error.code === "SUSPENDED") {
-        redirect("/conta/suspensa");
-      }
-      if (error.code === "FORBIDDEN") {
-        redirect("/feed");
-      }
-    }
-    throw error;
-  }
+  return orRedirect(nextPath, () => getServerSessionContext({ runtime }));
+}
+
+export function requireMemberOrRedirect(
+  nextPath: string,
+  runtime?: RuntimeContext
+): Promise<AuthSessionContext> {
+  return orRedirect(nextPath, () => requireServerMember({ runtime }));
+}
+
+/** Telas do clube: ninguem circula sem nome e arroba. */
+export function requireCardholderOrRedirect(
+  nextPath: string,
+  runtime?: RuntimeContext
+): Promise<AuthSessionContext & { profile: PublicProfile }> {
+  return orRedirect(nextPath, () => requireServerCardholder({ runtime }));
+}
+
+export function requireAdminOrRedirect(
+  nextPath: string,
+  runtime?: RuntimeContext
+): Promise<AuthSessionContext> {
+  return orRedirect(nextPath, () => requireServerAdmin({ runtime }));
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { LiveRoom } from "@/components/lives/live-room";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { getLive, listLiveMessages } from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export default async function LiveRoomPage({
   params: Promise<{ id: string }>;
 }) {
   const [{ id }, runtime] = await Promise.all([params, getRuntimeContext()]);
-  const { user } = await requireMemberOrRedirect(
+  const { user } = await requireCardholderOrRedirect(
     `/lives/${encodeURIComponent(id)}`,
     runtime
   );

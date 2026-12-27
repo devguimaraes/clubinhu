@@ -19,6 +19,7 @@ import { SwitchRow } from "./switch-row";
 import { useAttachments } from "./use-attachments";
 
 const POST_MAX = 5_000;
+export const POST_PROMPT = "O que você quer contar ou perguntar?";
 
 export interface ComposerTopicOption {
   id: string;
@@ -29,12 +30,15 @@ export interface ComposerTopicOption {
 export interface PostComposerProps {
   topics: readonly ComposerTopicOption[];
   defaultTopicSlug?: string;
+  /** So entra se nao houver rascunho. */
+  starterText?: string;
   onPublished: (postId: string) => void;
 }
 
 export function PostComposer({
   topics,
   defaultTopicSlug,
+  starterText,
   onPublished,
 }: PostComposerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -43,7 +47,9 @@ export function PostComposer({
 
   const [topicId, setTopicId] = useState(initialTopic);
   const [segment, setSegment] = useState<Segment | null>(null);
-  const [body, setBody] = useDraft("post");
+  const [draft, setBody] = useDraft("post");
+  const [touched, setTouched] = useState(false);
+  const body = draft || (touched ? "" : (starterText ?? ""));
   const [allowExternalShare, setAllowExternalShare] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -134,9 +140,12 @@ export function PostComposer({
 
       <MentionTextarea
         aria-label="Texto do post"
-        placeholder="Conta pra gente. Fica entre nós."
+        placeholder={POST_PROMPT}
         value={body}
-        onValueChange={setBody}
+        onValueChange={(next) => {
+          setTouched(true);
+          setBody(next);
+        }}
         maxLength={POST_MAX}
         rows={4}
         autoFocus

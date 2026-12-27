@@ -266,7 +266,7 @@ export function OnboardingFlow({
             >
               {handleError
                 ? "Esse já tem dono, ou não dá para usar. Tente outro."
-                : "Letras, números, hífen ou underline."}
+                : "Pelo menos 3 caracteres: letras, números, hífen ou underline."}
             </p>
           </div>
           <Button

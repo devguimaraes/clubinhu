@@ -36,7 +36,6 @@ export {
   isHandleAvailable,
   handleSchema,
   profileInputSchema,
-  safeProfileUrlSchema,
   searchDirectory,
   upsertProfile,
   type DirectorySearchParams,

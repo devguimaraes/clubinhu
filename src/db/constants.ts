@@ -174,6 +174,9 @@ export const UPLOAD_LIMITS: Record<MediaPurpose, UploadLimit> = {
 export const REPORT_TARGET_TYPES = ["post", "comment"] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
+/** O que a pessoa digita para excluir a propria conta. */
+export const DELETE_ACCOUNT_WORD = "EXCLUIR";
+
 export const MESSAGE_MAX = 2_000;
 
 export const GOAL_MAX = 120;
@@ -193,7 +196,7 @@ export const GOAL_OUTCOME_LABELS: Record<GoalOutcome, string> = {
 };
 
 /** So quem recebeu ou acompanha ve: a denuncia leva uma copia do texto. */
-export const PRIVATE_REPORT_TYPES = ["message", "goal"] as const;
+export const PRIVATE_REPORT_TYPES = ["message", "goal", "profile"] as const;
 export type PrivateReportType = (typeof PRIVATE_REPORT_TYPES)[number];
 
 export const REPORTABLE_TYPES = [

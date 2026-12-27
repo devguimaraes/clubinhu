@@ -273,6 +273,12 @@ export function PostCard({
               ) : (
                 <span className="truncate">{authorLabel}</span>
               )}
+              {post.author.niche ? (
+                // Em tela estreita quem encolhe e a area, nao o nome.
+                <span className="min-w-0 shrink-[99] truncate text-sm font-normal text-muted-foreground">
+                  {PROFILE_NICHE_LABELS[post.author.niche]}
+                </span>
+              ) : null}
               {post.pinnedAt ? (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
                   <Pin className="size-3" aria-hidden="true" />
@@ -281,9 +287,6 @@ export function PostCard({
               ) : null}
             </p>
             <p className="text-sm text-muted-foreground">
-              {post.author.niche ? (
-                <>{PROFILE_NICHE_LABELS[post.author.niche]} · </>
-              ) : null}
               <RelativeTime iso={post.createdAt} />{" "}
               {project ? "na" : "em"}{" "}
               <Link
@@ -308,12 +311,7 @@ export function PostCard({
                   </Link>
                 </>
               ) : null}
-              {post.editedAt ? (
-                <>
-                  {" "}
-                  <span className="whitespace-nowrap">· editado</span>
-                </>
-              ) : null}
+              {post.editedAt ? ", editado" : null}
             </p>
           </div>
 
@@ -573,15 +571,16 @@ export function PostCard({
             <span className="tabular-nums">{post.commentCount}</span>
             <LinkPending />
           </Link>
-          <ShareButton
-            subject={shareSubject}
-            label={`Compartilhar post de ${authorLabel}`}
-            className={pillClasses}
-          >
-            <Share className="size-[1.125rem]" aria-hidden="true" />
-            {/* Em 320 px a palavra passaria da borda. */}
-            <span className="max-[22rem]:sr-only">Compartilhar</span>
-          </ShareButton>
+          {/* So aparece quando o texto pode mesmo sair do clube. */}
+          {isOwn || post.allowExternalShare ? (
+            <ShareButton
+              subject={shareSubject}
+              label={`Compartilhar post de ${authorLabel}`}
+              className={cn(pillClasses, "tip min-w-11 justify-center")}
+            >
+              <Share className="size-[1.125rem]" aria-hidden="true" />
+            </ShareButton>
+          ) : null}
           <button
             type="button"
             aria-pressed={saved}

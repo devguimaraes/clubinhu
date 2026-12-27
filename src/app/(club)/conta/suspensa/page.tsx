@@ -1,16 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { redirect } from "next/navigation";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { requireUserOrRedirect } from "@/lib/server-guards";
 
 export const dynamic = "force-dynamic";
@@ -27,41 +18,24 @@ export default async function SuspendedAccountPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-6 pt-4">
-      <Card className="border-destructive/40 shadow-none">
-        <CardHeader className="space-y-2">
-          <div className="flex size-10 items-center justify-center rounded-lg border border-destructive/30 bg-destructive/5 text-destructive">
-            <ShieldAlert className="size-5" aria-hidden="true" />
-          </div>
-          <CardTitle className="text-xl tracking-tight">
-            Sua conta está suspensa
-          </CardTitle>
-          <CardDescription>
-            O acesso à timeline, comentários, diretório e busca foi bloqueado
-            temporariamente pela administração.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Alert variant="destructive">
-            <ShieldAlert aria-hidden="true" />
-            <AlertTitle>Motivo informado</AlertTitle>
-            <AlertDescription>{session.suspensionReason}</AlertDescription>
-          </Alert>
-
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Mesmo durante uma suspensão, você mantém acesso completo aos seus
-            direitos de privacidade (LGPD), incluindo exportação de dados em
-            JSON e exclusão definitiva da conta.
-          </p>
-
-          <Button variant="outline" className="w-full" asChild>
-            <Link href="/conta/privacidade">
-              <ShieldCheck className="size-4" aria-hidden="true" />
-              Acessar privacidade e dados
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+    <div className="mx-auto w-full max-w-lg space-y-5 pt-4">
+      <h1 className="text-2xl font-extrabold">Sua conta está suspensa</h1>
+      <p>
+        A equipe do Grupinho suspendeu o seu acesso aos posts, às mensagens e
+        aos membros.
+      </p>
+      <div className="rounded-xl bg-muted px-4 py-3">
+        <h2 className="font-bold">Motivo</h2>
+        <p className="wrap-anywhere whitespace-pre-wrap">
+          {session.suspensionReason}
+        </p>
+      </div>
+      <p className="text-muted-foreground">
+        Você continua podendo baixar os seus dados ou excluir a conta.
+      </p>
+      <Button variant="secondary" size="lg" asChild>
+        <Link href="/conta/privacidade">Seus dados e conta</Link>
+      </Button>
     </div>
   );
 }

@@ -91,7 +91,7 @@ export interface ReportRecord {
 export interface OpenReportView extends ReportRecord {
   targetPreview: string | null;
   targetExists: boolean;
-  /** So em mensagem e meta: o Admin nao tem outra pagina onde ver quem escreveu. */
+  /** So em mensagem, meta e perfil: o Admin nao tem outra pagina onde ver de quem e. */
   targetAuthorHandle: string | null;
 }
 
@@ -132,13 +132,44 @@ async function findReceivedMessage(
   return message ?? null;
 }
 
-/** O texto que so algumas pessoas veem, e que por isso vai copiado na denuncia. */
+async function findReportedProfile(
+  db: Database,
+  reporterId: string,
+  userId: string
+): Promise<{ authorId: string; body: string }> {
+  const [profile] = await db
+    .select({
+      displayName: profiles.displayName,
+      handle: profiles.handle,
+      bio: profiles.bio,
+    })
+    .from(profiles)
+    .where(and(eq(profiles.userId, userId), ne(profiles.userId, reporterId)))
+    .limit(1);
+  if (!profile) {
+    throw new ModerationError("NOT_FOUND", 404, "Perfil não encontrado.");
+  }
+  return {
+    authorId: userId,
+    body: [`${profile.displayName} (@${profile.handle})`, profile.bio]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
+/**
+ * O texto que vai copiado na denuncia: ou so algumas pessoas o veem, ou, como
+ * no perfil, quem escreveu pode trocar antes de o Admin ler.
+ */
 async function readPrivateTarget(
   db: Database,
   reporterId: string,
   targetType: PrivateReportType,
   targetId: string
 ): Promise<{ authorId: string; body: string }> {
+  if (targetType === "profile") {
+    return findReportedProfile(db, reporterId, targetId);
+  }
   if (targetType === "goal") {
     const goal = await readGoalForReport(db, reporterId, targetId);
     if (!goal) {
@@ -154,10 +185,11 @@ async function readPrivateTarget(
 }
 
 const TARGET_LABELS: Record<ReportableType, string> = {
-  post: "publicação",
+  post: "post",
   comment: "comentário",
   message: "mensagem direta",
   goal: "meta",
+  profile: "perfil",
 };
 
 export async function createReport(
@@ -190,7 +222,7 @@ export async function createReport(
   };
   const created: ReportRecord = { ...base, targetType, targetId };
 
-  if (targetType === "message" || targetType === "goal") {
+  if (targetType !== "post" && targetType !== "comment") {
     const target = await readPrivateTarget(
       db,
       reporterUserId,
@@ -216,7 +248,7 @@ export async function createReport(
         "NOT_FOUND",
         404,
         targetType === "post"
-          ? "Publicação não encontrada."
+          ? "Post não encontrado."
           : "Comentário não encontrado."
       );
     }
@@ -324,7 +356,10 @@ export async function listOpenReports(
       resolvedByAdminId: report.resolvedByAdminId,
       resolvedAt: report.resolvedAt,
       createdAt: report.createdAt,
-      targetExists: messageId !== null || goalId !== null,
+      targetExists:
+        report.targetType === "profile"
+          ? handle !== null
+          : messageId !== null || goalId !== null,
       targetPreview: report.body,
       targetAuthorHandle: handle,
     })
@@ -391,7 +426,7 @@ interface ResolvedReport {
   contentRemoved: boolean;
 }
 
-/** Nulo quando a denuncia nao e de mensagem nem de meta. */
+/** Nulo quando a denuncia e de Post ou comentario, que fica em outra tabela. */
 async function resolvePrivateReport(
   db: Database,
   reportId: string,
@@ -406,6 +441,13 @@ async function resolvePrivateReport(
     .limit(1);
   if (!existing) {
     return null;
+  }
+  if (existing.targetType === "profile" && resolution === "resolved_removed") {
+    throw new ModerationError(
+      "VALIDATION_ERROR",
+      400,
+      "Perfil não se remove pela denúncia. Suspenda a conta em Membros."
+    );
   }
   // Apagar vem antes de fechar: se falhar, a denuncia continua na fila.
   const contentRemoved =

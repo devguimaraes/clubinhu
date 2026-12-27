@@ -8,8 +8,13 @@ import { ReminderButton } from "@/components/lives/reminder-button";
 import { Button } from "@/components/ui/button";
 import { formatLiveDate, toLiveSummaries } from "@/lib/live-view";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
-import { getCurrentLive, hasLiveReminder, listReplays } from "@/modules/lives";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
+import {
+  getCurrentLive,
+  getMissedLive,
+  hasLiveReminder,
+  listReplays,
+} from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +24,15 @@ export const metadata: Metadata = {
 
 export default async function LivesPage() {
   const runtime = await getRuntimeContext();
-  const { user } = await requireMemberOrRedirect("/lives", runtime);
+  const { user } = await requireCardholderOrRedirect("/lives", runtime);
   const [current, replays] = await Promise.all([
     getCurrentLive(runtime.db),
     listReplays(runtime.db),
   ]);
-  const [[live], reminded] = await Promise.all([
+  const [[live], reminded, missed] = await Promise.all([
     toLiveSummaries(runtime, current ? [current] : []),
     current ? hasLiveReminder(runtime.db, user.id, current.id) : false,
+    current ? null : getMissedLive(runtime.db),
   ]);
 
   return (
@@ -93,8 +99,12 @@ export default async function LivesPage() {
           mascot="pauta"
           mood="asleep"
           item="microphone"
-          title="Sem live marcada."
-          text="Quando tiver, aparece aqui e nos avisos."
+          title={missed ? missed.title : "Nenhuma live marcada"}
+          text={
+            missed
+              ? "Esta live não aconteceu no horário. A nova data aparece aqui."
+              : "Quando tiver uma, ela aparece aqui e nos avisos."
+          }
         />
       )}
 
@@ -118,7 +128,7 @@ export default async function LivesPage() {
                       {replay.title}
                     </span>
                     <span className="block truncate text-sm text-muted-foreground">
-                      {replay.guestName} · {formatLiveDate(replay.startsAt)}
+                      {replay.guestName}, {formatLiveDate(replay.startsAt)}
                     </span>
                   </span>
                 </Link>

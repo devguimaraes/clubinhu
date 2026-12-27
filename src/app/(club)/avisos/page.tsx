@@ -12,7 +12,7 @@ import { monthName } from "@/lib/goal-month";
 import { formatLiveWhen } from "@/lib/live-view";
 import { resolveAvatarUrls } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listNotices, type Notice } from "@/modules/notices";
 
@@ -207,7 +207,7 @@ function NoticeFace({
 
 export default async function NoticesPage() {
   const runtime = await getRuntimeContext();
-  const { user } = await requireMemberOrRedirect("/avisos", runtime);
+  const { user } = await requireCardholderOrRedirect("/avisos", runtime);
   const loadedAt = new Date().getTime();
   const notices = await listNotices(runtime.db, user.id);
   const avatars = await resolveAvatarUrls(

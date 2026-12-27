@@ -3,13 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { SEGMENTS, UPLOAD_LIMITS } from "@/db/constants";
+import {
+  DELETE_ACCOUNT_WORD,
+  SEGMENTS,
+  UPLOAD_LIMITS,
+} from "@/db/constants";
 import { getActionErrorMessage } from "@/lib/presentation";
 import { enforceUsageLimit } from "@/lib/rate-limit";
 import {
   getRuntimeContext,
   getServerSessionContext,
   requireServerAdmin,
+  requireServerCardholder,
   requireServerMember,
 } from "@/lib/runtime";
 import {
@@ -148,9 +153,15 @@ const deleteCommentActionSchema = z.object({
 });
 
 const deleteAccountSchema = z.object({
-  confirmation: z.literal("EXCLUIR MINHA CONTA", {
-    error: "Digite exatamente EXCLUIR MINHA CONTA para confirmar.",
-  }),
+  confirmation: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .pipe(
+      z.literal(DELETE_ACCOUNT_WORD, {
+        error: `Digite ${DELETE_ACCOUNT_WORD} para confirmar.`,
+      })
+    ),
 });
 
 export async function upsertProfileAction(
@@ -242,7 +253,7 @@ export async function createPostAction(
 ): Promise<ActionResult<{ postId: string }>> {
   try {
     const runtime = await getRuntimeContext();
-    const session = await requireServerMember({ runtime });
+    const session = await requireServerCardholder({ runtime });
 
     const parsed = createPostActionSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -467,7 +478,7 @@ export async function toggleLikeAction(
 ): Promise<ActionResult<{ liked: boolean; likeCount: number }>> {
   try {
     const runtime = await getRuntimeContext();
-    const session = await requireServerMember({ runtime });
+    const session = await requireServerCardholder({ runtime });
 
     const parsed = toggleLikeActionSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -498,7 +509,7 @@ export async function createCommentAction(
 ): Promise<ActionResult<{ commentId: string }>> {
   try {
     const runtime = await getRuntimeContext();
-    const session = await requireServerMember({ runtime });
+    const session = await requireServerCardholder({ runtime });
 
     const parsed = createCommentActionSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -681,7 +692,7 @@ export async function deleteAccountLgpdAction(
       ok: false,
       error:
         parsed.error.issues[0]?.message ??
-        "Confirme digitando EXCLUIR MINHA CONTA.",
+        `Digite ${DELETE_ACCOUNT_WORD} para confirmar.`,
     };
   }
 

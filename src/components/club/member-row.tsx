@@ -20,8 +20,12 @@ export function MemberRow({
         <span className="block truncate font-bold">{member.displayName}</span>
         <span className="block truncate text-sm text-muted-foreground">
           {PROFILE_NICHE_LABELS[member.niche]}
-          {showHandle ? <> · <span>@{member.handle}</span></> : null}
         </span>
+        {showHandle ? (
+          <span className="block truncate text-sm text-muted-foreground">
+            @{member.handle}
+          </span>
+        ) : null}
       </span>
     </Link>
   );

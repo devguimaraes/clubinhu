@@ -2,6 +2,7 @@ export type IdentityErrorCode =
   | "UNAUTHENTICATED"
   | "SUSPENDED"
   | "FORBIDDEN"
+  | "PROFILE_REQUIRED"
   | "NOT_FOUND"
   | "INVALID_INVITATION"
   | "HANDLE_TAKEN"

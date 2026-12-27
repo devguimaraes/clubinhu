@@ -11,7 +11,7 @@ import { loadGoalPage } from "@/lib/goal-view";
 import { serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { readPage, readParam, type SearchParams } from "@/lib/search-params";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { getProfileByUserId } from "@/modules/identity";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export default async function GoalsPage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect("/metas", runtime);
+  const { user } = await requireCardholderOrRedirect("/metas", runtime);
   const page = readPage(query.pagina);
   const [view, profile] = await Promise.all([
     loadGoalPage(runtime, user.id, { month: readParam(query.mes), page }),

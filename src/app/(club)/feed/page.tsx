@@ -10,14 +10,13 @@ import { SegmentMenu } from "@/components/club/segment-menu";
 import { SortTabs } from "@/components/club/sort-tabs";
 import { TopicTabs } from "@/components/club/topic-tabs";
 import { Button } from "@/components/ui/button";
-import { parseSegment, type Segment } from "@/db/constants";
+import { parseSegment, SEGMENT_LABELS, type Segment } from "@/db/constants";
 import { toLiveSummaries } from "@/lib/live-view";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { hrefsBySegment } from "@/lib/segment-hrefs";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { type FeedSort, listActiveTopics, listFeedPosts } from "@/modules/community";
-import { getProfileByUserId } from "@/modules/identity";
 import { getCurrentLive } from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +63,7 @@ export default async function FeedPage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const session = await requireMemberOrRedirect("/feed", runtime);
+  const session = await requireCardholderOrRedirect("/feed", runtime);
 
   const selectedTopicSlug = readSingleParam(params.topico);
   const segment = parseSegment(readSingleParam(params.segmento));
@@ -72,7 +71,7 @@ export default async function FeedPage({
     readSingleParam(params.ordem) === COMMENTED_PARAM ? "commented" : "recent";
   const cursor = readSingleParam(params.cursor);
 
-  const [topics, feedPage, ownProfile, currentLive] = await Promise.all([
+  const [topics, feedPage, currentLive] = await Promise.all([
     listActiveTopics(runtime.db),
     listFeedPosts(
       runtime.db,
@@ -85,7 +84,6 @@ export default async function FeedPage({
       },
       session.user.id
     ),
-    getProfileByUserId(runtime.db, session.user.id),
     getCurrentLive(runtime.db),
   ]);
 
@@ -94,6 +92,8 @@ export default async function FeedPage({
     toLiveSummaries(runtime, currentLive ? [currentLive] : []),
   ]);
   const selectedTopic = topics.find((topic) => topic.slug === selectedTopicSlug);
+
+  const isEmpty = serializedPosts.length === 0;
 
   const newestTimestampMs = serializedPosts.reduce((max, post) => {
     const ts = new Date(post.createdAt).getTime();
@@ -137,48 +137,64 @@ export default async function FeedPage({
           <h1 className="sr-only">Timeline</h1>
         )}
         {live ? <LiveBar live={live} className="xl:hidden" /> : null}
-        {!ownProfile ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent p-4 text-accent-foreground">
-            <p className="font-semibold">Falta dizer quem é você.</p>
-            <Button variant="outline" className="h-11" asChild>
-              <Link href="/onboarding">Completar perfil</Link>
-            </Button>
+        <ComposePrompt />
+        {/* Sem post nao ha o que ordenar; o filtro fica se foi ele que esvaziou. */}
+        {!isEmpty || segment ? (
+          <div className="flex items-center justify-between gap-4">
+            <SortTabs
+              label="Ordem dos posts"
+              tabs={SORTS.map((option) => ({
+                href: feedHref({
+                  topicSlug: selectedTopicSlug,
+                  segment,
+                  sort: option.value,
+                }),
+                label: option.label,
+                active: option.value === sort,
+              }))}
+            />
+            <SegmentMenu
+              current={segment}
+              hrefs={hrefsBySegment((option) =>
+                feedHref({ topicSlug: selectedTopicSlug, segment: option, sort })
+              )}
+            />
           </div>
         ) : null}
-        <ComposePrompt />
-        <div className="flex items-center justify-between gap-4">
-          <SortTabs
-            label="Ordem dos posts"
-            tabs={SORTS.map((option) => ({
-              href: feedHref({
-                topicSlug: selectedTopicSlug,
-                segment,
-                sort: option.value,
-              }),
-              label: option.label,
-              active: option.value === sort,
-            }))}
-          />
-          <SegmentMenu
-            current={segment}
-            hrefs={hrefsBySegment((option) =>
-              feedHref({ topicSlug: selectedTopicSlug, segment: option, sort })
-            )}
-          />
-        </div>
       </div>
 
-      {serializedPosts.length === 0 ? (
+      {isEmpty && segment ? (
         <EmptyState
-          title="Silêncio. O Prazo agradece."
+          title={`Nada de ${SEGMENT_LABELS[segment]}${selectedTopic ? ` em ${selectedTopic.name}` : ""} ainda`}
           item="coffee"
-          text={
-            selectedTopicSlug === "oportunidades"
-              ? "Ninguém postou aqui ainda. Tem vaga, freela ou parceria? Pode acordar."
-              : "Ninguém postou aqui ainda. Tem alguma coisa para contar? Pode acordar."
-          }
+        >
+          <Button variant="secondary" size="lg" asChild>
+            <Link href={feedHref({ topicSlug: selectedTopicSlug, sort })}>
+              Ver todos os segmentos
+            </Link>
+          </Button>
+        </EmptyState>
+      ) : isEmpty && selectedTopic ? (
+        <EmptyState
+          title={`Ainda não tem post em ${selectedTopic.name}`}
+          item="coffee"
         >
           <ComposeButton>Escrever o primeiro post</ComposeButton>
+        </EmptyState>
+      ) : isEmpty ? (
+        <EmptyState
+          title="Ainda não tem post aqui"
+          item="coffee"
+          text="Comece se apresentando: o que você faz, para quem e o que quer trocar."
+        >
+          <ComposeButton
+            starter={{
+              topicSlug: "geral",
+              text: `Oi, sou ${session.profile.displayName}. Trabalho com `,
+            }}
+          >
+            Me apresentar
+          </ComposeButton>
         </EmptyState>
       ) : (
         <div className="border-t">

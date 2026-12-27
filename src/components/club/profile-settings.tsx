@@ -12,7 +12,7 @@ import {
 
 const ITEMS = [
   { href: "/conta/perfil", label: "Editar perfil", icon: Pencil },
-  { href: "/conta/privacidade", label: "Privacidade", icon: ShieldCheck },
+  { href: "/conta/privacidade", label: "Seus dados e conta", icon: ShieldCheck },
 ] as const;
 const ADMIN = { href: "/admin", label: "Admin", icon: Shield } as const;
 

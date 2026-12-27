@@ -80,7 +80,7 @@ export function LikeButton({
           )}
         />
       </span>
-      {vote === "text" ? "Votar" : null}
+      {vote === "text" ? (liked ? "Votado" : "Votar") : null}
       {/* Nome em texto, e nao em aria-label, para conter o que se ve. */}
       <span className="sr-only">
         {vote === "text" ? "em" : vote ? "Votar em" : "Curtir"} {targetLabel},

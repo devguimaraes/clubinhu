@@ -24,10 +24,11 @@ export interface SerializedReportItem {
 }
 
 const TARGET_LABEL: Record<ReportableType, string> = {
-  post: "Publicação",
+  post: "Post",
   comment: "Comentário",
   message: "Mensagem direta",
   goal: "Meta em dupla",
+  profile: "Perfil",
 };
 
 const REASON_LABEL: Record<ReportReasonCategory, string> = {

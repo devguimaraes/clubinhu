@@ -258,6 +258,32 @@ describe("mensagens diretas", () => {
       ]);
     });
 
+    it("copies a reported profile and leaves the removal to a suspension", async () => {
+      const reportProfile = (who: string) =>
+        createReport(db, who, {
+          targetType: "profile",
+          targetId: "ana",
+          reasonCategory: "inappropriate",
+        });
+      await expect(reportProfile("ana")).rejects.toMatchObject({ status: 404 });
+      const { report: open } = await reportProfile("bia");
+
+      const [queued] = await listOpenReports(db, admin);
+      expect(queued).toMatchObject({
+        targetType: "profile",
+        targetExists: true,
+        targetAuthorHandle: "ana",
+      });
+      expect(queued?.targetPreview).toContain("(@ana)");
+      await expect(
+        resolveReport(db, admin, open.id, { resolution: "resolved_removed" })
+      ).rejects.toMatchObject({ status: 400 });
+      await resolveReport(db, admin, open.id, {
+        resolution: "resolved_dismissed",
+      });
+      expect(await countOpenReports(db)).toBe(0);
+    });
+
     it("removes the message, or drops the copy when dismissed", async () => {
       const bad = await send("ana", "bia", "Grosseria", 1);
       const fine = await send("ana", "bia", "Bom dia", 2);

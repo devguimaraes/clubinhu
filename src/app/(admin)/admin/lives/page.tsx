@@ -24,6 +24,8 @@ export default async function AdminLivesPage() {
     lives.map((live) => live.guestPhotoMediaId)
   );
 
+  const now = new Date();
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -42,6 +44,7 @@ export default async function AdminLivesPage() {
           startsAt: live.startsAt.toISOString(),
           when: formatLiveWhen(live.startsAt),
           status: live.status,
+          isLate: live.status === "scheduled" && live.startsAt < now,
           youtubeId: live.youtubeId,
           guestPhotoMediaId: live.guestPhotoMediaId,
           photoUrl: live.guestPhotoMediaId

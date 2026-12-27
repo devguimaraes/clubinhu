@@ -16,7 +16,7 @@ import {
   type SearchParams,
 } from "@/lib/search-params";
 import { hrefsBySegment } from "@/lib/segment-hrefs";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { listProjects, type ProjectSort } from "@/modules/community";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export default async function ShowcasePage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect("/vitrine", runtime);
+  const { user } = await requireCardholderOrRedirect("/vitrine", runtime);
 
   const sort: ProjectSort =
     readParam(params.ordem) === VOTED_PARAM ? "voted" : "recent";

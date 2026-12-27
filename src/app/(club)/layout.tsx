@@ -13,6 +13,7 @@ import {
 import { SignOutButton } from "@/components/club/sign-out-button";
 import { ToastProvider } from "@/components/club/toast";
 import { SiteHeader } from "@/components/site-header";
+import { CONTENT_ID, SkipLink } from "@/components/skip-link";
 import { toLiveSummaries } from "@/lib/live-view";
 import { serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
@@ -91,6 +92,7 @@ export default async function ClubLayout({
         <ComposeProvider
           topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
         >
+          <SkipLink />
           <div className="mx-auto flex min-h-dvh w-full max-w-7xl md:px-4">
             <ClubSidebar
               viewer={viewer}
@@ -105,7 +107,11 @@ export default async function ClubLayout({
                   showThemeToggle={false}
                 />
               </div>
-              <main className="flex w-full flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
+              <main
+                id={CONTENT_ID}
+                tabIndex={-1}
+                className="flex w-full flex-1 flex-col px-4 py-4 outline-none md:px-8 md:py-6"
+              >
                 {children}
               </main>
               <ClubTabBar viewer={viewer} />

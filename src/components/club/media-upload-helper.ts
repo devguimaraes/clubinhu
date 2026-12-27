@@ -6,6 +6,7 @@ import {
   type MediaPurpose,
   UPLOAD_LIMITS,
 } from "@/db/constants";
+import { shrinkImage } from "@/lib/shrink-image";
 
 export interface SelectedGiphyGif {
   id: string;
@@ -47,20 +48,34 @@ interface PresignResponsePayload {
   headers: Record<string, string>;
 }
 
+/** Lado maior, em px. O avatar aparece pequeno; o resto vai ate a tela cheia. */
+const MAX_SIDE: Record<MediaPurpose, number> = {
+  avatar: 512,
+  post: 2048,
+  comment: 2048,
+};
+
 export async function uploadImageToR2(
-  file: File,
-  purpose: MediaPurpose
+  original: File,
+  purpose: MediaPurpose,
+  maxSide: number = MAX_SIDE[purpose]
 ): Promise<UploadedR2Attachment> {
-  if (!isAllowedMimeType(file.type)) {
+  if (!isAllowedMimeType(original.type)) {
     throw new Error("Formato não suportado. Use JPG, PNG, WebP ou GIF.");
   }
 
   const limits = UPLOAD_LIMITS[purpose];
+  const file = await shrinkImage(original, {
+    maxSide,
+    maxBytes: limits.maxImageBytes,
+  });
   const maxBytes =
     file.type === "image/gif" ? limits.maxGifBytes : limits.maxImageBytes;
   if (file.size <= 0 || file.size > maxBytes) {
     const maxMb = Math.round(maxBytes / (1024 * 1024));
-    throw new Error(`O arquivo precisa ter até ${maxMb} MB.`);
+    throw new Error(
+      `${file.type === "image/gif" ? "O GIF" : "A imagem"} precisa ter até ${maxMb} MB.`
+    );
   }
 
   const presignResponse = await fetch("/api/media/presign", {

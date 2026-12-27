@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/club/page-title";
 import { ProfileForm } from "@/components/club/profile-form";
 import { serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
-import { getProfileByUserId } from "@/modules/identity";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -15,14 +14,12 @@ export const metadata: Metadata = {
 
 export default async function EditProfilePage() {
   const runtime = await getRuntimeContext();
-  const { user } = await requireMemberOrRedirect("/conta/perfil", runtime);
-  const existing = await getProfileByUserId(runtime.db, user.id);
-  const [profile] = await serializeProfilesForClient(
-    runtime,
-    existing ? [existing] : []
-  );
+  const session = await requireCardholderOrRedirect("/conta/perfil", runtime);
+  const [profile] = await serializeProfilesForClient(runtime, [
+    session.profile,
+  ]);
   if (!profile) {
-    redirect("/onboarding");
+    notFound();
   }
 
   return (

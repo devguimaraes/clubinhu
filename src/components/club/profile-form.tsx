@@ -15,7 +15,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import {
   PROFILE_NICHE_LABELS,
@@ -26,6 +25,34 @@ import {
 import type { ClientProfileView } from "@/lib/presentation";
 import { uploadImageToR2 } from "./media-upload-helper";
 import { SegmentPicker } from "./segment-picker";
+
+const LINK_FIELDS = [
+  { key: "instagramUrl", label: "Instagram", placeholder: "@seuusuario" },
+  { key: "tiktokUrl", label: "TikTok", placeholder: "@seuusuario" },
+  { key: "youtubeUrl", label: "YouTube", placeholder: "@seucanal" },
+  {
+    key: "linkedinUrl",
+    label: "LinkedIn",
+    placeholder: "linkedin.com/in/voce",
+  },
+  {
+    key: "websiteUrl",
+    label: "Site ou portfólio",
+    placeholder: "seusite.com.br",
+  },
+] as const;
+
+function linksOf(
+  profile: ClientProfileView
+): Record<(typeof LINK_FIELDS)[number]["key"], string> {
+  return {
+    instagramUrl: profile.instagramUrl ?? "",
+    tiktokUrl: profile.tiktokUrl ?? "",
+    youtubeUrl: profile.youtubeUrl ?? "",
+    linkedinUrl: profile.linkedinUrl ?? "",
+    websiteUrl: profile.websiteUrl ?? "",
+  };
+}
 
 export interface ProfileFormProps {
   initialProfile: ClientProfileView;
@@ -52,19 +79,7 @@ export function ProfileForm({
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(
     initialProfile.avatarUrl
   );
-  const [instagramUrl, setInstagramUrl] = useState(
-    initialProfile.instagramUrl ?? ""
-  );
-  const [tiktokUrl, setTiktokUrl] = useState(initialProfile.tiktokUrl ?? "");
-  const [youtubeUrl, setYoutubeUrl] = useState(
-    initialProfile.youtubeUrl ?? ""
-  );
-  const [linkedinUrl, setLinkedinUrl] = useState(
-    initialProfile.linkedinUrl ?? ""
-  );
-  const [websiteUrl, setWebsiteUrl] = useState(
-    initialProfile.websiteUrl ?? ""
-  );
+  const [links, setLinks] = useState(() => linksOf(initialProfile));
 
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -88,7 +103,7 @@ export function ProfileForm({
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Não foi possível enviar o avatar agora."
+          : "Não deu para enviar a foto agora. Tente de novo."
       );
     } finally {
       setIsUploading(false);
@@ -109,11 +124,7 @@ export function ProfileForm({
         niche,
         segments,
         avatarMediaId,
-        instagramUrl: instagramUrl.trim() || null,
-        tiktokUrl: tiktokUrl.trim() || null,
-        youtubeUrl: youtubeUrl.trim() || null,
-        linkedinUrl: linkedinUrl.trim() || null,
-        websiteUrl: websiteUrl.trim() || null,
+        ...links,
       });
 
       if (!result.ok || !result.data) {
@@ -175,10 +186,10 @@ export function ProfileForm({
             ) : (
               <ImagePlus aria-hidden="true" />
             )}
-            Enviar foto
+            {avatarPreviewUrl ? "Trocar foto" : "Enviar foto"}
           </Button>
-          <p className="text-xs text-muted-foreground">
-            JPG, PNG, WebP ou GIF, até 2 MB.
+          <p className="text-sm text-muted-foreground">
+            JPG, PNG, WebP ou GIF.
           </p>
         </div>
       </div>
@@ -207,7 +218,7 @@ export function ProfileForm({
             required
           />
           <p className="text-sm text-muted-foreground">
-            Letras, números, hífen ou underline.
+            Pelo menos 3 caracteres: letras, números, hífen ou underline.
           </p>
         </div>
       </div>
@@ -242,73 +253,32 @@ export function ProfileForm({
         />
       </div>
 
-      <Separator />
-
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-sm font-medium">Links (opcional)</h2>
-          <p className="text-xs text-muted-foreground">
-            Cole o endereço completo, com https://.
-          </p>
-        </div>
-
+      <fieldset className="space-y-4">
+        <legend className="text-lg font-extrabold">Links (opcional)</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="profile-instagram">Instagram</Label>
-            <Input
-              id="profile-instagram"
-              type="url"
-              placeholder="https://instagram.com/seuusuario"
-              value={instagramUrl}
-              onChange={(event) => setInstagramUrl(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="profile-tiktok">TikTok</Label>
-            <Input
-              id="profile-tiktok"
-              type="url"
-              placeholder="https://tiktok.com/@seuusuario"
-              value={tiktokUrl}
-              onChange={(event) => setTiktokUrl(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="profile-youtube">YouTube</Label>
-            <Input
-              id="profile-youtube"
-              type="url"
-              placeholder="https://youtube.com/@seucanal"
-              value={youtubeUrl}
-              onChange={(event) => setYoutubeUrl(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="profile-linkedin">LinkedIn</Label>
-            <Input
-              id="profile-linkedin"
-              type="url"
-              placeholder="https://linkedin.com/in/seuusuario"
-              value={linkedinUrl}
-              onChange={(event) => setLinkedinUrl(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="profile-website">Site ou portfólio</Label>
-            <Input
-              id="profile-website"
-              type="url"
-              placeholder="https://seusite.com.br"
-              value={websiteUrl}
-              onChange={(event) => setWebsiteUrl(event.target.value)}
-            />
-          </div>
+          {LINK_FIELDS.map(({ key, label, placeholder }) => (
+            <div key={key} className="space-y-2">
+              <Label htmlFor={`profile-${key}`}>{label}</Label>
+              <Input
+                id={`profile-${key}`}
+                inputMode="url"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={placeholder}
+                maxLength={500}
+                value={links[key]}
+                onChange={(event) =>
+                  setLinks((current) => ({
+                    ...current,
+                    [key]: event.target.value,
+                  }))
+                }
+              />
+            </div>
+          ))}
         </div>
-      </div>
+      </fieldset>
 
       <div className="flex justify-end">
         <Button type="submit" disabled={isSubmitting || isUploading}>

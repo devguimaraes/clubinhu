@@ -29,6 +29,8 @@ import {
   IdentityError,
   assertAdmin,
   assertMember,
+  getProfileByUserId,
+  type PublicProfile,
   requireUser,
 } from "@/modules/identity";
 import { MediaError } from "@/modules/media";
@@ -372,6 +374,23 @@ export async function requireServerMember(options?: {
   runtime?: RuntimeContext;
 }): Promise<AuthSessionContext> {
   return assertMember(await getServerSessionContext(options));
+}
+
+/** Quem ja fez a carteirinha: sem ela, ninguem publica nem aparece para os outros. */
+export async function requireServerCardholder(options?: {
+  runtime?: RuntimeContext;
+}): Promise<AuthSessionContext & { profile: PublicProfile }> {
+  const runtime = options?.runtime ?? (await getRuntimeContext());
+  const session = await requireServerMember({ runtime });
+  const profile = await getProfileByUserId(runtime.db, session.user.id);
+  if (!profile) {
+    throw new IdentityError(
+      "PROFILE_REQUIRED",
+      403,
+      "Faça a sua carteirinha antes."
+    );
+  }
+  return { ...session, profile };
 }
 
 export async function requireServerAdmin(options?: {

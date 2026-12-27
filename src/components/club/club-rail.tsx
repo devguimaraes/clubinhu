@@ -1,6 +1,7 @@
 import type { LiveSummary } from "@/lib/live-view";
 import type { ClientProfileView } from "@/lib/presentation";
 import { CardInvite } from "./card-invite";
+import { HideWithin } from "./hide-within";
 import { LiveBar } from "./live-bar";
 import { MemberRow } from "./member-row";
 
@@ -19,7 +20,11 @@ export function ClubRail({
       aria-label="Agora no Grupinho"
       className="sticky top-0 hidden h-dvh w-80 shrink-0 space-y-4 overflow-y-auto border-l py-5 pl-5 xl:block"
     >
-      {live ? <LiveBar live={live} /> : null}
+      {live ? (
+        <HideWithin path="/lives">
+          <LiveBar live={live} />
+        </HideWithin>
+      ) : null}
 
       {newest.length > 0 ? (
         <section

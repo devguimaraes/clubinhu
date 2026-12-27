@@ -36,7 +36,7 @@ export async function setLiveReminderAction(
   return asMember(
     reminderSchema,
     rawInput,
-    "Não foi possível guardar o lembrete.",
+    "Não foi possível salvar o lembrete.",
     async ({ liveId, remind }, { runtime, user }) => {
       await setLiveReminder(runtime.db, user.id, liveId, remind);
       revalidatePath("/lives");

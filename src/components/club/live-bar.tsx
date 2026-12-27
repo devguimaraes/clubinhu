@@ -29,7 +29,9 @@ export function LiveBar({
         <span className="block font-bold">
           {onAir
             ? "Ao vivo agora"
-            : `Live ${live.when.replace(/^(Hoje|Amanhã)/, (word) => word.toLowerCase())}`}
+            : live.isLate
+              ? "A live ainda não começou"
+              : `Live ${live.when}`}
         </span>
         <span className="line-clamp-2">{live.title}</span>
       </span>

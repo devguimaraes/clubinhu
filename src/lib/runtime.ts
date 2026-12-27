@@ -46,6 +46,8 @@ export interface RuntimeContext {
   giphyApiKey: string | null;
   adminAlertEmail: string | null;
   signInMethods: SignInMethods;
+  /** Falso enquanto o remetente for o de teste: nada de prometer e-mail. */
+  canEmailMembers: boolean;
 }
 
 class UnconfiguredPresignStorage implements MediaStorage {
@@ -350,6 +352,7 @@ export const getRuntimeContext = cache(async (): Promise<RuntimeContext> => {
     giphyApiKey: env.GIPHY_API_KEY ?? null,
     adminAlertEmail: env.ADMIN_ALERT_EMAIL ?? null,
     signInMethods: readSignInMethods(env),
+    canEmailMembers: canEmailAnyone(env),
   };
 });
 

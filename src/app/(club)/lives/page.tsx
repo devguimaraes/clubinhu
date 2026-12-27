@@ -70,7 +70,11 @@ export default async function LivesPage() {
               />
             ) : null}
             <p className="font-semibold">
-              {live.status === "live" ? "Ao vivo agora" : live.when}
+              {live.status === "live"
+                ? "Ao vivo agora"
+                : live.isLate
+                  ? `Marcada para ${live.when}. Ainda não começou.`
+                  : live.when.replace(/^./, (letter) => letter.toUpperCase())}
             </p>
             <h2 className="mt-1.5 text-[2.125rem] leading-none font-extrabold text-balance break-words sm:text-5xl">
               {live.title}
@@ -79,7 +83,7 @@ export default async function LivesPage() {
               {live.guestName}
               {live.guestRole ? `, ${live.guestRole}` : null}
             </p>
-            <div className="mt-5">
+            <div className="mt-5 empty:hidden">
               {live.status === "live" ? (
                 <Button
                   size="lg"
@@ -88,8 +92,10 @@ export default async function LivesPage() {
                 >
                   <Link href={`/lives/${live.id}`}>Entrar na sala</Link>
                 </Button>
-              ) : (
+              ) : runtime.canEmailMembers ? (
                 <ReminderButton liveId={live.id} initialReminded={reminded} />
+              ) : (
+                <p>Quando a sala abrir, ela aparece aqui e nos avisos.</p>
               )}
             </div>
           </div>

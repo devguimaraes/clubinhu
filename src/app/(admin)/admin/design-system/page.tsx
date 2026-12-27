@@ -230,7 +230,7 @@ export default async function DesignSystemPage() {
           </Alert>
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
-            <AlertTitle>Caiu aqui</AlertTitle>
+            <AlertTitle>Esta tela não abriu</AlertTitle>
             <AlertDescription>Já estamos vendo. Tente de novo.</AlertDescription>
           </Alert>
         </div>

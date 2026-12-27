@@ -8,7 +8,7 @@ export default function ClubNotFound() {
       level={1}
       mascot="pauta"
       mood="doubtful"
-      title="Isso não está mais aqui."
+      title="Isto não está mais aqui"
       text="Alguém apagou, ou o link veio pela metade."
     >
       <Button size="lg" asChild>

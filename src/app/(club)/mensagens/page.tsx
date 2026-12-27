@@ -105,7 +105,7 @@ export default async function MessagesPage({
         <EmptyState
           mascot="pauta"
           item="envelope"
-          title="Nenhuma conversa ainda."
+          title="Nenhuma conversa ainda"
           text="Procure alguém pelo nome e mande a primeira mensagem."
         />
       )}

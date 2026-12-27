@@ -278,7 +278,7 @@ export default async function NoticesPage() {
       {notices.length === 0 ? (
         <EmptyState
           mascot="pauta"
-          title="Nada por aqui."
+          title="Nenhum aviso ainda"
           text="Quando alguém responder ou mencionar você, o Pauta avisa."
         />
       ) : null}

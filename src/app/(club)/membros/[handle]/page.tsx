@@ -297,7 +297,7 @@ export default async function MemberProfilePage({
         {posts.length > 0 ? null : showSaved ? (
           <EmptyState
             mascot="pauta"
-            title="Nada guardado."
+            title="Nenhum post salvo"
             text="Salve um post e ele fica aqui. Só você vê."
           />
         ) : showProjects ? (
@@ -306,7 +306,7 @@ export default async function MemberProfilePage({
           </p>
         ) : isOwn ? (
           <EmptyState
-            title="Você ainda não postou."
+            title="Você ainda não postou"
             text="Pode começar pelo que deu errado hoje."
             item="coffee"
           >

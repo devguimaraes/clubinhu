@@ -73,7 +73,7 @@ export default async function ShowcasePage({
       <EmptyState
         level={1}
         mascot="pauta"
-        title="A Vitrine está vazia."
+        title="A Vitrine está vazia"
         text="Publique um trabalho seu. Quem é da área comenta e vota."
       >
         <ComposeButton kind="project">Publicar projeto</ComposeButton>

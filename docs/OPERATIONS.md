@@ -22,6 +22,7 @@ Configuração declarativa centralizada em [wrangler.jsonc](../wrangler.jsonc), 
 Variáveis públicas ficam em `wrangler.jsonc` (`vars`):
 - `ACCESS_MODE`: `"invite_only"` (beta fechado) ou `"open"` (cadastro aberto futuro)
 - `BETTER_AUTH_URL`: URL canônica da aplicação (atualmente `https://clubinhu.devgmrs.workers.dev`)
+- `CONTACT_EMAIL` (opcional): e-mail público do Grupinho. Com ele, o link "Falar com a gente" aparece no rodapé, nos convites vencidos e na tela de conta suspensa. Qualquer visitante vê esse endereço, então não use um e-mail pessoal
 
 Secrets cadastrados via `pnpm exec wrangler secret put <NOME>` (nunca versionados no Git):
 
@@ -29,7 +30,7 @@ Secrets cadastrados via `pnpm exec wrangler secret put <NOME>` (nunca versionado
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | Better Auth | Sim | Mínimo 32 bytes CSPRNG (`openssl rand -base64 32`) |
 | `RESEND_API_KEY` | Resend | Sim (prod) | Chave com permissão *Sending access* |
-| `EMAIL_FROM` | Resend | Sim (prod) | Ex.: `Clubinhu <onboarding@resend.dev>` ou domínio verificado |
+| `EMAIL_FROM` | Resend | Sim (prod) | Ex.: `O Grupinho <oi@seudominio.com.br>`, de um domínio verificado no Resend. Veja abaixo o limite do remetente de teste |
 | `ADMIN_ALERT_EMAIL` | Resend | Sim (prod) | Destinatário dos alertas de novas denúncias |
 | `R2_ACCOUNT_ID` | Cloudflare R2 | Sim (uploads) | ID da conta Cloudflare |
 | `R2_BUCKET_NAME` | Cloudflare R2 | Sim (uploads) | `clubinhu-media` |
@@ -38,6 +39,15 @@ Secrets cadastrados via `pnpm exec wrangler secret put <NOME>` (nunca versionado
 | `GOOGLE_CLIENT_ID` | Google OAuth | Opcional | Ativa botão "Continuar com Google" automaticamente |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth | Opcional | Deve ser fornecido junto com `GOOGLE_CLIENT_ID` |
 | `GIPHY_API_KEY` | GIPHY | Opcional | Usado apenas no proxy server-side `/api/gifs/search` |
+
+### Remetente de teste do Resend
+Com `EMAIL_FROM` em `@resend.dev`, o Resend só entrega no endereço do dono da conta. Para as outras pessoas, nada chega: confirmação de cadastro, senha nova, convite da lista de espera e lembrete de live.
+
+Enquanto for assim:
+- Com o login do Google configurado, o cadastro por e-mail e "Esqueci a senha" ficam escondidos e a entrada é só pelo Google.
+- Em `/admin/lista`, convide a pessoa e use **Copiar link** para mandar o convite você mesmo.
+
+Quando houver um domínio próprio, verifique-o no Resend e troque `EMAIL_FROM`. O cadastro por e-mail volta sozinho, sem mudar código.
 
 ### Callback do Google OAuth
 No Google Cloud Console (**Clients** -> **Web application**):

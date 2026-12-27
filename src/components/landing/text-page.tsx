@@ -1,30 +1,30 @@
 import type { ReactNode } from "react";
-import { Logo } from "@/components/brand";
-import Link from "@/components/link";
 import { SiteFooter } from "@/components/landing/site-footer";
+import { PublicHeader } from "@/components/public-header";
+import { getOptionalServerSession } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { LANDING_WRAP } from "./styles";
 
 /** Pagina publica so de texto: regras e privacidade. */
-export function TextPage({
+export async function TextPage({
+  path,
   title,
   intro,
   children,
 }: {
+  path: string;
   title: string;
   intro: string;
   children: ReactNode;
 }) {
+  const session = await getOptionalServerSession();
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className={cn(LANDING_WRAP, "flex h-16 items-center")}>
-        <Link
-          href="/"
-          className="flex min-h-11 items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-        >
-          <Logo className="w-32" />
-        </Link>
-      </header>
+      <PublicHeader
+        signedIn={session !== null}
+        path={path}
+        className={LANDING_WRAP}
+      />
       <main className={cn(LANDING_WRAP, "pt-8 pb-20 sm:pt-14")}>
         <div className="max-w-2xl space-y-10 text-[1.0625rem] leading-relaxed text-pretty">
           <div className="space-y-3">

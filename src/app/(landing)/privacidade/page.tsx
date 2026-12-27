@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { TextPage, TextSection } from "@/components/landing/text-page";
 import { getRuntimeContactEmail, getRuntimeSiteOrigin } from "@/lib/runtime";
-import { ACCESS_LOG_RETENTION_DAYS } from "@/modules/compliance";
 
 export const dynamic = "force-dynamic";
 
@@ -25,27 +24,27 @@ export default async function PrivacyPolicyPage() {
 
   return (
     <TextPage
+      path="/privacidade"
       title="Privacidade"
       intro="O que o Grupinho guarda, quem lê e como você apaga."
     >
       <TextSection title="O que guardamos">
         <ul>
           <li>
-            Da lista de convites: nome e e-mail, usados só para enviar o
-            convite.
+            Da lista de espera: nome e e-mail, usados só para enviar o convite.
           </li>
           <li>
             Da sua conta: nome, e-mail e senha cifrada. Quem entra com o Google
             não tem senha aqui, e recebemos o nome, o e-mail e a foto da conta.
           </li>
           <li>
-            Do que você faz: perfil, posts, projetos, comentários, votos,
-            mensagens, metas, itens salvos e mensagens no chat das lives.
+            Do que você faz: perfil, posts, projetos, comentários, curtidas,
+            votos, mensagens, metas, posts salvos, chat e lembretes das lives,
+            denúncias, bloqueios e partidas da Palavrinha.
           </li>
           <li>
             Do acesso: data, endereço IP e navegador, para proteger a conta e
-            cumprir a lei. Esse registro é apagado depois de{" "}
-            {ACCESS_LOG_RETENTION_DAYS} dias.
+            cumprir a lei. Esse registro é apagado depois de 6 meses.
           </li>
         </ul>
       </TextSection>
@@ -85,7 +84,9 @@ export default async function PrivacyPolicyPage() {
             GIPHY: entrega os GIFs, então recebe o que você busca e o IP de quem
             vê.
           </li>
-          <li>YouTube: toca o vídeo das lives.</li>
+          <li>
+            YouTube: toca o vídeo das lives, então recebe o IP de quem assiste.
+          </li>
         </ul>
         <p>Alguns deles guardam dados fora do Brasil.</p>
       </TextSection>
@@ -102,15 +103,16 @@ export default async function PrivacyPolicyPage() {
       <TextSection title="Como baixar ou apagar">
         <p>
           Em <Link href="/conta/privacidade">Seus dados e conta</Link>, você
-          baixa um arquivo com tudo o que é seu ou exclui a conta na hora. Ao
-          excluir, saem o perfil, os posts, os projetos, as mensagens e as
-          metas. Comentários que receberam resposta ficam sem o seu nome, e o
-          registro de acesso segue o prazo acima. As cópias de segurança do
+          baixa um arquivo com o que escreveu e fez aqui, ou exclui a conta na
+          hora. Ao excluir, saem o perfil, os posts, os projetos, os
+          comentários, as mensagens e as metas. Onde alguém respondeu a um
+          comentário seu, fica só o aviso de comentário apagado. O registro de
+          acesso segue o prazo acima. As cópias de segurança do
           banco se apagam sozinhas em até 30 dias.
         </p>
         <p>
-          Quem está só na lista de convites sai pelo link no fim do e-mail de
-          confirmação.
+          Quem está só na lista de espera sai pelo link que aparece depois do
+          pedido e no e-mail de confirmação.
         </p>
         {contactEmail ? (
           <p>

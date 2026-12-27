@@ -57,10 +57,9 @@ export function PrivacyControls() {
           Excluir a conta
         </h2>
         <p className="text-muted-foreground">
-          Seu perfil, posts, mensagens e metas são apagados, e não dá para
-          desfazer. As conversas somem também para a outra pessoa. Comentários
-          que receberam resposta ficam sem o seu nome. Por lei, guardamos o
-          registro de acesso por 6 meses.
+          Seu perfil, posts, comentários, mensagens e metas são apagados, e não
+          dá para desfazer. As conversas somem também para a outra pessoa. Por
+          lei, guardamos o registro de acesso por 6 meses.
         </p>
         <form onSubmit={handleDelete} className="space-y-4 pt-1">
           {errorMessage ? (

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
 import { BRAND_NAME } from "@/components/brand";
 import { EmptyState } from "@/components/club/empty-state";
 import Link from "@/components/link";
-import { SiteHeader } from "@/components/site-header";
+import { PublicHeader } from "@/components/public-header";
 import { Button } from "@/components/ui/button";
 import { WordGame } from "@/components/word-game/word-game";
 import { formatLiveDate } from "@/lib/live-view";
@@ -23,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   ]);
   return {
     metadataBase: new URL(origin),
-    title: { absolute: `${TITLE} | ${BRAND_NAME}` },
+    title: { absolute: TITLE },
     description: DESCRIPTION,
     alternates: { canonical: "/palavrinha" },
     // Sem palavra marcada a pagina esta vazia, e o Google nao precisa dela.
@@ -56,21 +55,7 @@ export default async function WordGamePage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader
-        homeHref={isMember ? "/feed" : "/"}
-        actions={
-          <Button variant="ghost" className="h-11" asChild>
-            {isMember ? (
-              <Link href="/feed">
-                <ArrowLeft aria-hidden="true" />
-                Timeline
-              </Link>
-            ) : (
-              <Link href="/entrar?next=/palavrinha">Entrar</Link>
-            )}
-          </Button>
-        }
-      />
+      <PublicHeader signedIn={isMember} path="/palavrinha" />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-8">
         {state ? (
           <WordGame

@@ -17,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function RulesPage() {
   return (
     <TextPage
+      path="/regras"
       title="Regras do Grupinho"
       intro="Valem para posts, comentários, projetos, mensagens, metas, perfis e o chat das lives."
     >
@@ -56,6 +57,7 @@ export default function RulesPage() {
           Use Denunciar no post, no comentário, na mensagem, na meta ou no
           perfil. A equipe do Grupinho lê a denúncia, pode remover o conteúdo e,
           se precisar, suspender a conta. Quem é suspenso vê o motivo ao entrar.
+          No chat das lives, a equipe pode apagar qualquer mensagem.
         </p>
       </TextSection>
     </TextPage>

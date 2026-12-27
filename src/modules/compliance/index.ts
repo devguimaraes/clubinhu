@@ -4,6 +4,7 @@ export {
   recordAccessLog,
   type RecordAccessLogInput,
 } from "./access-logs";
+export { purgeExpiredAccess } from "./expired-access";
 export {
   deleteUserAccountLgpd,
   exportUserData,

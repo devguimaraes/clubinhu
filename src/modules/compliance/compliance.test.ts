@@ -12,6 +12,7 @@ import {
   sessions,
   topics,
   users,
+  verifications,
 } from "@/db/schema";
 import { InMemoryMediaStorage } from "@/lib/seams/media-storage";
 import { createTestD1, type TestD1Context } from "@/test/sqlite-d1";
@@ -20,6 +21,7 @@ import {
   deleteUserAccountLgpd,
   exportUserData,
   listPendingDeleteR2Assets,
+  purgeExpiredAccess,
   purgeExpiredAccessLogs,
   recordAccessLog,
 } from "./index";
@@ -98,7 +100,7 @@ describe("compliance module", () => {
       expect(row?.metadata).not.toContain("X-Amz-Signature");
     });
 
-    it("purges only access logs older than 180 days (6 months)", async () => {
+    it("keeps access logs for at least 6 months, whatever the semester", async () => {
       const now = new Date("2026-12-23T00:00:00.000Z");
       const msPerDay = 24 * 60 * 60 * 1000;
 
@@ -119,6 +121,37 @@ describe("compliance module", () => {
       const remaining = await db.select().from(accessLogs);
       expect(remaining.map((r) => r.id)).toEqual([recentLog.id]);
       expect(remaining.map((r) => r.id)).not.toContain(oldLog.id);
+
+      // De 1 de julho a 1 de janeiro sao 184 dias, o maior semestre.
+      expect(ACCESS_LOG_RETENTION_DAYS * msPerDay).toBeGreaterThanOrEqual(
+        Date.UTC(2027, 0, 1) - Date.UTC(2026, 6, 1)
+      );
+    });
+
+    it("purges expired sessions and links, and keeps the ones still valid", async () => {
+      await seedUser(db, "u-alice", "alice@clubinhu.test", "Alice");
+      const now = new Date("2026-12-23T00:00:00.000Z");
+      const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+      const dates = { createdAt: now, updatedAt: now };
+      await db.insert(sessions).values([
+        { id: "s-old", userId: "u-alice", token: "t1", expiresAt: at(-1), ...dates },
+        { id: "s-live", userId: "u-alice", token: "t2", expiresAt: at(1), ...dates },
+      ]);
+      await db.insert(verifications).values([
+        { id: "v-old", identifier: "a", value: "x", expiresAt: at(-1), ...dates },
+        { id: "v-live", identifier: "b", value: "y", expiresAt: at(1), ...dates },
+      ]);
+
+      expect(await purgeExpiredAccess(db, now)).toEqual({
+        sessionsCount: 1,
+        linksCount: 1,
+      });
+      expect((await db.select().from(sessions)).map((row) => row.id)).toEqual([
+        "s-live",
+      ]);
+      expect(
+        (await db.select().from(verifications)).map((row) => row.id)
+      ).toEqual(["v-live"]);
     });
   });
 

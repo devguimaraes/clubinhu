@@ -27,7 +27,7 @@ export function SegmentMenu({
             ? `Segmento: ${SEGMENT_LABELS[current]}`
             : "Filtrar por segmento"
         }
-        className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[active]:font-bold data-[active]:text-foreground"
+        className="-mr-2 flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium max-[22rem]:text-[0.8125rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[active]:font-bold data-[active]:text-foreground"
         data-active={current ? "" : undefined}
       >
         {current ? SEGMENT_LABELS[current] : "Segmento"}

@@ -43,9 +43,12 @@ function marksByLetter(game: WordGameState["game"]): Map<string, LetterMark> {
   return best;
 }
 
-/** Seis linhas e os vaos entre elas, da menor altura legivel a maior. */
+/**
+ * Seis linhas e os vaos entre elas, da menor altura legivel a maior. As grades
+ * de dentro esticam ate preencher, entao tudo cabe na tela sem rolar.
+ */
 const GRID_SPACE =
-  "min-h-[calc(6*1.875rem+5*0.375rem)] max-h-[calc(6*3.5rem+5*0.375rem)] flex-1 [container-type:size] [--tile:clamp(1.875rem,calc((100cqh-5*0.375rem)/6),3.5rem)]";
+  "min-h-[calc(6*1.875rem+5*0.375rem)] max-h-[calc(6*3.5rem+5*0.375rem)] flex-1";
 
 function attempts(total: number): string {
   return total === 1 ? "de primeira" : `em ${total} tentativas`;
@@ -176,17 +179,17 @@ export function WordGame({
         ) : (
           <ul
             aria-label="O que os olhos dizem"
-            className="flex min-h-7 flex-wrap justify-center gap-x-2.5 gap-y-1.5 text-[0.8125rem] font-semibold sm:gap-x-5 sm:text-sm"
+            className="flex min-h-7 flex-wrap justify-center gap-x-2 gap-y-1.5 text-[0.8125rem] font-semibold sm:gap-x-5 sm:text-sm"
           >
             {LEGEND.map((mark) => (
               <li key={mark} className="flex items-center gap-1.5">
                 <span
                   className={cn(
-                    "flex h-6 w-8 items-center justify-center rounded-md",
+                    "flex h-6 w-7 items-center justify-center rounded-md sm:w-8",
                     MARKS[mark].className
                   )}
                 >
-                  <Eyes mood={MARKS[mark].mood} className="w-5.5" />
+                  <Eyes mood={MARKS[mark].mood} className="w-5 sm:w-5.5" />
                 </span>
                 {LEGEND_LABELS[mark]}
               </li>
@@ -195,8 +198,14 @@ export function WordGame({
         )}
       </div>
 
-      <div className={isOver ? "[--tile:3rem]" : GRID_SPACE}>
-        <ol aria-label="Tentativas" className="space-y-1.5">
+      <div className={cn("grid", !isOver && GRID_SPACE)}>
+        <ol
+          aria-label="Tentativas"
+          className={cn(
+            "grid gap-1.5",
+            isOver ? "auto-rows-[3rem]" : "auto-rows-[minmax(0,1fr)]"
+          )}
+        >
           {Array.from({ length: MAX_GUESSES }, (_, row) => {
             const guess = game.guesses[row];
             const isCurrent = !isOver && row === game.guesses.length;
@@ -204,7 +213,7 @@ export function WordGame({
               return null;
             }
             return (
-              <li key={row}>
+              <li key={row} className="grid grid-rows-1">
                 <span className="sr-only">
                   {guess
                     ? describeGuess(guess.letters, guess.marks)
@@ -214,7 +223,7 @@ export function WordGame({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="grid justify-center gap-1.5"
+                  className="grid grid-rows-1 justify-center gap-1.5"
                   style={columns}
                 >
                   {Array.from({ length: game.length }, (_, index) =>
@@ -229,7 +238,7 @@ export function WordGame({
                     ) : (
                       <span
                         key={index}
-                        className={isCurrent ? "" : "opacity-40"}
+                        className={cn("grid grid-rows-1", !isCurrent && "opacity-40")}
                       >
                         <LetterTile
                           letter={isCurrent ? (draft[index] ?? "") : ""}
@@ -369,7 +378,7 @@ export function WordGame({
                     disabled={pending}
                     className={cn(
                       KEY_CLASSES,
-                      "flex-[2] bg-primary text-base text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
+                      "flex-[2] bg-primary text-[clamp(0.8125rem,4.1vw,1rem)] text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                     )}
                   >
                     Tentar

@@ -140,7 +140,7 @@ export default async function FeedPage({
         <ComposePrompt />
         {/* Sem post nao ha o que ordenar; o filtro fica se foi ele que esvaziou. */}
         {!isEmpty || segment ? (
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-2">
             <SortTabs
               label="Ordem dos posts"
               tabs={SORTS.map((option) => ({

@@ -129,6 +129,9 @@ export function PostCard({
   const authorLabel = post.author.displayName ?? "Membro";
   const postHref = `/posts/${post.id}`;
   const projectHref = getSafeHref(project?.url);
+  // O resumo do projeto e cortado em quatro linhas: sem as vazias entre
+  // paragrafos, o corte nunca cai em uma linha so com reticencias.
+  const preview = project ? post.body.replace(/\n\s*\n/g, "\n") : post.body;
   const safePreviewHref = getSafeHref(post.linkPreview?.url);
   const previewImage = post.linkPreview?.imageUrl ?? null;
   const errorMessage = actionError ?? like.errorMessage;
@@ -266,7 +269,11 @@ export function PostCard({
               {post.author.handle ? (
                 <Link
                   href={`/membros/${post.author.handle}`}
-                  className="truncate rounded-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+                  className={cn(
+                    "truncate rounded-sm leading-6 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring",
+                    // Em tela estreita quem encolhe e a area, nao o nome.
+                    !post.pinnedAt && "max-w-full shrink-0"
+                  )}
                 >
                   {authorLabel}
                 </Link>
@@ -274,8 +281,7 @@ export function PostCard({
                 <span className="truncate">{authorLabel}</span>
               )}
               {post.author.niche ? (
-                // Em tela estreita quem encolhe e a area, nao o nome.
-                <span className="min-w-0 shrink-[99] truncate text-sm font-normal text-muted-foreground">
+                <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">
                   {PROFILE_NICHE_LABELS[post.author.niche]}
                 </span>
               ) : null}
@@ -450,7 +456,7 @@ export function PostCard({
                   project && "line-clamp-4"
                 )}
               >
-                <BodyText text={post.body} mentions={post.mentions} />
+                <BodyText text={preview} mentions={post.mentions} />
               </p>
             </div>
           ) : (
@@ -461,7 +467,7 @@ export function PostCard({
                 project && "line-clamp-4"
               )}
             >
-              {post.body}
+              {preview}
               <LinkPending />
             </Link>
           )

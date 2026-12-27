@@ -47,11 +47,11 @@ export function LetterTile({
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-col items-center justify-center font-heading leading-none font-extrabold",
+        "flex min-w-0 flex-col items-center justify-center font-heading font-extrabold",
         size === "lg"
-          ? "aspect-[4/5] gap-2 rounded-2xl text-4xl sm:text-6xl"
-          : // Quem monta a grade diz a altura, conforme o espaco que sobra.
-            "h-(--tile) gap-0.5 rounded-xl text-[max(1rem,calc(var(--tile)*0.42))]",
+          ? "aspect-[4/5] gap-2 rounded-2xl text-4xl leading-none sm:text-6xl sm:leading-none"
+          : // Estica com a grade; letra e olhos acompanham a altura da tela.
+            "gap-0.5 rounded-xl text-[clamp(1rem,calc(6dvh-1.15rem),1.5rem)] leading-none",
         mark
           ? MARKS[mark].className
           : "border-2 border-input text-foreground",
@@ -66,7 +66,7 @@ export function LetterTile({
           className={
             size === "lg"
               ? "w-[66%]"
-              : "w-[62%] max-w-[min(2rem,calc(var(--tile)*0.62))]"
+              : "w-[62%] max-w-[clamp(1.1rem,calc(6dvh-0.9rem),2rem)]"
           }
         />
       ) : null}

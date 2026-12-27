@@ -139,14 +139,14 @@ export function WaitlistManager({
                   {formatShortDate(entry.createdAt)}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {entry.invitationCode ? (
                   <CopyInviteLink code={entry.invitationCode} />
                 ) : null}
                 <Button
                   type="button"
                   className="h-11"
-                  variant={entry.invitedAt ? "ghost" : "default"}
+                  variant={entry.invitedAt ? "ghost" : "secondary"}
                   loading={pendingId === entry.id}
                   disabled={pendingId !== null}
                   onClick={() => void invite(entry)}

@@ -71,26 +71,15 @@ export default async function WordGamePage() {
           </Button>
         }
       />
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 pt-5 pb-8 sm:pt-8">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-8">
         {state ? (
-          <>
-            <div className="space-y-1.5 text-center">
-              <h1 className="text-[2rem] leading-none font-extrabold sm:text-5xl">
-                Palavrinha
-              </h1>
-              <p className="text-balance sm:text-lg">
-                Descubra a palavra de social media em até {MAX_GUESSES}{" "}
-                tentativas.
-              </p>
-            </div>
-            <WordGame
-              initial={state}
-              isMember={isMember}
-              joinHref={isInviteOnly ? "/#lista" : "/cadastro"}
-              joinLabel={isInviteOnly ? "Pedir convite" : "Criar conta"}
-              nextDate={nextDate}
-            />
-          </>
+          <WordGame
+            initial={state}
+            isMember={isMember}
+            joinHref={isInviteOnly ? "/#lista" : "/cadastro"}
+            joinLabel={isInviteOnly ? "Pedir convite" : "Criar conta"}
+            nextDate={nextDate}
+          />
         ) : (
           <EmptyState
             level={1}

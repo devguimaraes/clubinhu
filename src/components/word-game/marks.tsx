@@ -50,7 +50,8 @@ export function LetterTile({
         "flex min-w-0 flex-col items-center justify-center font-heading leading-none font-extrabold",
         size === "lg"
           ? "aspect-[4/5] gap-2 rounded-2xl text-4xl sm:text-6xl"
-          : "h-13 gap-0.5 rounded-xl text-xl sm:h-14 sm:text-2xl",
+          : // Quem monta a grade diz a altura, conforme o espaco que sobra.
+            "h-(--tile) gap-0.5 rounded-xl text-[max(1rem,calc(var(--tile)*0.42))]",
         mark
           ? MARKS[mark].className
           : "border-2 border-input text-foreground",
@@ -62,7 +63,11 @@ export function LetterTile({
       {mark ? (
         <Eyes
           mood={MARKS[mark].mood}
-          className={size === "lg" ? "w-[66%]" : "w-[62%] max-w-8"}
+          className={
+            size === "lg"
+              ? "w-[66%]"
+              : "w-[62%] max-w-[min(2rem,calc(var(--tile)*0.62))]"
+          }
         />
       ) : null}
     </span>

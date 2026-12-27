@@ -26,7 +26,7 @@ const LEGEND_LABELS: Record<LetterMark, string> = {
 const RANK: Record<LetterMark, number> = { miss: 0, near: 1, hit: 2 };
 
 const KEY_CLASSES =
-  "flex h-13 min-w-0 flex-1 items-center justify-center rounded-lg text-lg font-bold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring active:scale-95 motion-reduce:active:scale-100";
+  "flex h-[clamp(2.75rem,7.5dvh,3.25rem)] min-w-0 flex-1 items-center justify-center rounded-lg text-lg font-bold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring active:scale-95 motion-reduce:active:scale-100";
 
 /** O melhor resultado de cada letra ate agora, para pintar o teclado. */
 function marksByLetter(game: WordGameState["game"]): Map<string, LetterMark> {
@@ -42,6 +42,10 @@ function marksByLetter(game: WordGameState["game"]): Map<string, LetterMark> {
   }
   return best;
 }
+
+/** Seis linhas e os vaos entre elas, da menor altura legivel a maior. */
+const GRID_SPACE =
+  "min-h-[calc(6*1.875rem+5*0.375rem)] max-h-[calc(6*3.5rem+5*0.375rem)] flex-1 [container-type:size] [--tile:clamp(1.875rem,calc((100cqh-5*0.375rem)/6),3.5rem)]";
 
 function attempts(total: number): string {
   return total === 1 ? "de primeira" : `em ${total} tentativas`;
@@ -157,69 +161,85 @@ export function WordGame({
   }, [justEnded]);
 
   return (
-    <div className="flex w-full flex-col gap-5">
-      <ul
-        aria-label="O que os olhos dizem"
-        className="flex flex-wrap justify-center gap-x-3 gap-y-2 text-[0.8125rem] font-semibold sm:gap-x-5 sm:text-sm"
-      >
-        {LEGEND.map((mark) => (
-          <li key={mark} className="flex items-center gap-1.5">
-            <span
-              className={cn(
-                "flex h-7 w-9 items-center justify-center rounded-lg",
-                MARKS[mark].className
-              )}
-            >
-              <Eyes mood={MARKS[mark].mood} className="w-6.5" />
-            </span>
-            {LEGEND_LABELS[mark]}
-          </li>
-        ))}
-      </ul>
+    <div
+      className={cn("flex w-full flex-1 flex-col", isOver ? "gap-5" : "gap-3")}
+    >
+      <div className="space-y-2 text-center">
+        <h1 className="text-[1.75rem] leading-none font-extrabold sm:text-5xl">
+          Palavrinha
+        </h1>
+        {/* A legenda so faz sentido quando ja ha olhos na grade. */}
+        {game.guesses.length === 0 ? (
+          <p className="min-h-7 sm:text-lg">
+            Palavra de social media, em até {MAX_GUESSES} tentativas.
+          </p>
+        ) : (
+          <ul
+            aria-label="O que os olhos dizem"
+            className="flex min-h-7 flex-wrap justify-center gap-x-2.5 gap-y-1.5 text-[0.8125rem] font-semibold sm:gap-x-5 sm:text-sm"
+          >
+            {LEGEND.map((mark) => (
+              <li key={mark} className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "flex h-6 w-8 items-center justify-center rounded-md",
+                    MARKS[mark].className
+                  )}
+                >
+                  <Eyes mood={MARKS[mark].mood} className="w-5.5" />
+                </span>
+                {LEGEND_LABELS[mark]}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      <ol aria-label="Tentativas" className="space-y-1.5">
-        {Array.from({ length: MAX_GUESSES }, (_, row) => {
-          const guess = game.guesses[row];
-          const isCurrent = !isOver && row === game.guesses.length;
-          if (!guess && isOver) {
-            return null;
-          }
-          return (
-            <li key={row}>
-              <span className="sr-only">
-                {guess
-                  ? describeGuess(guess.letters, guess.marks)
-                  : isCurrent
-                    ? `Seu palpite: ${draft || "vazio"}`
-                    : "Livre"}
-              </span>
-              <span
-                aria-hidden="true"
-                className="grid justify-center gap-1.5"
-                style={columns}
-              >
-                {Array.from({ length: game.length }, (_, index) =>
-                  guess ? (
-                    <LetterTile
-                      key={index}
-                      index={index}
-                      letter={guess.letters[index] ?? ""}
-                      mark={guess.marks[index]}
-                      isNew={row === newRow}
-                    />
-                  ) : (
-                    <span key={index} className={isCurrent ? "" : "opacity-40"}>
+      <div className={isOver ? "[--tile:3rem]" : GRID_SPACE}>
+        <ol aria-label="Tentativas" className="space-y-1.5">
+          {Array.from({ length: MAX_GUESSES }, (_, row) => {
+            const guess = game.guesses[row];
+            const isCurrent = !isOver && row === game.guesses.length;
+            if (!guess && isOver) {
+              return null;
+            }
+            return (
+              <li key={row}>
+                <span className="sr-only">
+                  {guess
+                    ? describeGuess(guess.letters, guess.marks)
+                    : isCurrent
+                      ? `Seu palpite: ${draft || "vazio"}`
+                      : "Livre"}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="grid justify-center gap-1.5"
+                  style={columns}
+                >
+                  {Array.from({ length: game.length }, (_, index) =>
+                    guess ? (
                       <LetterTile
-                        letter={isCurrent ? (draft[index] ?? "") : ""}
+                        key={index}
+                        index={index}
+                        letter={guess.letters[index] ?? ""}
+                        mark={guess.marks[index]}
+                        isNew={row === newRow}
                       />
-                    </span>
-                  )
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                    ) : (
+                      <span key={index} className={isCurrent ? "" : "opacity-40"}>
+                        <LetterTile
+                          letter={isCurrent ? (draft[index] ?? "") : ""}
+                        />
+                      </span>
+                    )
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
 
       <p aria-live="polite" className="sr-only">
         {said}
@@ -289,7 +309,7 @@ export function WordGame({
           )}
         </section>
       ) : (
-        <div className="mx-auto w-full max-w-lg space-y-3">
+        <div className="mx-auto mt-auto w-full max-w-lg space-y-2 sm:mt-0">
           <p
             role="status"
             className="flex min-h-6 items-center justify-center text-center font-semibold"

@@ -135,7 +135,7 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 
 - `SegmentMenu` filtra uma lista e fica ao lado da ordem dela. O filtro vai no endereço (`?segmento=saude`), e o botão mostra o que está escolhido.
 - `SegmentPicker` marca vários (perfil); `SegmentSelect` marca um (post e projeto). Os dois são opcionais.
-- No post, o segmento entra na linha do tópico: "em Geral e Saúde".
+- No post, o segmento entra na linha do tópico: "em Geral, para Saúde" ou "na Vitrine, para Saúde".
 
 ## Vitrine
 
@@ -228,6 +228,9 @@ Curta, próxima e sem exclamação. Primeiro a informação: o que aconteceu e o
 - **"Você" e verbo no imperativo de "você":** "Tente", "Confira", "Escolha". Nunca "Tenta" ou "Olha".
 - **O botão diz a ação exata,** e o aviso depois dele usa a mesma palavra: "Remover post" e "Post removido.".
 - **Confirmação diz a consequência,** com "Cancelar" de um lado e a ação do outro.
+- **Erro de formulário aparece no campo,** com o foco nele. Só o erro que não é de um campo fica junto do botão. O que deu certo vai no aviso rápido (`useToast`).
+- **Só promete o que acontece.** Antes de enviar, "Digite o e-mail para receber o link", nunca "Mandamos". Enquanto o e-mail não puder ser entregue, a tela não oferece e-mail.
+- **Título da aba:** o nome da tela, e o `layout.tsx` completa com "no Grupinho".
 
 Um nome por conceito, em todas as telas:
 
@@ -239,7 +242,8 @@ Um nome por conceito, em todas as telas:
 | tópico | canal, categoria |
 | segmento (o que a pessoa atende) | nicho, setor |
 | área (o que a pessoa faz) | função, cargo |
-| aviso | notificação |
+| aviso (no sino) | notificação |
+| lembrete (e-mail de live) | aviso, alerta |
 | salvar | guardar, favoritar |
 | apagar (post, mensagem, meta) | deletar, excluir |
 | excluir (só a conta) | apagar a conta, desativar |

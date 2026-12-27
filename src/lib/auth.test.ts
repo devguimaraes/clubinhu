@@ -240,7 +240,17 @@ describe("account access by e-mail", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: true });
     expect(mail.sent.at(-1)?.subject).toBe("Você já tem conta no Grupinho");
-    expect(await browser.pendingEmail()).toBe("joana@clubinhu.test");
+    // Recarregar a pagina tambem nao pode contar.
+    expect(await browser.pendingEmail()).toBe("admin@clubinhu.test");
+
+    const fixed = await browser.post("/pending-sign-up/change-email", {
+      email: "joana.prado@clubinhu.test",
+      callbackURL: EMAIL_CONFIRMED_PATH,
+    });
+    expect(fixed.status).toBe(200);
+    expect(await browser.pendingEmail()).toBe("joana.prado@clubinhu.test");
+    await browser.open(linkOf(mail.sent.at(-1)));
+    expect(await browser.isSignedIn()).toBe(true);
   });
 
   describe("forgotten password", () => {

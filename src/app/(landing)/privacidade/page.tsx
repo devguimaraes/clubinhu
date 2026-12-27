@@ -92,9 +92,10 @@ export default async function PrivacyPolicyPage() {
 
       <TextSection title="O que fica no seu navegador">
         <p>
-          Um cookie mantém você na conta, outro lembra o convite por 15 minutos
-          e outro guarda os seus palpites na Palavrinha por 90 dias. O rascunho
-          de um post fica só no seu aparelho.
+          Um cookie mantém você na conta. Outros lembram o convite por 15
+          minutos, o e-mail que falta confirmar por 7 dias e os seus palpites
+          na Palavrinha por 90 dias. O rascunho de um post fica só no seu
+          aparelho.
         </p>
       </TextSection>
 

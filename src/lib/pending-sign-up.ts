@@ -17,6 +17,14 @@ export const NO_PENDING_SIGN_UP = "NO_PENDING_SIGN_UP";
 
 const createdUserSchema = z.object({ user: z.object({ id: z.string() }) });
 
+/** O valor do cookie: o id da conta e, depois de uma correcao, o que foi digitado. */
+function parsePending(
+  value: string | null | undefined | false
+): { userId: string; typedEmail?: string } | null {
+  const [userId, typedEmail] = value ? value.split(" ") : [];
+  return userId ? { userId, typedEmail } : null;
+}
+
 /**
  * O navegador que criou a conta guarda um cookie assinado ate o e-mail ser
  * confirmado. Com ele a pessoa ve para onde foi o link e corrige o endereco
@@ -34,15 +42,17 @@ export function pendingSignUp(options: {
         { method: "GET" },
         async (ctx) => {
           const cookie = ctx.context.createAuthCookie(COOKIE);
-          const userId = await ctx.getSignedCookie(
-            cookie.name,
-            ctx.context.secret
+          const pending = parsePending(
+            await ctx.getSignedCookie(cookie.name, ctx.context.secret)
           );
-          const user = userId
-            ? await ctx.context.internalAdapter.findUserById(userId)
+          const user = pending
+            ? await ctx.context.internalAdapter.findUserById(pending.userId)
             : null;
           return ctx.json({
-            email: user && !user.emailVerified ? user.email : null,
+            email:
+              pending && user && !user.emailVerified
+                ? (pending.typedEmail ?? user.email)
+                : null,
           });
         }
       ),
@@ -57,13 +67,14 @@ export function pendingSignUp(options: {
           use: [originCheck((ctx) => ctx.body.callbackURL)],
         },
         async (ctx) => {
-          const cookie = ctx.context.createAuthCookie(COOKIE);
-          const userId = await ctx.getSignedCookie(
-            cookie.name,
-            ctx.context.secret
+          const cookie = ctx.context.createAuthCookie(COOKIE, {
+            maxAge: COOKIE_MAX_AGE_SECONDS,
+          });
+          const pending = parsePending(
+            await ctx.getSignedCookie(cookie.name, ctx.context.secret)
           );
-          const user = userId
-            ? await ctx.context.internalAdapter.findUserById(userId)
+          const user = pending
+            ? await ctx.context.internalAdapter.findUserById(pending.userId)
             : null;
           if (!user || user.emailVerified) {
             throw new APIError("NOT_FOUND", {
@@ -73,6 +84,14 @@ export function pendingSignUp(options: {
           }
 
           const { email } = ctx.body;
+          // Vale para qualquer resposta: se a tela voltasse ao endereco antigo
+          // so quando o novo tem dono, recarregar contaria que a conta existe.
+          await ctx.setSignedCookie(
+            cookie.name,
+            `${user.id} ${email}`,
+            ctx.context.secret,
+            cookie.attributes
+          );
           if (email === user.email) {
             await sendVerificationEmailFn(ctx, user);
             return ctx.json({ status: true });

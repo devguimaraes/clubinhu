@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import {
   AlertCircle,
-  CheckCircle2,
   ImagePlus,
   Loader2,
 } from "lucide-react";
 import { upsertProfileAction } from "@/app/(club)/actions";
 import { EyesAvatar } from "@/components/brand";
+import { useToast } from "@/components/club/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,48 @@ function linksOf(
   };
 }
 
+interface FormError {
+  field?: string;
+  text: string;
+}
+
+/** Campos que mostram o proprio erro; o resto aparece junto do botao. */
+const FIELDS_WITH_ERROR: ReadonlySet<string> = new Set([
+  "avatarMediaId",
+  "displayName",
+  "handle",
+  "bio",
+  ...LINK_FIELDS.map(({ key }) => key),
+]);
+
+function errorProps(error: FormError | null, field: string) {
+  return error?.field === field
+    ? {
+        name: field,
+        "aria-invalid": true,
+        "aria-describedby": `profile-error-${field}`,
+      }
+    : { name: field };
+}
+
+function FieldError({
+  error,
+  field,
+}: {
+  error: FormError | null;
+  field: string;
+}) {
+  return error?.field === field ? (
+    <p
+      id={`profile-error-${field}`}
+      role="alert"
+      className="text-sm font-semibold text-destructive"
+    >
+      {error.text}
+    </p>
+  ) : null;
+}
+
 export interface ProfileFormProps {
   initialProfile: ClientProfileView;
 }
@@ -83,8 +125,8 @@ export function ProfileForm({
 
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const showToast = useToast();
+  const [error, setError] = useState<FormError | null>(null);
 
   async function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -93,18 +135,20 @@ export function ProfileForm({
       return;
     }
 
-    setErrorMessage(null);
+    setError(null);
     setIsUploading(true);
     try {
       const uploaded = await uploadImageToR2(file, "avatar");
       setAvatarMediaId(uploaded.mediaAssetId);
       setAvatarPreviewUrl(uploaded.previewUrl);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Não deu para enviar a foto agora. Tente de novo."
-      );
+    } catch (cause) {
+      setError({
+        field: "avatarMediaId",
+        text:
+          cause instanceof Error
+            ? cause.message
+            : "Não deu para enviar a foto agora. Tente de novo.",
+      });
     } finally {
       setIsUploading(false);
     }
@@ -112,8 +156,8 @@ export function ProfileForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrorMessage(null);
-    setSavedMessage(null);
+    const { elements } = event.currentTarget;
+    setError(null);
     setIsSubmitting(true);
 
     try {
@@ -128,13 +172,18 @@ export function ProfileForm({
       });
 
       if (!result.ok || !result.data) {
-        setErrorMessage(
-          result.error ?? "Não foi possível salvar seu perfil."
-        );
+        setError({
+          field: result.field,
+          text: result.error ?? "Não foi possível salvar seu perfil.",
+        });
+        const input = result.field ? elements.namedItem(result.field) : null;
+        if (input instanceof HTMLElement) {
+          input.focus();
+        }
         return;
       }
 
-      setSavedMessage("Perfil atualizado.");
+      showToast("Perfil atualizado.", "happy");
       router.refresh();
     } finally {
       setIsSubmitting(false);
@@ -143,20 +192,6 @@ export function ProfileForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {savedMessage ? (
-        <Alert variant="muted">
-          <CheckCircle2 aria-hidden="true" />
-          <AlertDescription>{savedMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
       <div className="flex items-center gap-4">
         <Avatar className="size-16">
           {avatarPreviewUrl ? (
@@ -191,6 +226,7 @@ export function ProfileForm({
           <p className="text-sm text-muted-foreground">
             JPG, PNG, WebP ou GIF.
           </p>
+          <FieldError error={error} field="avatarMediaId" />
         </div>
       </div>
 
@@ -199,24 +235,28 @@ export function ProfileForm({
           <Label htmlFor="profile-display-name">Nome</Label>
           <Input
             id="profile-display-name"
+            {...errorProps(error, "displayName")}
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             minLength={2}
             maxLength={60}
             required
           />
+          <FieldError error={error} field="displayName" />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="profile-handle">Arroba</Label>
           <Input
             id="profile-handle"
+            {...errorProps(error, "handle")}
             value={handle}
             onChange={(event) => setHandle(event.target.value)}
             minLength={3}
             maxLength={30}
             required
           />
+          <FieldError error={error} field="handle" />
           <p className="text-sm text-muted-foreground">
             Pelo menos 3 caracteres: letras, números, hífen ou underline.
           </p>
@@ -245,12 +285,14 @@ export function ProfileForm({
         <Label htmlFor="profile-bio">Bio</Label>
         <Textarea
           id="profile-bio"
+          {...errorProps(error, "bio")}
           value={bio}
           onChange={(event) => setBio(event.target.value)}
           placeholder="Com o que você trabalha e que troca procura aqui"
           maxLength={500}
           rows={3}
         />
+        <FieldError error={error} field="bio" />
       </div>
 
       <fieldset className="space-y-4">
@@ -261,6 +303,7 @@ export function ProfileForm({
               <Label htmlFor={`profile-${key}`}>{label}</Label>
               <Input
                 id={`profile-${key}`}
+                {...errorProps(error, key)}
                 inputMode="url"
                 autoCapitalize="none"
                 autoComplete="off"
@@ -275,10 +318,18 @@ export function ProfileForm({
                   }))
                 }
               />
+              <FieldError error={error} field={key} />
             </div>
           ))}
         </div>
       </fieldset>
+
+      {error && !FIELDS_WITH_ERROR.has(error.field ?? "") ? (
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{error.text}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <div className="flex justify-end">
         <Button type="submit" disabled={isSubmitting || isUploading}>

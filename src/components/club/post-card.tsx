@@ -307,8 +307,7 @@ export function PostCard({
               </Link>
               {post.segment ? (
                 <>
-                  {" "}
-                  {project ? "e em" : "e"}{" "}
+                  , para{" "}
                   <Link
                     href={`${project ? "/vitrine" : "/feed"}?segmento=${post.segment}`}
                     className="rounded-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"

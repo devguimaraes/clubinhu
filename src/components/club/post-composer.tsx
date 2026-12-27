@@ -15,7 +15,7 @@ import { LimitRing } from "./limit-ring";
 import { MentionTextarea } from "./mention-textarea";
 import { SegmentSelect } from "./segment-picker";
 import { SendPlane } from "./send-plane";
-import { SwitchRow } from "./switch-row";
+import { ExternalShareSwitch } from "./external-share-switch";
 import { useAttachments } from "./use-attachments";
 
 const POST_MAX = 5_000;
@@ -162,10 +162,8 @@ export function PostComposer({
       ) : null}
 
       <div className="border-t pt-3">
-        <SwitchRow
+        <ExternalShareSwitch
           id="compose-share"
-          label="Deixar compartilhar fora"
-          hint="Outros membros podem levar o texto para as redes, com o seu nome."
           checked={allowExternalShare}
           onCheckedChange={setAllowExternalShare}
         />

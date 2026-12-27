@@ -32,6 +32,7 @@ import {
 } from "@/modules/community";
 import { deleteUserAccountLgpd } from "@/modules/compliance";
 import {
+  IdentityError,
   isHandleAvailable,
   profileInputSchema,
   upsertProfile,
@@ -48,6 +49,8 @@ import {
 export interface ActionResult<T = undefined> {
   ok: boolean;
   error?: string;
+  /** Campo que precisa de correcao, quando da para saber. */
+  field?: string;
   data?: T;
 }
 
@@ -173,10 +176,11 @@ export async function upsertProfileAction(
 
     const parsed = profileInputSchema.safeParse(rawInput);
     if (!parsed.success) {
+      const [issue] = parsed.error.issues;
       return {
         ok: false,
-        error:
-          parsed.error.issues[0]?.message ?? "Revise os dados do seu perfil.",
+        error: issue?.message ?? "Revise os dados do seu perfil.",
+        field: issue?.path[0]?.toString(),
       };
     }
 
@@ -200,6 +204,10 @@ export async function upsertProfileAction(
         error,
         "Não foi possível salvar seu perfil agora."
       ),
+      field:
+        error instanceof IdentityError && error.code === "HANDLE_TAKEN"
+          ? "handle"
+          : undefined,
     };
   }
 }

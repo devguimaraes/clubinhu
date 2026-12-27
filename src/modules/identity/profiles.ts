@@ -206,7 +206,7 @@ export async function upsertProfile(
     throw new IdentityError(
       "HANDLE_TAKEN",
       409,
-      "Esse @handle já está sendo usado por outro membro."
+      "Este arroba já é de outra pessoa. Tente outro."
     );
   }
 
@@ -297,7 +297,7 @@ export async function upsertProfile(
       throw new IdentityError(
         "HANDLE_TAKEN",
         409,
-        "Esse @handle já está sendo usado por outro membro."
+        "Este arroba já é de outra pessoa. Tente outro."
       );
     }
     throw error;

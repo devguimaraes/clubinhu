@@ -7,7 +7,7 @@ import { ProjectGrid } from "@/components/club/project-card";
 import { SegmentMenu } from "@/components/club/segment-menu";
 import { SortTabs } from "@/components/club/sort-tabs";
 import { Button } from "@/components/ui/button";
-import { parseSegment, type Segment } from "@/db/constants";
+import { parseSegment, type Segment, SEGMENT_LABELS } from "@/db/constants";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import {
@@ -96,7 +96,7 @@ export default async function ShowcasePage({
           </ComposeButton>
         }
       />
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-2">
         <SortTabs
           label="Ordem dos projetos"
           tabs={SORTS.map((option) => ({
@@ -113,9 +113,20 @@ export default async function ShowcasePage({
       {projects.length > 0 ? (
         <ProjectGrid posts={projects} viewerUserId={user.id} />
       ) : (
-        <p className="text-muted-foreground">
-          Nenhum projeto desse segmento ainda.
-        </p>
+        <EmptyState
+          mascot="pauta"
+          title={
+            segment
+              ? `Nada de ${SEGMENT_LABELS[segment]} na Vitrine ainda`
+              : "Não há mais projetos"
+          }
+        >
+          <Button variant="secondary" className="h-11" asChild>
+            <Link href={showcaseHref(sort, undefined)}>
+              {segment ? "Ver todos os segmentos" : "Voltar para o começo"}
+            </Link>
+          </Button>
+        </EmptyState>
       )}
       {list.hasMore ? (
         <div className="flex justify-center py-6">

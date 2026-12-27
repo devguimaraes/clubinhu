@@ -2,8 +2,12 @@ import { BRAND_NAME } from "@/components/brand/logo";
 import { composeEmail, type EmailRecipient } from "@/lib/compose-email";
 import type { EmailMessage } from "@/lib/seams/email-sender";
 
+export function leaveWaitlistPath(entryId: string): string {
+  return `/lista/sair?id=${encodeURIComponent(entryId)}`;
+}
+
 export function leaveWaitlistUrl(origin: string, entryId: string): string {
-  return `${origin}/lista/sair?id=${encodeURIComponent(entryId)}`;
+  return origin + leaveWaitlistPath(entryId);
 }
 
 export function waitlistJoinedEmail(

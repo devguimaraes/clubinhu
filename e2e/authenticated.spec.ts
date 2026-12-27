@@ -59,7 +59,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.getByRole("textbox", { name: "E-mail" }).fill(waitingEmail);
     await page.getByRole("checkbox", { name: /Podem guardar meu nome/ }).check();
     await page.getByRole("button", { name: "Pedir convite" }).click();
-    await expect(page.getByText("Você está na lista.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Você está na lista" })).toBeVisible();
 
     // 1. Convite valido -> Cadastro pela UI
     const invite = createLocalInvitation({

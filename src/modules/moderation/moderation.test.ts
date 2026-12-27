@@ -22,9 +22,11 @@ import {
 } from "@/modules/community";
 import { requireMember, requireUser } from "@/modules/identity";
 import { createMediaUploadIntent } from "@/modules/media";
+import { upsertProfile } from "@/modules/identity";
 import { createTestD1, type TestD1Context } from "@/test/sqlite-d1";
 import {
   createReport,
+  listMembersForAdmin,
   listOpenReports,
   resolveReport,
   revokeUserSuspension,
@@ -66,6 +68,41 @@ describe("moderation module", () => {
 
   afterEach(() => {
     ctx.close();
+  });
+
+  it("finds an account by name, handle or e-mail, for admins only", async () => {
+    await upsertProfile(db, "alice", {
+      handle: "alice_mkt",
+      displayName: "Alícia Prado",
+      niche: "social_media",
+    });
+    const admin = { userId: "admin-1", role: "admin" as const };
+    const find = async (query: string, limit = 10) =>
+      (
+        await listMembersForAdmin(db, admin, { query, limit, offset: 0 })
+      ).map((member) => member.id);
+
+    expect(await find("prado")).toEqual(["alice"]);
+    expect(await find("@alice_m")).toEqual(["alice"]);
+    expect(await find("BOB@clubinhu")).toEqual(["bob"]);
+    expect(await find("100%")).toEqual([]);
+    expect(await find("")).toHaveLength(3);
+    expect(await find("", 2)).toHaveLength(2);
+
+    await suspendUser(db, admin, { targetUserId: "bob", reason: "Spam repetido" });
+    const [bob] = await listMembersForAdmin(db, admin, {
+      query: "bob",
+      limit: 1,
+      offset: 0,
+    });
+    expect(bob?.suspensionReason).toBe("Spam repetido");
+    await expect(
+      listMembersForAdmin(
+        db,
+        { userId: "alice", role: "member" },
+        { query: "", limit: 10, offset: 0 }
+      )
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   describe("reports", () => {

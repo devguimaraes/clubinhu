@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { WaitlistManager } from "@/components/admin/waitlist-manager";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
@@ -17,15 +18,9 @@ export default async function AdminWaitlistPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Lista de espera
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Quem pediu para entrar pelo site, por ordem de chegada. O convite vale
-          para uma pessoa e dura 14 dias.
-        </p>
-      </div>
+      <AdminHeading title="Lista de espera">
+        Por ordem de chegada. O convite vale para uma pessoa e dura 14 dias.
+      </AdminHeading>
 
       <WaitlistManager
         entries={entries.map((entry) => ({

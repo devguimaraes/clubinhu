@@ -636,10 +636,12 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.emulateMedia({ colorScheme: "light" });
 
     await page.goto("/admin/convites");
-    await expect(page.getByText("Novo convite")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Convites" })
+    ).toBeVisible();
     const adminInviteNote = `E2E Admin ${uniqueSuffix}`;
-    await page.getByLabel(/Observação|Nota/i).fill(adminInviteNote);
-    await page.getByRole("button", { name: /Gerar convite|Criar convite/i }).click();
+    await page.getByLabel(/^Nota/).fill(adminInviteNote);
+    await page.getByRole("button", { name: "Criar convite" }).click();
     await expect(page.getByText(adminInviteNote)).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-admin-convites.png"),
@@ -783,7 +785,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       fullPage: true,
     });
 
-    await page.locator("#delete-confirmation").fill("EXCLUIR MINHA CONTA");
+    await page.locator("#delete-confirmation").fill("EXCLUIR");
     await page
       .getByRole("button", { name: "Excluir minha conta para sempre" })
       .click();

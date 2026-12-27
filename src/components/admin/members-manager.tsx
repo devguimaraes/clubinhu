@@ -2,240 +2,210 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import {
-  AlertCircle,
-  Loader2,
-  ShieldAlert,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertCircle, Ban, Ellipsis, RotateCcw, User } from "lucide-react";
 import {
   revokeSuspensionAction,
   suspendUserAction,
 } from "@/app/(admin)/actions";
+import { useToast } from "@/components/club/toast";
+import Link from "@/components/link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import type { UserRole } from "@/db/constants";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import type { AdminMemberView } from "@/modules/moderation";
 
-export interface AdminMemberItem {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  handle: string | null;
-  createdAt: string;
-  activeSuspensionReason: string | null;
-}
+function SuspendForm({
+  member,
+  onDone,
+}: {
+  member: AdminMemberView;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-export interface MembersManagerProps {
-  members: readonly AdminMemberItem[];
-  currentAdminId: string;
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setIsPending(true);
+    try {
+      const result = await suspendUserAction({
+        targetUserId: member.id,
+        reason: reason.trim(),
+      });
+      if (!result.ok) {
+        setError(result.error ?? "Não foi possível suspender a conta.");
+        return;
+      }
+      onDone();
+    } catch {
+      setError("Sem conexão. Nada mudou.");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {error ? (
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <div className="space-y-2">
+        <Label htmlFor="suspend-reason">Motivo</Label>
+        <Textarea
+          id="suspend-reason"
+          aria-describedby="suspend-reason-hint"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          minLength={5}
+          maxLength={500}
+          rows={3}
+          required
+        />
+        <p id="suspend-reason-hint" className="text-sm text-muted-foreground">
+          {member.name} lê este motivo e perde o acesso na hora.
+        </p>
+      </div>
+      <Button
+        type="submit"
+        variant="destructive"
+        size="lg"
+        className="w-full"
+        loading={isPending}
+      >
+        Suspender conta
+      </Button>
+    </form>
+  );
 }
 
 export function MembersManager({
   members,
   currentAdminId,
-}: MembersManagerProps) {
+}: {
+  members: readonly AdminMemberView[];
+  currentAdminId: string;
+}) {
   const router = useRouter();
-  const [openSuspendId, setOpenSuspendId] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [pendingUserId, setPendingUserId] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const showToast = useToast();
+  const [suspending, setSuspending] = useState<AdminMemberView | null>(null);
 
-  async function handleSuspend(
-    event: FormEvent<HTMLFormElement>,
-    targetUserId: string
-  ) {
-    event.preventDefault();
-    setErrorMessage(null);
-    setPendingUserId(targetUserId);
-
+  async function reactivate(member: AdminMemberView) {
     try {
-      const result = await suspendUserAction({
-        targetUserId,
-        reason: reason.trim(),
-      });
+      const result = await revokeSuspensionAction({ targetUserId: member.id });
       if (!result.ok) {
-        setErrorMessage(result.error ?? "Não foi possível suspender a conta.");
+        showToast(result.error ?? "Não foi possível reativar.", "tired");
         return;
       }
-      setOpenSuspendId(null);
-      setReason("");
+      showToast(`${member.name} pode entrar de novo.`, "happy");
       router.refresh();
-    } finally {
-      setPendingUserId(null);
-    }
-  }
-
-  async function handleRevoke(targetUserId: string) {
-    if (!window.confirm("Deseja revogar a suspensão e reativar esta conta?")) {
-      return;
-    }
-    setErrorMessage(null);
-    setPendingUserId(targetUserId);
-
-    try {
-      const result = await revokeSuspensionAction({ targetUserId });
-      if (!result.ok) {
-        setErrorMessage(
-          result.error ?? "Não foi possível revogar a suspensão."
-        );
-        return;
-      }
-      router.refresh();
-    } finally {
-      setPendingUserId(null);
+    } catch {
+      showToast("Sem conexão. Tente de novo.", "tired");
     }
   }
 
   return (
-    <div className="space-y-4">
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {members.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-6 py-10 text-center">
-          <p className="text-sm font-medium">Nenhum usuário cadastrado</p>
-        </div>
-      ) : (
-        members.map((member) => {
-          const isSuspended = member.activeSuspensionReason !== null;
+    <>
+      <ul className="divide-y border-y">
+        {members.map((member) => {
           const isSelf = member.id === currentAdminId;
-          const isPending = pendingUserId === member.id;
-          const isFormOpen = openSuspendId === member.id;
-
           return (
-            <Card key={member.id} className="shadow-none">
-              <CardContent className="space-y-3 pt-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium">
-                        {member.name}
-                      </span>
-                      {member.handle ? (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          @{member.handle}
-                        </span>
-                      ) : null}
-                      {member.role === "admin" ? (
-                        <Badge variant="default">Admin</Badge>
-                      ) : (
-                        <Badge variant="secondary">Membro</Badge>
-                      )}
-                      {isSuspended ? (
-                        <Badge variant="destructive">Suspenso</Badge>
-                      ) : null}
-                    </div>
-                    <p className="truncate font-mono text-xs text-muted-foreground">
-                      {member.email}
-                    </p>
-                    {isSuspended ? (
-                      <p className="text-xs text-destructive">
-                        Motivo: {member.activeSuspensionReason}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  {!isSelf ? (
-                    <div className="flex shrink-0 items-center gap-2">
-                      {isSuspended ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => handleRevoke(member.id)}
-                        >
-                          {isPending ? (
-                            <Loader2
-                              className="animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <ShieldCheck aria-hidden="true" />
-                          )}
-                          Revogar suspensão
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => {
-                            setOpenSuspendId(isFormOpen ? null : member.id);
-                            setReason("");
-                          }}
-                        >
-                          <ShieldAlert aria-hidden="true" />
-                          Suspender
-                        </Button>
-                      )}
-                    </div>
+            <li key={member.id} className="flex items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-bold wrap-anywhere">{member.name}</span>
+                  {member.handle ? (
+                    <span className="text-sm wrap-anywhere text-muted-foreground">
+                      @{member.handle}
+                    </span>
                   ) : null}
-                </div>
-
-                {isFormOpen ? (
-                  <form
-                    onSubmit={(event) => handleSuspend(event, member.id)}
-                    className="space-y-3 rounded-lg border bg-muted/30 p-3"
-                  >
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor={`suspend-reason-${member.id}`}
-                        className="text-xs"
-                      >
-                        Motivo da suspensão
-                      </Label>
-                      <Input
-                        id={`suspend-reason-${member.id}`}
-                        value={reason}
-                        onChange={(event) => setReason(event.target.value)}
-                        placeholder="Descreva a violação das regras (mínimo 5 caracteres)."
-                        minLength={5}
-                        maxLength={500}
-                        required
-                      />
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setOpenSuspendId(null)}
-                      >
-                        Cancelar
-                      </Button>
-                      <Button
-                        type="submit"
-                        variant="destructive"
-                        size="sm"
-                        disabled={isPending}
-                      >
-                        {isPending ? (
-                          <Loader2
-                            className="animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        Confirmar suspensão
-                      </Button>
-                    </div>
-                  </form>
+                  {member.role === "admin" ? (
+                    <Badge variant="secondary">Admin</Badge>
+                  ) : null}
+                  {member.emailVerified ? null : (
+                    <Badge variant="secondary">E-mail não confirmado</Badge>
+                  )}
+                  {member.suspensionReason ? (
+                    <Badge variant="destructive">Suspenso</Badge>
+                  ) : null}
+                </p>
+                <p className="text-sm wrap-anywhere text-muted-foreground">
+                  {member.email}
+                </p>
+                {member.suspensionReason ? (
+                  <p className="text-sm wrap-anywhere">
+                    Motivo: {member.suspensionReason}
+                  </p>
                 ) : null}
-              </CardContent>
-            </Card>
+              </div>
+              {member.handle || !isSelf ? (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger
+                    aria-label={`Opções de ${member.name}`}
+                    className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
+                  >
+                    <Ellipsis className="size-5" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    {member.handle ? (
+                      <DropdownMenuItem asChild>
+                        <Link href={`/membros/${member.handle}`}>
+                          <User aria-hidden="true" />
+                          Ver perfil
+                        </Link>
+                      </DropdownMenuItem>
+                    ) : null}
+                    {isSelf ? null : member.suspensionReason ? (
+                      <DropdownMenuItem
+                        onSelect={() => void reactivate(member)}
+                      >
+                        <RotateCcw aria-hidden="true" />
+                        Reativar conta
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem onSelect={() => setSuspending(member)}>
+                        <Ban aria-hidden="true" />
+                        Suspender
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </li>
           );
-        })
-      )}
-    </div>
+        })}
+      </ul>
+
+      <Sheet
+        open={suspending !== null}
+        onOpenChange={(open) => !open && setSuspending(null)}
+      >
+        {suspending ? (
+          <SheetContent title={`Suspender ${suspending.name}`}>
+            <SuspendForm
+              member={suspending}
+              onDone={() => {
+                setSuspending(null);
+                showToast("Conta suspensa.", "idle");
+                router.refresh();
+              }}
+            />
+          </SheetContent>
+        ) : null}
+      </Sheet>
+    </>
   );
 }

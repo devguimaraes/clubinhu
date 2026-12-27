@@ -2,14 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import {
-  AlertCircle,
-  Archive,
-  Loader2,
-  Pencil,
-  Plus,
-  RotateCcw,
-} from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import {
   archiveTopicAction,
   createTopicAction,
@@ -18,7 +11,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -101,9 +93,7 @@ export function TopicsManager({ topics }: TopicsManagerProps) {
         },
       });
       if (!result.ok) {
-        setErrorMessage(
-          result.error ?? "Não foi possível atualizar o tópico."
-        );
+        setErrorMessage(result.error ?? "Não foi possível atualizar o tópico.");
         return;
       }
       setEditingId(null);
@@ -136,205 +126,189 @@ export function TopicsManager({ topics }: TopicsManagerProps) {
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">Novo tópico</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreate} className="space-y-4">
-            {errorMessage ? (
-              <Alert variant="destructive">
-                <AlertCircle aria-hidden="true" />
-                <AlertDescription>{errorMessage}</AlertDescription>
-              </Alert>
+      <form
+        aria-labelledby="new-topic"
+        onSubmit={handleCreate}
+        className="space-y-4"
+      >
+        <h2 id="new-topic" className="text-lg font-extrabold">
+          Novo tópico
+        </h2>
+        {errorMessage ? (
+          <Alert variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="topic-name">Nome</Label>
+            <Input
+              id="topic-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Ex.: Analytics"
+              minLength={2}
+              maxLength={60}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="topic-slug">Endereço</Label>
+            <Input
+              id="topic-slug"
+              value={slug}
+              onChange={(event) => setSlug(event.target.value)}
+              placeholder="analytics"
+              minLength={2}
+              maxLength={40}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="topic-order">Ordem</Label>
+            <Input
+              id="topic-order"
+              type="number"
+              min={0}
+              max={10000}
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="topic-description">Descrição (opcional)</Label>
+          <Input
+            id="topic-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={240}
+          />
+        </div>
+
+        <div>
+          <Button type="submit" className="h-11" disabled={isCreating}>
+            {isCreating ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
             ) : null}
+            Criar tópico
+          </Button>
+        </div>
+      </form>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="topic-name">Nome</Label>
-                <Input
-                  id="topic-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Ex.: Analytics"
-                  minLength={2}
-                  maxLength={60}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="topic-slug">Slug</Label>
-                <Input
-                  id="topic-slug"
-                  value={slug}
-                  onChange={(event) => setSlug(event.target.value)}
-                  placeholder="ex-analytics"
-                  minLength={2}
-                  maxLength={40}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="topic-order">Ordem</Label>
-                <Input
-                  id="topic-order"
-                  type="number"
-                  min={0}
-                  max={10000}
-                  value={sortOrder}
-                  onChange={(event) => setSortOrder(event.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="topic-description">Descrição (opcional)</Label>
-              <Input
-                id="topic-description"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                placeholder="Resumo curto do tipo de conversa deste tópico."
-                maxLength={240}
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={isCreating}>
-                {isCreating ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Plus aria-hidden="true" />
-                )}
-                Criar tópico
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <div className="space-y-3">
+      <ul className="divide-y border-y">
         {topics.map((topic) => {
           const isArchived = topic.archivedAt !== null;
           const isEditing = editingId === topic.id;
           const isPending = pendingId === topic.id;
 
           return (
-            <Card key={topic.id} className="shadow-none">
-              <CardContent className="space-y-3 pt-5">
-                {isEditing ? (
-                  <form
-                    onSubmit={(event) => handleSaveEdit(event, topic.id)}
-                    className="space-y-3"
-                  >
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1 sm:col-span-2">
-                        <Label className="text-xs">Nome</Label>
-                        <Input
-                          value={editName}
-                          onChange={(event) => setEditName(event.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Ordem</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={10000}
-                          value={editSortOrder}
-                          onChange={(event) =>
-                            setEditSortOrder(event.target.value)
-                          }
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Descrição</Label>
+            <li key={topic.id} className="py-4">
+              {isEditing ? (
+                <form
+                  onSubmit={(event) => handleSaveEdit(event, topic.id)}
+                  className="space-y-3"
+                >
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor={`name-${topic.id}`}>Nome</Label>
                       <Input
-                        value={editDescription}
-                        onChange={(event) =>
-                          setEditDescription(event.target.value)
-                        }
-                        maxLength={240}
+                        id={`name-${topic.id}`}
+                        value={editName}
+                        onChange={(event) => setEditName(event.target.value)}
+                        required
                       />
                     </div>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setEditingId(null)}
-                      >
-                        Cancelar
-                      </Button>
-                      <Button type="submit" size="sm" disabled={isPending}>
-                        Salvar
-                      </Button>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium">{topic.name}</span>
-                        <span className="font-mono text-xs text-muted-foreground">
-                          /{topic.slug}
-                        </span>
-                        <Badge variant="outline" className="font-mono">
-                          #{topic.sortOrder}
-                        </Badge>
-                        {isArchived ? (
-                          <Badge variant="secondary">Arquivado</Badge>
-                        ) : null}
-                      </div>
-                      {topic.description ? (
-                        <p className="text-xs text-muted-foreground">
-                          {topic.description}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => startEdit(topic)}
-                      >
-                        <Pencil className="size-3.5" aria-hidden="true" />
-                        Editar
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isPending}
-                        onClick={() => handleToggleArchive(topic)}
-                      >
-                        {isPending ? (
-                          <Loader2
-                            className="animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : isArchived ? (
-                          <RotateCcw className="size-3.5" aria-hidden="true" />
-                        ) : (
-                          <Archive className="size-3.5" aria-hidden="true" />
-                        )}
-                        {isArchived ? "Reativar" : "Arquivar"}
-                      </Button>
+                    <div className="space-y-2">
+                      <Label htmlFor={`order-${topic.id}`}>Ordem</Label>
+                      <Input
+                        id={`order-${topic.id}`}
+                        type="number"
+                        min={0}
+                        max={10000}
+                        value={editSortOrder}
+                        onChange={(event) =>
+                          setEditSortOrder(event.target.value)
+                        }
+                        required
+                      />
                     </div>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                  <div className="space-y-2">
+                    <Label htmlFor={`text-${topic.id}`}>Descrição</Label>
+                    <Input
+                      id={`text-${topic.id}`}
+                      value={editDescription}
+                      onChange={(event) =>
+                        setEditDescription(event.target.value)
+                      }
+                      maxLength={240}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-11"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button type="submit" className="h-11" disabled={isPending}>
+                      Salvar
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold">{topic.name}</span>
+                      {isArchived ? (
+                        <Badge variant="secondary">Arquivado</Badge>
+                      ) : null}
+                    </div>
+                    {topic.description ? (
+                      <p className="text-sm text-muted-foreground">
+                        {topic.description}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-11"
+                      onClick={() => startEdit(topic)}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-11"
+                      disabled={isPending}
+                      onClick={() => handleToggleArchive(topic)}
+                    >
+                      {isPending ? (
+                        <Loader2 className="animate-spin" aria-hidden="true" />
+                      ) : null}
+                      {isArchived ? "Reativar" : "Arquivar"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

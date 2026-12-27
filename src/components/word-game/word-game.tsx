@@ -227,7 +227,10 @@ export function WordGame({
                         isNew={row === newRow}
                       />
                     ) : (
-                      <span key={index} className={isCurrent ? "" : "opacity-40"}>
+                      <span
+                        key={index}
+                        className={isCurrent ? "" : "opacity-40"}
+                      >
                         <LetterTile
                           letter={isCurrent ? (draft[index] ?? "") : ""}
                         />

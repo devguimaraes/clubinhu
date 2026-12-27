@@ -153,7 +153,7 @@ export async function revokeInvitationAction(
 /** Gera o convite e tenta mandar por e-mail; o link volta para o Admin copiar. */
 export async function inviteFromWaitlistAction(
   rawInput: unknown
-): Promise<AdminActionResult<{ emailed: boolean }>> {
+): Promise<AdminActionResult<{ emailed: boolean; code: string }>> {
   try {
     const runtime = await getRuntimeContext();
     const admin = await requireServerAdmin({ runtime });
@@ -188,7 +188,7 @@ export async function inviteFromWaitlistAction(
     revalidatePath("/admin/convites");
     revalidatePath("/admin");
 
-    return { ok: true, data: { emailed } };
+    return { ok: true, data: { emailed, code: invite.code } };
   } catch (error) {
     return {
       ok: false,

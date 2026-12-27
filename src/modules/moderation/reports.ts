@@ -91,8 +91,9 @@ export interface ReportRecord {
 export interface OpenReportView extends ReportRecord {
   targetPreview: string | null;
   targetExists: boolean;
-  /** So em mensagem, meta e perfil: o Admin nao tem outra pagina onde ver de quem e. */
   targetAuthorHandle: string | null;
+  /** Onde ler no contexto. Mensagem e meta sao fechadas, inclusive para o Admin. */
+  targetPostId: string | null;
 }
 
 function assertAdmin(actor: CommunityActor): void {
@@ -362,6 +363,7 @@ export async function listOpenReports(
           : messageId !== null || goalId !== null,
       targetPreview: report.body,
       targetAuthorHandle: handle,
+      targetPostId: null,
     })
   );
   const postIds = Array.from(
@@ -381,9 +383,12 @@ export async function listOpenReports(
             // O nome do projeto tambem pode ser o motivo da denuncia.
             body: sql<string>`coalesce(${projects.title} || char(10), '') || ${posts.body}`,
             deletedAt: posts.deletedAt,
+            postId: posts.id,
+            handle: profiles.handle,
           })
           .from(posts)
           .leftJoin(projects, eq(projects.postId, posts.id))
+          .leftJoin(profiles, eq(profiles.userId, posts.authorId))
           .where(inArray(posts.id, postIds))
       : Promise.resolve([]),
     commentIds.length > 0
@@ -392,8 +397,11 @@ export async function listOpenReports(
             id: comments.id,
             body: comments.body,
             deletedAt: comments.deletedAt,
+            postId: comments.postId,
+            handle: profiles.handle,
           })
           .from(comments)
+          .leftJoin(profiles, eq(profiles.userId, comments.authorId))
           .where(inArray(comments.id, commentIds))
       : Promise.resolve([]),
   ]);
@@ -411,7 +419,8 @@ export async function listOpenReports(
       ...row,
       targetExists: exists,
       targetPreview: exists && target ? target.body.slice(0, 200) : null,
-      targetAuthorHandle: null,
+      targetAuthorHandle: target?.handle ?? null,
+      targetPostId: exists && target ? target.postId : null,
     };
   });
   return [...contentViews, ...messageViews]

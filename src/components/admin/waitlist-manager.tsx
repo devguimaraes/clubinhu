@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Copy, MailPlus, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
 import {
   inviteFromWaitlistAction,
   removeFromWaitlistAction,
 } from "@/app/(admin)/actions";
+import { CopyInviteLink } from "@/components/admin/copy-invite-link";
 import { ConfirmDialog } from "@/components/club/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -29,9 +30,16 @@ export function WaitlistManager({
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<SerializedWaitlistEntry | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A ordem de quando a pagina abriu: quem acabou de ser convidado nao pula
+  // para o fim da lista enquanto o Admin ainda olha para ele.
+  const [order] = useState(() => entries.map((entry) => entry.id));
+  const [removing, setRemoving] = useState<SerializedWaitlistEntry | null>(
+    null
+  );
+  const [notice, setNotice] = useState<{
+    text: string;
+    code: string | null;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function run(entryId: string, action: () => Promise<void>) {
@@ -57,8 +65,11 @@ export function WaitlistManager({
       }
       setNotice(
         result.data?.emailed
-          ? `Convite enviado para ${entry.email}.`
-          : `Convite criado, mas o e-mail não saiu. Copie o link e mande para ${entry.name}.`
+          ? { text: `Convite enviado para ${entry.email}.`, code: null }
+          : {
+              text: `O e-mail não saiu. Copie o link e mande para ${entry.name}.`,
+              code: result.data?.code ?? null,
+            }
       );
     });
 
@@ -70,17 +81,12 @@ export function WaitlistManager({
       }
     });
 
-  async function copy(entry: SerializedWaitlistEntry) {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/convite/${entry.invitationCode}`
-      );
-      setCopiedId(entry.id);
-      window.setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      setErrorMessage("Não foi possível copiar o link automaticamente.");
-    }
-  }
+  const position = new Map(order.map((id, index) => [id, index]));
+  const sorted = [...entries].sort(
+    (a, b) =>
+      (position.get(a.id) ?? order.length) -
+      (position.get(b.id) ?? order.length)
+  );
 
   return (
     <div className="space-y-4">
@@ -90,20 +96,31 @@ export function WaitlistManager({
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}
-      <p role="status" className="text-sm font-semibold empty:hidden">
-        {notice}
-      </p>
+      <div role="status" className="empty:hidden">
+        {notice ? (
+          <Alert variant="muted">
+            {notice.code ? (
+              <AlertCircle aria-hidden="true" />
+            ) : (
+              <CheckCircle2 aria-hidden="true" />
+            )}
+            <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-3">
+              {notice.text}
+              {notice.code ? (
+                <CopyInviteLink code={notice.code} variant="default" />
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
 
       {entries.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-6 py-10 text-center">
-          <p className="text-sm font-medium">Ninguém na lista ainda</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Quem se inscrever no site aparece aqui.
-          </p>
-        </div>
+        <p className="py-10 text-center text-muted-foreground">
+          Ninguém na lista ainda.
+        </p>
       ) : (
         <ul className="divide-y border-y">
-          {entries.map((entry) => (
+          {sorted.map((entry) => (
             <li
               key={entry.id}
               className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -118,41 +135,29 @@ export function WaitlistManager({
                   ) : null}
                 </p>
                 <p className="text-sm wrap-anywhere text-muted-foreground">
-                  {entry.email} · na lista desde{" "}
+                  {entry.email}, na lista desde{" "}
                   {formatShortDate(entry.createdAt)}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {entry.invitationCode ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void copy(entry)}
-                  >
-                    {copiedId === entry.id ? (
-                      <Check aria-hidden="true" />
-                    ) : (
-                      <Copy aria-hidden="true" />
-                    )}
-                    {copiedId === entry.id ? "Copiado" : "Copiar link"}
-                  </Button>
+                  <CopyInviteLink code={entry.invitationCode} />
                 ) : null}
                 <Button
                   type="button"
-                  size="sm"
-                  variant={entry.invitedAt ? "outline" : "default"}
+                  className="h-11"
+                  variant={entry.invitedAt ? "ghost" : "default"}
                   loading={pendingId === entry.id}
                   disabled={pendingId !== null}
                   onClick={() => void invite(entry)}
                 >
-                  <MailPlus aria-hidden="true" />
                   {entry.invitedAt ? "Convidar de novo" : "Convidar"}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
+                  className="size-11"
                   aria-label={`Remover ${entry.name} da lista`}
                   disabled={pendingId !== null}
                   onClick={() => setRemoving(entry)}
@@ -168,6 +173,7 @@ export function WaitlistManager({
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
+        title={`Remover ${removing?.name ?? "a pessoa"} da lista?`}
         description={`O nome e o e-mail de ${removing?.name ?? "quem pediu"} são apagados da lista.`}
         confirmLabel="Remover"
         onConfirm={() => removing && void remove(removing)}

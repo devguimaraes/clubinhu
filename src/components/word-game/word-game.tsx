@@ -59,14 +59,14 @@ export function WordGame({
   isMember,
   joinHref,
   joinLabel,
-  nextDate,
+  nextDay,
 }: {
   initial: WordGameState;
   isMember: boolean;
   joinHref: string;
   joinLabel: string;
-  /** Ja formatada, ou nula quando nao ha outra palavra marcada. */
-  nextDate: string | null;
+  /** "amanhã" ou "em 12 de janeiro". Nulo sem outra palavra marcada. */
+  nextDay: string | null;
 }) {
   const [{ game, streak }, setState] = useState(initial);
   const [draft, setDraft] = useState("");
@@ -76,6 +76,7 @@ export function WordGame({
   const [newRow, setNewRow] = useState<number | null>(null);
   const resultRef = useRef<HTMLHeadingElement | null>(null);
   const isOver = game.status !== "playing";
+  const rows = game.guesses.length + (isOver ? 0 : 1);
   const known = marksByLetter(game);
   const columns = {
     gridTemplateColumns: `repeat(${game.length}, minmax(0, 3.5rem))`,
@@ -165,16 +166,17 @@ export function WordGame({
 
   return (
     <div
-      className={cn("flex w-full flex-1 flex-col", isOver ? "gap-5" : "gap-3")}
+      className={cn("flex w-full flex-1 flex-col", isOver ? "gap-5" : "gap-3 short:gap-2")}
     >
       <div className="space-y-2 text-center">
         <h1 className="text-[1.75rem] leading-none font-extrabold sm:text-5xl">
           Palavrinha
         </h1>
-        {/* A legenda so faz sentido quando ja ha olhos na grade. */}
-        {game.guesses.length === 0 ? (
+        {/* Um texto de apoio por vez: o convite, a legenda dos olhos e, depois
+            de alguns erros, o resto da dica no lugar dela. */}
+        {isOver || game.hints.length > 1 ? null : game.guesses.length === 0 ? (
           <p className="min-h-7 sm:text-lg">
-            Palavra de social media, em até {MAX_GUESSES} tentativas.
+            Uma palavra de social media por dia.
           </p>
         ) : (
           <ul
@@ -198,28 +200,40 @@ export function WordGame({
         )}
       </div>
 
+      {game.hints.length > 0 ? (
+        <p
+          aria-live="polite"
+          className="mx-auto max-w-lg text-center leading-snug text-balance short:text-[0.9375rem] sm:text-lg sm:leading-snug"
+        >
+          {game.hints.map((hint, index) => (
+            // Em tela baixa as duas dicas correm no mesmo paragrafo.
+            <span key={index} className="block short:inline">
+              <strong className="whitespace-nowrap">
+                {index === 0 ? "Dica:" : "Outra dica:"}
+              </strong>{" "}
+              {hint}{" "}
+            </span>
+          ))}
+        </p>
+      ) : null}
+
       <div className={cn("grid", !isOver && GRID_SPACE)}>
+        {/* So a linha da vez: linhas vazias parecem outras palavras. */}
         <ol
           aria-label="Tentativas"
           className={cn(
             "grid gap-1.5",
-            isOver ? "auto-rows-[3rem]" : "auto-rows-[minmax(0,1fr)]"
+            isOver ? "auto-rows-[3rem]" : "grid-rows-[repeat(6,minmax(0,1fr))]"
           )}
         >
-          {Array.from({ length: MAX_GUESSES }, (_, row) => {
+          {Array.from({ length: rows }, (_, row) => {
             const guess = game.guesses[row];
-            const isCurrent = !isOver && row === game.guesses.length;
-            if (!guess && isOver) {
-              return null;
-            }
             return (
               <li key={row} className="grid grid-rows-1">
                 <span className="sr-only">
                   {guess
                     ? describeGuess(guess.letters, guess.marks)
-                    : isCurrent
-                      ? `Seu palpite: ${draft || "vazio"}`
-                      : "Livre"}
+                    : `Seu palpite: ${draft || "vazio"}`}
                 </span>
                 <span
                   aria-hidden="true"
@@ -236,14 +250,7 @@ export function WordGame({
                         isNew={row === newRow}
                       />
                     ) : (
-                      <span
-                        key={index}
-                        className={cn("grid grid-rows-1", !isCurrent && "opacity-40")}
-                      >
-                        <LetterTile
-                          letter={isCurrent ? (draft[index] ?? "") : ""}
-                        />
-                      </span>
+                      <LetterTile key={index} letter={draft[index] ?? ""} />
                     )
                   )}
                 </span>
@@ -276,7 +283,7 @@ export function WordGame({
             <strong className="block font-heading text-2xl font-extrabold">
               {game.answer.word}
             </strong>
-            {game.answer.explanation}
+            {game.answer.hint}
           </p>
           <div className="flex w-full flex-col justify-center gap-2.5 sm:flex-row">
             <ShareButton
@@ -303,7 +310,7 @@ export function WordGame({
             {streak !== null && streak > 1
               ? `Você jogou ${streak} palavras seguidas. `
               : ""}
-            {nextDate ? `A próxima palavra sai em ${nextDate}.` : null}
+            {nextDay ? `A próxima palavra sai ${nextDay}.` : null}
           </p>
           {isMember ? null : (
             <div className="flex w-full flex-col items-center gap-4 rounded-3xl bg-brand-sky px-6 py-7 text-brand-ink">
@@ -326,7 +333,7 @@ export function WordGame({
             role="status"
             className="flex min-h-6 items-center justify-center text-center font-semibold"
           >
-            {message}
+            {message ?? `Tentativa ${rows} de ${MAX_GUESSES}`}
           </p>
           <div
             role="group"

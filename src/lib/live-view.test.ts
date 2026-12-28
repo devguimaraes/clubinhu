@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatLiveWhen, formatLiveWhenInline, isLiveLate } from "./live-view";
+import {
+  formatLiveDayInline,
+  formatLiveWhen,
+  formatLiveWhenInline,
+  isLiveLate,
+} from "./live-view";
 
 describe("formatLiveWhen", () => {
   const now = new Date("2026-12-02T01:00:00Z"); // 22h do dia 1 em Sao Paulo
@@ -20,6 +25,9 @@ describe("formatLiveWhen", () => {
     expect(formatLiveWhenInline(new Date("2026-12-02T23:00:00Z"), now)).toBe(
       "amanhã, 20h"
     );
+    const day = (iso: string) => formatLiveDayInline(new Date(iso), now);
+    expect(day("2026-12-02T03:00:00Z")).toBe("amanhã");
+    expect(day("2027-01-12T03:00:00Z")).toMatch(/^em 12 de janeiro/);
   });
 });
 

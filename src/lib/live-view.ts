@@ -31,16 +31,26 @@ export function formatLiveDate(date: Date): string {
   }).format(date);
 }
 
+/** "Hoje", "Amanhã" ou "12 de janeiro". */
+export function formatLiveDay(date: Date, now: Date = new Date()): string {
+  const day = dayKey(date);
+  if (day === dayKey(now)) {
+    return "Hoje";
+  }
+  return day === dayKey(new Date(now.getTime() + DAY_MS))
+    ? "Amanhã"
+    : formatLiveDate(date);
+}
+
+/** O mesmo dia no meio da frase: "hoje", "amanhã" ou "em 12 de janeiro". */
+export function formatLiveDayInline(date: Date, now?: Date): string {
+  const label = formatLiveDay(date, now);
+  return /^\d/.test(label) ? `em ${label}` : label.toLowerCase();
+}
+
 /** "Hoje, 20h", "Amanhã, 19h30" ou "12 de janeiro, 20h". */
-export function formatLiveWhen(startsAt: Date, now: Date = new Date()): string {
-  const day = dayKey(startsAt);
-  const label =
-    day === dayKey(now)
-      ? "Hoje"
-      : day === dayKey(new Date(now.getTime() + DAY_MS))
-        ? "Amanhã"
-        : formatLiveDate(startsAt);
-  return `${label}, ${formatHour(startsAt)}`;
+export function formatLiveWhen(startsAt: Date, now?: Date): string {
+  return `${formatLiveDay(startsAt, now)}, ${formatHour(startsAt)}`;
 }
 
 /** A mesma data no meio da frase: "hoje, 20h". */

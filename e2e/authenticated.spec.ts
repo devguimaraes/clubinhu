@@ -742,20 +742,23 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.getByRole("button", { name: "Marcar palavras" }).click();
     const wordsForm = page.getByRole("dialog", { name: "Marcar palavras" });
     await wordsForm
-      .getByLabel("Palavras e explicações")
-      .fill("LIMÃO | Fruta azeda, só para este teste.");
-    await wordsForm.getByLabel("Primeira palavra em").fill("2026-01-10T08:00");
+      .getByLabel("Palavras e dicas")
+      .fill("LIMÃO | Fruta azeda. Tempera o peixe.\nBANANA | Fruta doce.");
     await wordsForm.getByRole("button", { name: "Marcar palavras" }).click();
-    await expect(page.getByText("1 palavra marcada.")).toBeVisible();
+    await expect(page.getByText("2 palavras marcadas.")).toBeVisible();
     await expect(page.getByText("No ar")).toBeVisible();
+    await expect(page.getByText("Último dia com palavra: amanhã.")).toBeVisible();
 
     const playerContext = await browser.newContext({
       viewport: page.viewportSize(),
     });
     const player = await playerContext.newPage();
     const response = await player.goto("/palavrinha");
-    // A resposta nunca chega antes do fim, nem escondida no codigo da pagina.
-    expect(await response?.text()).not.toMatch(/lim[aã]o|azeda/i);
+    // A resposta e a segunda dica nao chegam antes da hora, nem escondidas no
+    // codigo da pagina.
+    expect(await response?.text()).not.toMatch(/lim[aã]o|peixe/i);
+    await expect(player.getByText("Dica: Fruta azeda.")).toBeVisible();
+    await expect(player.getByText("Tentativa 1 de 6")).toBeVisible();
     const attempts = player.getByRole("list", { name: "Tentativas" });
     for (const letter of "MILHO") {
       await player.getByRole("button", { name: letter, exact: true }).click();
@@ -772,7 +775,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(
       player.getByRole("heading", { name: "Você acertou em 2 tentativas" })
     ).toBeFocused();
-    await expect(player.getByText("Fruta azeda")).toBeVisible();
+    await expect(player.getByText("Tempera o peixe.")).toBeVisible();
+    await expect(
+      player.getByText("A próxima palavra sai amanhã.")
+    ).toBeVisible();
     await expect(
       player.getByRole("link", { name: "Pedir convite" })
     ).toBeVisible();

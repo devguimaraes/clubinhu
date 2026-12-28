@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { createDb, type Database } from "@/db";
 import { wordPlays, wordRounds } from "@/db/schema";
+import { dayKey } from "@/lib/relative-time";
 import { InMemoryMediaStorage } from "@/lib/seams/media-storage";
 import { createPost } from "@/modules/community";
 import { deleteUserAccountLgpd, exportUserData } from "@/modules/compliance";
@@ -15,6 +17,7 @@ import {
   foldWord,
   getCurrentRound,
   getMemberGuesses,
+  getNextFreeDay,
   getNextRoundStart,
   getRoundNumber,
   getWordStreak,
@@ -22,18 +25,22 @@ import {
   listRoundsForAdmin,
   markGuess,
   MAX_GUESSES,
+  MISSES_FOR_MORE,
   parseWordList,
   scheduleWords,
-  type ScheduleWordsInput,
   toWordGameView,
   updateRound,
+  visibleHints,
   type WordRound,
 } from "./index";
 
 const DAY = 24 * 60;
+/** Meia-noite em Brasilia, contando do dia do T0. */
+const midnight = (day: number) =>
+  new Date(Date.parse(`${dayKey(T0)}T03:00:00Z`) + day * DAY * 60_000);
 const admin = { userId: "chefe", role: "admin" } as const;
 const ana = { userId: "ana", role: "member" } as const;
-const EXPLANATION = "Só para testar a regra.";
+const HINT = "Só para testar a regra.";
 
 describe("word game rules", () => {
   it("marks each letter, with the exact place first", () => {
@@ -71,11 +78,31 @@ describe("word game rules", () => {
     expect(markGuess("LIMÃO", "limao")).toEqual(Array(5).fill("hit"));
   });
 
-  it("reads one word per line and keeps the bar inside the explanation", () => {
+  it("shows the first sentence, and the rest after some misses", () => {
+    const hint = "Fruta azeda. Custa R$ 1.50 e vai no peixe! Só isso.";
+    expect(visibleHints(hint, "LIMÃO", 0)).toEqual(["Fruta azeda."]);
+    expect(visibleHints(hint, "LIMÃO", MISSES_FOR_MORE - 1)).toHaveLength(1);
+    expect(visibleHints(hint, "LIMÃO", MISSES_FOR_MORE)).toEqual([
+      "Fruta azeda.",
+      "Custa R$ 1.50 e vai no peixe! Só isso.",
+    ]);
+    expect(visibleHints("Fruta azeda", "LIMÃO", 5)).toEqual(["Fruta azeda"]);
+  });
+
+  it("covers the word when the hint gives it away", () => {
+    expect(visibleHints("O limao, ou limões, é azedo", "LIMÃO", 0)).toEqual([
+      "O _____, ou limões, é azedo",
+    ]);
+    expect(visibleHints("Suco de LIMÃOZINHO", "LIMÃO", 0)).toEqual([
+      "Suco de _____",
+    ]);
+  });
+
+  it("reads one word per line and keeps the bar inside the hint", () => {
     expect(parseWordList("LIMÃO | Azedo\n\n  UVA|Doce | ou não \nPERA")).toEqual([
-      { word: "LIMÃO", explanation: "Azedo" },
-      { word: "UVA", explanation: "Doce | ou não" },
-      { word: "PERA", explanation: "" },
+      { word: "LIMÃO", hint: "Azedo" },
+      { word: "UVA", hint: "Doce | ou não" },
+      { word: "PERA", hint: "" },
     ]);
   });
 });
@@ -92,18 +119,18 @@ describe("word game rounds", () => {
   });
   afterEach(() => ctx.close());
 
-  const schedule = (words: string[], input: Partial<ScheduleWordsInput> = {}) =>
+  const schedule = (words: string[], now = T0) =>
     scheduleWords(
       db,
       admin,
-      {
-        words: words.map((word) => ({ word, explanation: EXPLANATION })),
-        startsAt: T0,
-        everyDays: 15,
-        ...input,
-      },
-      T0
+      { words: words.map((word) => ({ word, hint: HINT })) },
+      now
     );
+  const wordsByDay = async () =>
+    (await listRoundsForAdmin(db, admin)).map(({ word, startsAt }) => [
+      word,
+      startsAt,
+    ]);
   const roundAt = async (now: Date): Promise<WordRound> => {
     const round = await getCurrentRound(db, now);
     if (!round) {
@@ -112,19 +139,88 @@ describe("word game rounds", () => {
     return round;
   };
 
-  it("runs one word at a time, in order", async () => {
+  it("runs one word a day, from midnight to midnight", async () => {
     expect(await getCurrentRound(db, T0)).toBeNull();
+    expect(await getNextFreeDay(db, T0)).toEqual(midnight(0));
     await schedule(["limão", "banana"]);
 
-    const first = await roundAt(minutes(14 * DAY));
+    const first = await roundAt(new Date(midnight(1).getTime() - 1));
     expect(first.word).toBe("LIMÃO");
     expect(await getRoundNumber(db, first)).toBe(1);
-    expect(await getNextRoundStart(db, T0)).toEqual(minutes(15 * DAY));
+    expect(await getNextRoundStart(db, T0)).toEqual(midnight(1));
 
-    const second = await roundAt(minutes(15 * DAY));
+    const second = await roundAt(midnight(1));
     expect(second.word).toBe("BANANA");
     expect(await getRoundNumber(db, second)).toBe(2);
-    expect(await getNextRoundStart(db, minutes(15 * DAY))).toBeNull();
+    expect(await getNextRoundStart(db, midnight(1))).toBeNull();
+  });
+
+  it("adds new words after the last one, or today when the line is over", async () => {
+    await schedule(["limão", "banana"]);
+    await schedule(["manga"]);
+    expect(await getNextFreeDay(db, T0)).toEqual(midnight(3));
+    await schedule(["melao"], minutes(9 * DAY));
+    expect(await wordsByDay()).toEqual([
+      ["LIMÃO", midnight(0)],
+      ["BANANA", midnight(1)],
+      ["MANGA", midnight(2)],
+      ["MELAO", midnight(9)],
+    ]);
+  });
+
+  it("moves the next words up when one is deleted", async () => {
+    // Fora de ordem no banco, para a troca de datas nao depender dela.
+    await db.insert(wordRounds).values(
+      [3, 1, 2, 0].map((day) => ({
+        id: `dia-${day}`,
+        word: `PALAVRA${"ABCD"[day]}`,
+        hint: HINT,
+        startsAt: midnight(day),
+        createdAt: T0,
+      }))
+    );
+    await deleteRound(db, admin, "dia-1", T0);
+    expect(await wordsByDay()).toEqual([
+      ["PALAVRAA", midnight(0)],
+      ["PALAVRAC", midnight(1)],
+      ["PALAVRAD", midnight(2)],
+    ]);
+  });
+
+  it("packs an old schedule into one word a day", async () => {
+    const now = Date.now();
+    const tomorrow = Date.parse(
+      `${dayKey(new Date(now + DAY * 60_000))}T03:00:00Z`
+    );
+    const started = new Date(now - 60 * 60_000);
+    await db.insert(wordRounds).values(
+      [5, 1, 3].map((day) => ({
+        id: `dia-${day}`,
+        word: `PALAVRA${day}`,
+        hint: HINT,
+        startsAt: new Date(now + day * DAY * 60_000),
+        createdAt: T0,
+      }))
+    );
+    await db.insert(wordRounds).values({
+      id: "no-ar",
+      word: "LIMÃO",
+      hint: HINT,
+      startsAt: started,
+      createdAt: T0,
+    });
+    const steps = readFileSync("drizzle/0012_daily_words.sql", "utf8").split(
+      "--> statement-breakpoint"
+    );
+    for (const step of steps) {
+      await ctx.d1.prepare(step).run();
+    }
+    expect(await wordsByDay()).toEqual([
+      ["LIMÃO", started],
+      ["PALAVRA1", new Date(tomorrow)],
+      ["PALAVRA3", new Date(tomorrow + DAY * 60_000)],
+      ["PALAVRA5", new Date(tomorrow + 2 * DAY * 60_000)],
+    ]);
   });
 
   it("only gives the answer away when the round is over", async () => {
@@ -134,11 +230,13 @@ describe("word game rounds", () => {
     const playing = toWordGameView(round, 1, ["MILHO"]);
     expect(playing.status).toBe("playing");
     expect(playing.answer).toBeNull();
+    expect(playing.hints).toEqual([HINT]);
     expect(JSON.stringify(playing)).not.toContain("LIM");
 
     const won = toWordGameView(round, 1, ["MILHO", "LIMAO"]);
     expect(won.status).toBe("won");
-    expect(won.answer?.word).toBe("LIMÃO");
+    expect(won.answer).toMatchObject({ word: "LIMÃO", hint: HINT });
+    expect(won.hints).toEqual([]);
 
     const wrong = ["AAAAA", "BBBBB", "CCCCC", "DDDDD", "EEEEE", "FFFFF"];
     expect(wrong).toHaveLength(MAX_GUESSES);
@@ -209,7 +307,7 @@ describe("word game rounds", () => {
   });
 
   it("counts the rounds in a row, and the open one does not break it", async () => {
-    await schedule(["limão", "manga", "melao", "pitanga"], { everyDays: 1 });
+    await schedule(["limão", "manga", "melao", "pitanga"]);
     const play = async (day: number, guess: string) =>
       guessAsMember(
         db,
@@ -237,10 +335,7 @@ describe("word game rounds", () => {
     expect(await db.select().from(wordRounds)).toHaveLength(0);
 
     await schedule(["limão"]);
-    await expect(schedule(["banana"])).rejects.toThrow("depois da última");
-    await expect(
-      schedule(["limao"], { startsAt: minutes(DAY) })
-    ).rejects.toThrow("já está");
+    await expect(schedule(["limao"])).rejects.toThrow("já está");
   });
 
   it("takes a full list in one go", async () => {
@@ -250,7 +345,7 @@ describe("word game rounds", () => {
       (_, index) =>
         `PERA${letters[Math.floor(index / 10)]}${letters[index % 10]}`
     );
-    expect(await schedule(words, { everyDays: 1 })).toBe(100);
+    expect(await schedule(words)).toBe(100);
     expect(await listRoundsForAdmin(db, admin)).toHaveLength(100);
   });
 
@@ -264,11 +359,11 @@ describe("word game rounds", () => {
       updateRound(db, ana, {
         roundId: id,
         word: "banana",
-        explanation: EXPLANATION,
+        hint: HINT,
       })
     ).rejects.toMatchObject(forbidden);
     await expect(
-      scheduleWords(db, ana, { words: [], startsAt: T0, everyDays: 1 })
+      scheduleWords(db, ana, { words: [] })
     ).rejects.toMatchObject(forbidden);
   });
 
@@ -286,11 +381,11 @@ describe("word game rounds", () => {
       updateRound(
         db,
         admin,
-        { roundId, word, explanation: "Um texto novo aqui.", postLink },
+        { roundId, word, hint: "Um texto novo aqui.", postLink },
         T0
       );
 
-    await expect(edit(first.id, "manga")).rejects.toThrow("já começou");
+    await expect(edit(first.id, "manga")).rejects.toThrow("já entrou no ar");
     await edit(first.id, "limão", `https://site.test/posts/${post.id}?x=1`);
     expect((await roundAt(T0)).postId).toBe(post.id);
     await expect(edit(first.id, "limão", "https://site.test")).rejects.toThrow(
@@ -300,7 +395,7 @@ describe("word game rounds", () => {
     await edit(second.id, "manga");
 
     await expect(deleteRound(db, admin, first.id, T0)).rejects.toThrow(
-      "ainda não começou"
+      "ainda não entrou no ar"
     );
     await deleteRound(db, admin, second.id, T0);
     expect(await getNextRoundStart(db, T0)).toBeNull();

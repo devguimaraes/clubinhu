@@ -10,14 +10,15 @@ import {
 import { users } from "./auth";
 import { posts } from "./community";
 
-/** Uma palavra por vez, a mesma para todo mundo. Vale a ultima que ja comecou. */
+/** Uma palavra por dia, a mesma para todo mundo. Vale a ultima que ja comecou. */
 export const wordRounds = sqliteTable(
   "word_rounds",
   {
     id: text("id").primaryKey(),
     // Com acento e em maiusculas, como aparece no final.
     word: text("word").notNull(),
-    explanation: text("explanation").notNull(),
+    // A coluna nasceu como explicacao, mostrada so no fim.
+    hint: text("explanation").notNull(),
     startsAt: integer("starts_at", { mode: "timestamp_ms" }).notNull(),
     // Conversa sobre a palavra, para quem e do clube.
     postId: text("post_id").references(() => posts.id, {

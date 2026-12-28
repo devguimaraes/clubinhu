@@ -21,8 +21,8 @@ export function GamePanel() {
           Jogue a Palavrinha
         </h3>
         <p className="mt-2.5 text-[1.0625rem] text-balance">
-          Descubra a palavra de social media em até 6 tentativas. Esta parte é
-          aberta: dá para jogar sem conta.
+          Uma palavra de social media por dia, com dicas e até 6 tentativas. Dá
+          para jogar sem conta.
         </p>
         <Button
           className="mt-6 h-13 bg-white px-6 text-base text-brand-ink hover:bg-brand-paper focus-visible:ring-white max-sm:w-full"

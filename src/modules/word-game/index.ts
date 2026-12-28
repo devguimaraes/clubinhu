@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, gt, isNull, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import type { UserRole } from "@/db/constants";
 import { posts, wordPlays, wordRounds } from "@/db/schema";
+import { dayKey } from "@/lib/relative-time";
 import { WordGameError } from "./errors";
 import {
   foldWord,
@@ -10,6 +11,7 @@ import {
   type LetterMark,
   markGuess,
   MAX_GUESSES,
+  visibleHints,
   WORD_LENGTH,
 } from "./marks";
 
@@ -24,7 +26,7 @@ export interface WordGameActor {
   role: UserRole;
 }
 
-/** O que o navegador pode saber. A resposta so entra quando a rodada termina. */
+/** O que o navegador pode saber: a dica aos poucos, e a resposta so no fim. */
 export interface WordGameView {
   roundId: string;
   /** Conta as rodadas que ja comecaram. */
@@ -32,7 +34,9 @@ export interface WordGameView {
   length: number;
   guesses: { letters: string; marks: LetterMark[] }[];
   status: "playing" | "won" | "lost";
-  answer: { word: string; explanation: string; postId: string | null } | null;
+  /** So as que ja valem. Vazio no fim, quando a dica inteira vai na resposta. */
+  hints: string[];
+  answer: { word: string; hint: string; postId: string | null } | null;
 }
 
 export async function getCurrentRound(
@@ -97,12 +101,9 @@ export function toWordGameView(
       marks: markGuess(answer, letters),
     })),
     status: won ? "won" : isOver ? "lost" : "playing",
+    hints: isOver ? [] : visibleHints(round.hint, round.word, guesses.length),
     answer: isOver
-      ? {
-          word: round.word,
-          explanation: round.explanation,
-          postId: round.postId,
-        }
+      ? { word: round.word, hint: round.hint, postId: round.postId }
       : null,
   };
 }
@@ -274,26 +275,24 @@ const wordSchema = z
     const { length } = foldWord(value);
     return length >= WORD_LENGTH.min && length <= WORD_LENGTH.max;
   }, `A palavra precisa ter de ${WORD_LENGTH.min} a ${WORD_LENGTH.max} letras.`);
-const explanationSchema = z
+const hintSchema = z
   .string()
   .trim()
-  .min(10, "Escreva a explicação.")
-  .max(400, "A explicação pode ter no máximo 400 caracteres.");
+  .min(10, "Escreva a dica.")
+  .max(240, "A dica pode ter no máximo 240 caracteres.");
 
 const scheduleSchema = z.object({
   words: z
-    .array(z.object({ word: wordSchema, explanation: explanationSchema }))
+    .array(z.object({ word: wordSchema, hint: hintSchema }))
     .min(1, "Escreva pelo menos uma palavra.")
     .max(100, "Envie até 100 palavras por vez."),
-  startsAt: z.coerce.date({ error: "Escolha o dia e a hora." }),
-  everyDays: z.coerce.number().int().min(1).max(90),
 });
 export type ScheduleWordsInput = z.input<typeof scheduleSchema>;
 
 const updateSchema = z.object({
   roundId: z.string().min(1),
   word: wordSchema,
-  explanation: explanationSchema,
+  hint: hintSchema,
   /** Link do post no clube, ou vazio. */
   postLink: z.string().trim().max(500).default(""),
 });
@@ -330,7 +329,29 @@ export async function listRoundsForAdmin(
   return rows.map(({ round, players }) => ({ ...round, players }));
 }
 
-/** Marca uma palavra a cada `everyDays` dias, sempre depois das que ja existem. */
+/** Meia-noite no fuso do clube. O Brasil nao tem horario de verao desde 2019. */
+const startOfDay = (date: Date) =>
+  new Date(`${dayKey(date)}T00:00:00-03:00`).getTime();
+
+/** O dia seguinte ao da ultima palavra, ou hoje, se a fila ja acabou. */
+function nextFreeDay(last: Date | undefined, now: Date): Date {
+  const today = startOfDay(now);
+  return new Date(last ? Math.max(startOfDay(last) + DAY_MS, today) : today);
+}
+
+export async function getNextFreeDay(
+  db: Database,
+  now: Date = new Date()
+): Promise<Date> {
+  const [last] = await db
+    .select({ startsAt: wordRounds.startsAt })
+    .from(wordRounds)
+    .orderBy(desc(wordRounds.startsAt))
+    .limit(1);
+  return nextFreeDay(last?.startsAt, now);
+}
+
+/** Uma palavra por dia, no fim da fila. */
 export async function scheduleWords(
   db: Database,
   actor: WordGameActor,
@@ -338,7 +359,7 @@ export async function scheduleWords(
   now: Date = new Date()
 ): Promise<number> {
   assertAdmin(actor);
-  const { words, startsAt, everyDays } = parse(
+  const { words } = parse(
     scheduleSchema,
     input,
     input.words.map((item) => item.word)
@@ -347,14 +368,6 @@ export async function scheduleWords(
     .select({ word: wordRounds.word, startsAt: wordRounds.startsAt })
     .from(wordRounds)
     .orderBy(desc(wordRounds.startsAt));
-  const last = existing[0]?.startsAt;
-  if (last && startsAt <= last) {
-    throw new WordGameError(
-      "VALIDATION_ERROR",
-      400,
-      "A primeira data precisa vir depois da última palavra marcada."
-    );
-  }
   const seen = new Set(existing.map((round) => foldWord(round.word)));
   for (const { word } of words) {
     if (seen.has(foldWord(word))) {
@@ -367,10 +380,11 @@ export async function scheduleWords(
     seen.add(foldWord(word));
   }
 
+  const firstDay = nextFreeDay(existing[0]?.startsAt, now).getTime();
   const rows = words.map((item, index) => ({
     id: crypto.randomUUID(),
     ...item,
-    startsAt: new Date(startsAt.getTime() + index * everyDays * DAY_MS),
+    startsAt: new Date(firstDay + index * DAY_MS),
     createdAt: now,
   }));
   // O D1 aceita 100 valores por comando, e cada linha usa seis.
@@ -404,7 +418,7 @@ function readPostId(link: string): string | null {
   return id.toLowerCase();
 }
 
-/** Depois que a rodada comeca, a palavra nao muda mais. */
+/** Depois que a palavra entra no ar, ela nao muda mais. */
 export async function updateRound(
   db: Database,
   actor: WordGameActor,
@@ -412,7 +426,7 @@ export async function updateRound(
   now: Date = new Date()
 ): Promise<void> {
   assertAdmin(actor);
-  const { roundId, word, explanation, postLink } = parse(updateSchema, input);
+  const { roundId, word, hint, postLink } = parse(updateSchema, input);
   const rounds = await db.select().from(wordRounds);
   const round = rounds.find((item) => item.id === roundId);
   if (!round) {
@@ -422,7 +436,7 @@ export async function updateRound(
     throw new WordGameError(
       "CONFLICT",
       409,
-      "Essa rodada já começou. A palavra não muda mais."
+      "Essa palavra já entrou no ar e não muda mais."
     );
   }
   if (
@@ -449,10 +463,11 @@ export async function updateRound(
   }
   await db
     .update(wordRounds)
-    .set({ word, explanation, postId })
+    .set({ word, hint, postId })
     .where(eq(wordRounds.id, roundId));
 }
 
+/** As palavras seguintes adiantam um dia, para nenhum dia ficar sem a sua. */
 export async function deleteRound(
   db: Database,
   actor: WordGameActor,
@@ -460,15 +475,32 @@ export async function deleteRound(
   now: Date = new Date()
 ): Promise<void> {
   assertAdmin(actor);
-  const deleted = await db
-    .delete(wordRounds)
-    .where(and(eq(wordRounds.id, roundId), gt(wordRounds.startsAt, now)))
-    .returning({ id: wordRounds.id });
-  if (deleted.length === 0) {
+  const isUpcoming = and(
+    eq(wordRounds.id, roundId),
+    gt(wordRounds.startsAt, now)
+  );
+  const [round] = await db
+    .select({ startsAt: wordRounds.startsAt })
+    .from(wordRounds)
+    .where(isUpcoming)
+    .limit(1);
+  if (!round) {
     throw new WordGameError(
       "CONFLICT",
       409,
-      "Só dá para apagar uma palavra que ainda não começou."
+      "Só dá para apagar uma palavra que ainda não entrou no ar."
     );
   }
+  // A data e unica: passar por valores negativos evita que duas se cruzem.
+  await db.batch([
+    db.delete(wordRounds).where(isUpcoming),
+    db
+      .update(wordRounds)
+      .set({ startsAt: sql`-${wordRounds.startsAt}` })
+      .where(gt(wordRounds.startsAt, round.startsAt)),
+    db
+      .update(wordRounds)
+      .set({ startsAt: sql`-${wordRounds.startsAt} - ${DAY_MS}` })
+      .where(lt(wordRounds.startsAt, new Date(0))),
+  ]);
 }

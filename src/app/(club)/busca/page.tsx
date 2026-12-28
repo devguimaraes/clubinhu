@@ -220,7 +220,7 @@ export default async function ExplorePage({
               href="/palavrinha"
               icon={SpellCheck}
               title="Palavrinha"
-              text="Descubra a palavra em até 6 tentativas."
+              text="Uma palavra nova por dia."
               className="bg-brand-blue text-brand-ink"
             />
           ) : null}

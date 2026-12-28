@@ -16,40 +16,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { parseWordList } from "@/modules/word-game/marks";
+import { MISSES_FOR_MORE, parseWordList } from "@/modules/word-game/marks";
 
 export interface AdminRound {
   id: string;
   number: number;
   word: string;
-  explanation: string;
+  hint: string;
   postId: string | null;
-  startsAt: string;
-  when: string;
+  /** "Hoje", "Amanhã" ou "12 de janeiro". */
+  day: string;
   players: number;
   status: "past" | "current" | "next";
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_DAYS = 15;
-
-/** Valor de `datetime-local` no fuso do aparelho. */
-function toLocalInput(date: Date): string {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-}
-
-/** Depois da ultima palavra marcada ou, sem nenhuma, hoje as 8h. */
-function suggestStart(rounds: readonly AdminRound[]): Date {
-  const last = rounds.at(-1);
-  if (last) {
-    return new Date(new Date(last.startsAt).getTime() + DEFAULT_DAYS * DAY_MS);
-  }
-  const today = new Date();
-  today.setHours(8, 0, 0, 0);
-  return today;
-}
+const HINT_RULE = `A primeira frase da dica aparece desde o começo, e o resto depois de ${MISSES_FOR_MORE} erros.`;
 
 function FormError({ children }: { children: string | null }) {
   return children ? (
@@ -89,10 +70,10 @@ function useSubmit(onSaved: (text: string) => void) {
 }
 
 function ScheduleForm({
-  rounds,
+  nextFreeDay,
   onSaved,
 }: {
-  rounds: readonly AdminRound[];
+  nextFreeDay: string;
   onSaved: (text: string) => void;
 }) {
   const { pending, error, submit } = useSubmit(onSaved);
@@ -102,12 +83,7 @@ function ScheduleForm({
     const data = new FormData(event.currentTarget);
     const words = parseWordList(String(data.get("words") ?? ""));
     void submit(
-      () =>
-        scheduleWordsAction({
-          words,
-          startsAt: new Date(String(data.get("startsAt"))).toISOString(),
-          everyDays: Number(data.get("everyDays")),
-        }),
+      () => scheduleWordsAction({ words }),
       words.length === 1
         ? "1 palavra marcada."
         : `${words.length} palavras marcadas.`
@@ -118,45 +94,23 @@ function ScheduleForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <FormError>{error}</FormError>
       <div className="space-y-2">
-        <Label htmlFor="words-list">Palavras e explicações</Label>
+        <Label htmlFor="words-list">Palavras e dicas</Label>
         <Textarea
           id="words-list"
           name="words"
           rows={8}
-          placeholder={"LIMÃO | Fruta azeda\nBANANA | Fruta doce"}
+          placeholder={
+            "LIMÃO | Fruta azeda. Vai no tempero do peixe.\nBANANA | Fruta doce. Dá em cacho."
+          }
           aria-describedby="words-hint"
           required
         />
         <p id="words-hint" className="text-sm text-muted-foreground">
-          Uma por linha, com uma barra antes da explicação. De 4 a 10 letras,
-          sem espaço nem hífen.
+          Uma por linha, com uma barra antes da dica. De 4 a 10 letras, sem
+          espaço nem hífen. {HINT_RULE}
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="words-start">Primeira palavra em</Label>
-          <Input
-            id="words-start"
-            name="startsAt"
-            type="datetime-local"
-            defaultValue={toLocalInput(suggestStart(rounds))}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="words-every">Dias entre uma e outra</Label>
-          <Input
-            id="words-every"
-            name="everyDays"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={90}
-            defaultValue={DEFAULT_DAYS}
-            required
-          />
-        </div>
-      </div>
+      <p>A primeira sai {nextFreeDay}, e as outras, uma por dia.</p>
       <Button type="submit" size="lg" className="w-full" loading={pending}>
         Marcar palavras
       </Button>
@@ -183,7 +137,7 @@ function EditForm({
         updateRoundAction({
           roundId: round.id,
           word: text("word"),
-          explanation: text("explanation"),
+          hint: text("hint"),
           postLink: text("postLink"),
         }),
       "Palavra salva."
@@ -204,20 +158,24 @@ function EditForm({
         />
         {hasStarted ? (
           <p className="text-sm text-muted-foreground">
-            Já começou, então a palavra não muda mais.
+            Já entrou no ar, então a palavra não muda mais.
           </p>
         ) : null}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="word-explanation">Explicação</Label>
+        <Label htmlFor="word-hint">Dica</Label>
         <Textarea
-          id="word-explanation"
-          name="explanation"
+          id="word-hint"
+          name="hint"
           rows={4}
-          maxLength={400}
-          defaultValue={round.explanation}
+          maxLength={240}
+          defaultValue={round.hint}
+          aria-describedby="word-hint-rule"
           required
         />
+        <p id="word-hint-rule" className="text-sm text-muted-foreground">
+          {HINT_RULE}
+        </p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="word-post">Link do post para conversar (opcional)</Label>
@@ -239,14 +197,21 @@ function EditForm({
   );
 }
 
-export function WordsManager({ rounds }: { rounds: readonly AdminRound[] }) {
+export function WordsManager({
+  rounds,
+  nextFreeDay,
+}: {
+  rounds: readonly AdminRound[];
+  /** No meio da frase: "hoje", "amanhã" ou "em 12 de janeiro". */
+  nextFreeDay: string;
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState<AdminRound | "new" | null>(null);
   const [toDelete, setToDelete] = useState<AdminRound | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
     null
   );
-  const upcoming = rounds.filter((round) => round.status === "next").length;
+  const last = rounds.at(-1);
 
   function handleSaved(text: string) {
     setEditing(null);
@@ -275,13 +240,11 @@ export function WordsManager({ rounds }: { rounds: readonly AdminRound[] }) {
           <Plus aria-hidden="true" />
           Marcar palavras
         </Button>
-        {rounds.length > 0 ? (
+        {last ? (
           <p className="text-sm text-muted-foreground">
-            {upcoming === 0
-              ? "Nenhuma palavra depois da atual."
-              : upcoming === 1
-                ? "Falta 1 palavra para estrear."
-                : `Faltam ${upcoming} palavras para estrear.`}
+            {last.status === "next"
+              ? `Último dia com palavra: ${last.day.toLowerCase()}.`
+              : "Nenhuma palavra depois da atual."}
           </p>
         ) : null}
       </div>
@@ -315,9 +278,9 @@ export function WordsManager({ rounds }: { rounds: readonly AdminRound[] }) {
                   {round.number}. {round.word}
                   {round.status === "current" ? <Badge>No ar</Badge> : null}
                 </p>
-                <p className="text-sm">{round.explanation}</p>
+                <p className="text-sm">{round.hint}</p>
                 <p className="text-sm text-muted-foreground">
-                  {round.when}
+                  {round.day}
                   {round.status === "next"
                     ? ""
                     : round.players === 1
@@ -362,7 +325,7 @@ export function WordsManager({ rounds }: { rounds: readonly AdminRound[] }) {
             className="sm:max-w-xl"
           >
             {editing === "new" ? (
-              <ScheduleForm rounds={rounds} onSaved={handleSaved} />
+              <ScheduleForm nextFreeDay={nextFreeDay} onSaved={handleSaved} />
             ) : (
               <EditForm round={editing} onSaved={handleSaved} />
             )}
@@ -377,7 +340,7 @@ export function WordsManager({ rounds }: { rounds: readonly AdminRound[] }) {
             setToDelete(null);
           }
         }}
-        description="A data dela fica sem palavra nova, e a anterior continua no ar."
+        description="As próximas adiantam um dia."
         confirmLabel="Apagar palavra"
         onConfirm={() => {
           if (toDelete) {

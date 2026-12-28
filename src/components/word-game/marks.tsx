@@ -51,7 +51,7 @@ export function LetterTile({
         size === "lg"
           ? "aspect-[4/5] gap-2 rounded-2xl text-4xl leading-none sm:text-6xl sm:leading-none"
           : // Estica com a grade; letra e olhos acompanham a altura da tela.
-            "gap-0.5 rounded-xl text-[clamp(1rem,calc(6dvh-1.15rem),1.5rem)] leading-none",
+            "gap-0.5 rounded-[clamp(0.4rem,24%,0.75rem)] text-[clamp(1rem,calc(6dvh-1.15rem),1.5rem)] leading-none",
         mark
           ? MARKS[mark].className
           : "border-2 border-input text-foreground",

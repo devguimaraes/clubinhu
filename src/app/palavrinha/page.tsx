@@ -5,7 +5,7 @@ import Link from "@/components/link";
 import { PublicHeader } from "@/components/public-header";
 import { Button } from "@/components/ui/button";
 import { WordGame } from "@/components/word-game/word-game";
-import { formatLiveDate } from "@/lib/live-view";
+import { formatLiveDayInline } from "@/lib/live-view";
 import { getRuntimeContext, getRuntimeSiteOrigin } from "@/lib/runtime";
 import { hasWordGame, loadWordGame } from "@/lib/word-game";
 import { MAX_GUESSES } from "@/modules/word-game";
@@ -13,7 +13,7 @@ import { MAX_GUESSES } from "@/modules/word-game";
 export const dynamic = "force-dynamic";
 
 const TITLE = "Palavrinha: o jogo de palavras de social media";
-const DESCRIPTION = `Descubra a palavra de marketing e social media em até ${MAX_GUESSES} tentativas. É grátis e não precisa de conta.`;
+const DESCRIPTION = `Uma palavra de marketing e social media por dia, com dicas e até ${MAX_GUESSES} tentativas. É grátis e não precisa de conta.`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const [origin, isOpen] = await Promise.all([
@@ -50,28 +50,28 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function WordGamePage() {
   const runtime = await getRuntimeContext();
   const { isMember, state, nextStart } = await loadWordGame(runtime);
-  const nextDate = nextStart ? formatLiveDate(nextStart) : null;
+  const nextDay = nextStart ? formatLiveDayInline(nextStart) : null;
   const isInviteOnly = runtime.accessMode === "invite_only";
 
   return (
     <div className="flex min-h-dvh flex-col">
       <PublicHeader signedIn={isMember} path="/palavrinha" />
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-8">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-8 short:pt-3 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {state ? (
           <WordGame
             initial={state}
             isMember={isMember}
             joinHref={isInviteOnly ? "/#lista" : "/cadastro"}
             joinLabel={isInviteOnly ? "Pedir convite" : "Criar conta"}
-            nextDate={nextDate}
+            nextDay={nextDay}
           />
         ) : (
           <EmptyState
             level={1}
             title="A Palavrinha ainda não começou"
             text={
-              nextDate
-                ? `A primeira palavra sai em ${nextDate}.`
+              nextDay
+                ? `A primeira palavra sai ${nextDay}.`
                 : "A primeira palavra sai em breve."
             }
           >

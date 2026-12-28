@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { AdminHeading } from "@/components/admin/admin-heading";
 import { WordsManager } from "@/components/admin/words-manager";
-import { formatLiveWhen } from "@/lib/live-view";
+import { formatLiveDay, formatLiveDayInline } from "@/lib/live-view";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
-import { getCurrentRound, listRoundsForAdmin } from "@/modules/word-game";
+import {
+  getCurrentRound,
+  getNextFreeDay,
+  listRoundsForAdmin,
+} from "@/modules/word-game";
 
 export const dynamic = "force-dynamic";
 
@@ -15,26 +19,27 @@ export const metadata: Metadata = {
 export default async function AdminWordsPage() {
   const runtime = await getRuntimeContext();
   const { user } = await requireAdminOrRedirect("/admin/palavrinha", runtime);
-  const [rounds, current] = await Promise.all([
+  const [rounds, current, nextFreeDay] = await Promise.all([
     listRoundsForAdmin(runtime.db, { userId: user.id, role: user.role }),
     getCurrentRound(runtime.db),
+    getNextFreeDay(runtime.db),
   ]);
 
   return (
     <div className="space-y-6">
       <AdminHeading title="Palavrinha">
-        Uma palavra por vez, a mesma para todo mundo. A nova entra sozinha no
-        dia marcado.
+        Uma palavra por dia, a mesma para todo mundo. A nova entra sozinha à
+        meia-noite.
       </AdminHeading>
       <WordsManager
+        nextFreeDay={formatLiveDayInline(nextFreeDay)}
         rounds={rounds.map((round, index) => ({
           id: round.id,
           number: index + 1,
           word: round.word,
-          explanation: round.explanation,
+          hint: round.hint,
           postId: round.postId,
-          startsAt: round.startsAt.toISOString(),
-          when: formatLiveWhen(round.startsAt),
+          day: formatLiveDay(round.startsAt),
           players: round.players,
           status:
             round.id === current?.id

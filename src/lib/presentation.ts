@@ -6,6 +6,7 @@ import type {
   Segment,
 } from "@/db/constants";
 import { mediaAssets } from "@/db/schema";
+import { isSafeHttpUrl } from "@/lib/links";
 import type { MentionRef } from "@/lib/mentions";
 import { RateLimitError } from "@/lib/rate-limit";
 import type { RuntimeContext } from "@/lib/runtime";
@@ -93,22 +94,6 @@ export interface ClientProfileView extends Omit<PublicProfile, "createdAt" | "up
   avatarUrl: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export function isSafeHttpUrl(raw: string | null | undefined): raw is string {
-  if (!raw) {
-    return false;
-  }
-  try {
-    const parsed = new URL(raw);
-    return (
-      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-      parsed.username === "" &&
-      parsed.password === ""
-    );
-  } catch {
-    return false;
-  }
 }
 
 export function getActionErrorMessage(

@@ -23,7 +23,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: {
     default: BRAND_NAME,
-    template: `%s | ${BRAND_NAME}`,
+    // "Entrar no Grupinho", "Regras no Grupinho": le bem com todas as telas.
+    template: "%s no Grupinho",
   },
   description: BRAND_DESCRIPTION,
 };

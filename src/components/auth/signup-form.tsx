@@ -1,20 +1,21 @@
 "use client";
 
-import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { EmailField } from "@/components/auth/email-field";
+import { EntryLink } from "@/components/auth/entry-link";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
 import { GoogleButton, OrWithEmail } from "@/components/auth/google-button";
 import { PasswordField, usePasswordMood } from "@/components/auth/password-field";
-import { rememberPendingEmail } from "@/components/auth/pending-email";
+import { rememberEmail } from "@/components/auth/remembered-email";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { EMAIL_CONFIRMED_PATH } from "@/lib/entry-paths";
+import type { SignInMethods } from "@/lib/runtime";
 
 export interface SignupFormProps {
-  googleEnabled: boolean;
+  methods: SignInMethods;
   /** Convite ja guardado em cookie. */
   invitationCode?: string;
 }
@@ -27,22 +28,22 @@ function mapSignupErrorMessage(
   if (status === 403 || status === 409) {
     return (
       serverMessage ??
-      "Este convite não está mais disponível. Peça um novo link ao administrador."
+      "Este convite não vale mais. Peça outro a quem convidou você."
     );
   }
   if (status === 422 || code === "USER_ALREADY_EXISTS") {
     return "Não foi possível criar a conta com este e-mail. Tente entrar ou usar outro endereço.";
   }
   if (status === 429) {
-    return "Muitas tentativas seguidas. Espera um pouco e tenta de novo.";
+    return "Muitas tentativas seguidas. Espere uma hora e tente de novo.";
   }
   if (code === "PASSWORD_TOO_SHORT") {
     return "A senha precisa ter pelo menos 8 caracteres.";
   }
-  return "Não foi possível criar sua conta agora. Tente novamente em instantes.";
+  return "Não foi possível criar a conta agora. Tente de novo em instantes.";
 }
 
-export function SignupForm({ googleEnabled, invitationCode }: SignupFormProps) {
+export function SignupForm({ methods, invitationCode }: SignupFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +63,7 @@ export function SignupForm({ googleEnabled, invitationCode }: SignupFormProps) {
         name: address.split("@")[0] || address,
         email: address,
         password,
-        callbackURL: "/onboarding",
+        callbackURL: EMAIL_CONFIRMED_PATH,
       });
       if (result.error) {
         setErrorMessage(
@@ -74,10 +75,10 @@ export function SignupForm({ googleEnabled, invitationCode }: SignupFormProps) {
         );
         return;
       }
-      rememberPendingEmail(address);
+      rememberEmail("pending", address);
       router.push("/verificar-email");
     } catch {
-      setErrorMessage("Falha de conexão. Tente novamente em instantes.");
+      setErrorMessage("Falha de conexão. Tente de novo em instantes.");
     } finally {
       setPending(null);
     }
@@ -106,67 +107,47 @@ export function SignupForm({ googleEnabled, invitationCode }: SignupFormProps) {
   return (
     <EntryScreen mood={passwordState.mood}>
       <EntryHeading
-        title="Sua conta"
-        text="Só o básico. O resto vai na carteirinha."
+        title="Crie a sua conta"
         step={1}
         back={{ href: invitationCode ? `/convite/${invitationCode}` : "/" }}
       />
       <FormError message={errorMessage} />
 
-      {googleEnabled ? (
-        <>
-          <GoogleButton
-            variant="outline"
-            loading={pending === "google"}
-            disabled={pending !== null}
-            onClick={handleGoogle}
+      {methods.google ? (
+        <GoogleButton
+          variant="outline"
+          loading={pending === "google"}
+          disabled={pending !== null}
+          onClick={handleGoogle}
+        />
+      ) : null}
+      {methods.google && methods.email ? <OrWithEmail /> : null}
+
+      {methods.email ? (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <EmailField id="signup-email" value={email} onChange={setEmail} />
+          <PasswordField
+            id="signup-password"
+            value={password}
+            onChange={setPassword}
+            state={passwordState}
+            isNew
           />
-          <OrWithEmail />
-        </>
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            loading={pending === "email"}
+            disabled={!email.trim() || password.length < 8 || pending !== null}
+          >
+            Criar conta
+          </Button>
+        </form>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="signup-email">E-mail</Label>
-          <Input
-            id="signup-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="voce@exemplo.com"
-            className="h-12"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </div>
-        <PasswordField
-          id="signup-password"
-          value={password}
-          onChange={setPassword}
-          state={passwordState}
-          isNew
-        />
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          loading={pending === "email"}
-          disabled={!email.trim() || password.length < 8 || pending !== null}
-        >
-          Criar conta
-        </Button>
-      </form>
-
-      <p className="text-center text-sm text-muted-foreground">
-        Já faz parte do Grupinho?{" "}
-        <Link
-          href="/entrar"
-          className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"
-        >
-          Entrar
-        </Link>
-      </p>
+      <EntryLink question="Já tem conta?" href="/entrar">
+        Entrar
+      </EntryLink>
     </EntryScreen>
   );
 }

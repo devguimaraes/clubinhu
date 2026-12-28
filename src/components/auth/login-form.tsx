@@ -1,28 +1,31 @@
 "use client";
 
-import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { EmailField } from "@/components/auth/email-field";
+import { EntryLink } from "@/components/auth/entry-link";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
 import { FormError } from "@/components/auth/form-error";
 import { GoogleButton, OrWithEmail } from "@/components/auth/google-button";
 import { PasswordField, usePasswordMood } from "@/components/auth/password-field";
-import { rememberPendingEmail } from "@/components/auth/pending-email";
+import { rememberEmail } from "@/components/auth/remembered-email";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { LOGIN_NOTICES, type LoginNotice } from "@/lib/login-notice";
+import type { SignInMethods } from "@/lib/runtime";
 
 export interface LoginFormProps {
   nextPath: string;
-  googleEnabled: boolean;
+  methods: SignInMethods;
   isInviteOnly: boolean;
+  notice?: LoginNotice;
 }
 
 export function LoginForm({
   nextPath,
-  googleEnabled,
+  methods,
   isInviteOnly,
+  notice,
 }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -45,26 +48,26 @@ export function LoginForm({
       if (error) {
         if (error.status === 429) {
           setErrorMessage(
-            "Muitas tentativas seguidas. Espera uns minutos e tenta de novo."
+            "Muitas tentativas seguidas. Espere uns minutos e tente de novo."
           );
           return;
         }
         if (error.code === "EMAIL_NOT_VERIFIED" || error.status === 403) {
-          rememberPendingEmail(email.trim());
+          rememberEmail("pending", email.trim());
           router.push("/verificar-email");
           return;
         }
         setErrorMessage(
           error.code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401
             ? "E-mail ou senha incorretos."
-            : "Não foi possível entrar agora. Tente novamente em instantes."
+            : "Não foi possível entrar agora. Tente de novo em instantes."
         );
         return;
       }
       router.push(nextPath);
       router.refresh();
     } catch {
-      setErrorMessage("Falha de conexão. Tente novamente em instantes.");
+      setErrorMessage("Falha de conexão. Tente de novo em instantes.");
     } finally {
       setPending(null);
     }
@@ -94,12 +97,12 @@ export function LoginForm({
     <EntryScreen mood={passwordState.mood} stamped>
       <EntryHeading
         title="Entrar no Grupinho"
-        text="Mostra a carteirinha na entrada."
+        text={notice ? <p role="status">{LOGIN_NOTICES[notice]}</p> : undefined}
         back={{ href: "/" }}
       />
       <FormError message={errorMessage} />
 
-      {googleEnabled ? (
+      {methods.google ? (
         <>
           <GoogleButton
             variant="outline"
@@ -112,25 +115,20 @@ export function LoginForm({
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="login-email">E-mail</Label>
-          <Input
-            id="login-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="voce@exemplo.com"
-            className="h-12"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </div>
+        <EmailField id="login-email" value={email} onChange={setEmail} />
         <PasswordField
           id="login-password"
           value={password}
           onChange={setPassword}
           state={passwordState}
+          forgot={
+            methods.email
+              ? {
+                  href: "/esqueci-senha",
+                  onClick: () => rememberEmail("login", email.trim()),
+                }
+              : undefined
+          }
         />
         <Button
           type="submit"
@@ -143,15 +141,12 @@ export function LoginForm({
         </Button>
       </form>
 
-      <p className="text-center text-sm text-muted-foreground">
-        Ainda não tem conta?{" "}
-        <Link
-          href={isInviteOnly ? "/#lista" : "/cadastro"}
-          className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"
-        >
-          {isInviteOnly ? "Pedir um convite" : "Criar conta"}
-        </Link>
-      </p>
+      <EntryLink
+        question="Ainda não tem conta?"
+        href={isInviteOnly ? "/#lista" : "/cadastro"}
+      >
+        {isInviteOnly ? "Pedir convite" : "Criar conta"}
+      </EntryLink>
     </EntryScreen>
   );
 }

@@ -14,8 +14,8 @@ export default function NotFound() {
         level={1}
         mascot="pauta"
         mood="doubtful"
-        title="Essa página não existe."
-        text="O Pauta procurou e voltou sem nada."
+        title="Página não encontrada"
+        text="O link pode estar errado, ou a página saiu do ar."
       >
         <Button size="lg" asChild>
           <Link href="/">Ir para o começo</Link>

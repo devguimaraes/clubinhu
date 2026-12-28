@@ -43,6 +43,21 @@ export function formatLiveWhen(startsAt: Date, now: Date = new Date()): string {
   return `${label}, ${formatHour(startsAt)}`;
 }
 
+/** A mesma data no meio da frase: "hoje, 20h". */
+export function formatLiveWhenInline(startsAt: Date, now?: Date): string {
+  return formatLiveWhen(startsAt, now).replace(/^[HA]/, (letter) =>
+    letter.toLowerCase()
+  );
+}
+
+/** Passou da hora e a sala ainda nao abriu. */
+export function isLiveLate(
+  live: Pick<LiveView, "status" | "startsAt">,
+  now: Date = new Date()
+): boolean {
+  return live.status === "scheduled" && live.startsAt <= now;
+}
+
 export interface LiveSummary {
   id: string;
   title: string;
@@ -50,8 +65,9 @@ export interface LiveSummary {
   guestRole: string | null;
   photoUrl: string | null;
   status: LiveStatus;
-  /** Ja formatado no fuso de Sao Paulo. */
+  /** Ja formatado no fuso de Sao Paulo, para o meio da frase. */
   when: string;
+  isLate: boolean;
 }
 
 export async function toLiveSummaries(
@@ -71,6 +87,7 @@ export async function toLiveSummaries(
       ? (photos.get(live.guestPhotoMediaId) ?? null)
       : null,
     status: live.status,
-    when: formatLiveWhen(live.startsAt),
+    when: formatLiveWhenInline(live.startsAt),
+    isLate: isLiveLate(live),
   }));
 }

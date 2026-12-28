@@ -1,20 +1,8 @@
 import type { Metadata } from "next";
+import { and, gt, isNull, lt } from "drizzle-orm";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import Link from "@/components/link";
-import { and, gt, isNull, sql } from "drizzle-orm";
-import {
-  Flag,
-  FolderKanban, Hourglass,
-  MailPlus,
-  Users,
-} from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { invitations, topics, users, waitlistEntries } from "@/db/schema";
+import { invitations, profiles, topics, waitlistEntries } from "@/db/schema";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
 import { countOpenReports } from "@/modules/moderation";
@@ -30,110 +18,58 @@ export default async function AdminOverviewPage() {
   await requireAdminOrRedirect("/admin", runtime);
   const now = new Date();
 
-  const [
-    [membersRow],
-    [activeInvitesRow],
-    [waitlistRow],
-    openReports,
-    [activeTopicsRow],
-  ] = await Promise.all([
-    runtime.db.select({ count: sql<number>`count(*)` }).from(users),
-    runtime.db
-      .select({ count: sql<number>`count(*)` })
-      .from(invitations)
-      .where(
+  const [members, activeInvites, waiting, openReports, activeTopics] =
+    await Promise.all([
+      // Com carteirinha: quem so criou a conta ainda nao entrou.
+      runtime.db.$count(profiles),
+      runtime.db.$count(
+        invitations,
         and(
           isNull(invitations.revokedAt),
           gt(invitations.expiresAt, now),
-          sql`${invitations.usesCount} < ${invitations.maxUses}`
+          lt(invitations.usesCount, invitations.maxUses)
         )
       ),
-    runtime.db
-      .select({ count: sql<number>`count(*)` })
-      .from(waitlistEntries)
-      .where(isNull(waitlistEntries.invitedAt)),
-    countOpenReports(runtime.db),
-    runtime.db
-      .select({ count: sql<number>`count(*)` })
-      .from(topics)
-      .where(isNull(topics.archivedAt)),
-  ]);
+      runtime.db.$count(waitlistEntries, isNull(waitlistEntries.invitedAt)),
+      countOpenReports(runtime.db),
+      runtime.db.$count(topics, isNull(topics.archivedAt)),
+    ]);
 
-  const cards = [
+  // O que pede acao vem primeiro.
+  const numbers = [
     {
-      title: "Membros cadastrados",
-      value: Number(membersRow?.count ?? 0),
-      description: "Contas registradas no Grupinho",
-      href: "/admin/membros",
-      icon: Users,
-    },
-    {
-      title: "Convites ativos",
-      value: Number(activeInvitesRow?.count ?? 0),
-      description: "Disponíveis dentro da validade",
-      href: "/admin/convites",
-      icon: MailPlus,
-    },
-    {
-      title: "Lista de espera",
-      value: Number(waitlistRow?.count ?? 0),
-      description: "Pessoas esperando convite",
-      href: "/admin/lista",
-      icon: Hourglass,
-    },
-    {
-      title: "Denúncias abertas",
+      label: "Denúncias abertas",
       value: openReports,
-      description: "Aguardando análise da moderação",
       href: "/admin/denuncias",
-      icon: Flag,
     },
+    { label: "Na lista de espera", value: waiting, href: "/admin/lista" },
     {
-      title: "Tópicos ativos",
-      value: Number(activeTopicsRow?.count ?? 0),
-      description: "Categorias visíveis na timeline",
-      href: "/admin/topicos",
-      icon: FolderKanban,
+      label: "Convites valendo",
+      value: activeInvites,
+      href: "/admin/convites",
     },
+    { label: "Membros", value: members, href: "/admin/membros" },
+    { label: "Tópicos", value: activeTopics, href: "/admin/topicos" },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Visão geral</h1>
-        <p className="text-sm text-muted-foreground">
-          Acompanhe convites, membros, denúncias e tópicos do Grupinho.
-        </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Link key={card.href} href={card.href} className="group block">
-              <Card className="h-full shadow-none transition-colors group-hover:border-foreground/30">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.title}
-                  </CardTitle>
-                  <Icon
-                    className="size-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </CardHeader>
-                <CardContent className="space-y-1">
-                  <p className="font-mono text-2xl font-semibold tabular-nums">
-                    {card.value}
-                  </p>
-                  <CardDescription className="text-xs">
-                    {card.description}
-                  </CardDescription>
-                </CardContent>
-              </Card>
+      <AdminHeading title="Visão geral" />
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {numbers.map(({ label, value, href }) => (
+          <li key={href} className="last:max-lg:col-span-2">
+            <Link
+              href={href}
+              className="flex h-full flex-col gap-1 rounded-2xl bg-muted p-4 outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+              <span className="font-heading text-3xl font-extrabold tabular-nums">
+                {value}
+              </span>
+              <span className="leading-snug">{label}</span>
             </Link>
-          );
-        })}
-      </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

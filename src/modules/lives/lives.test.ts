@@ -14,6 +14,7 @@ import {
   endLive,
   getCurrentLive,
   getLive,
+  getMissedLive,
   hasLiveReminder,
   listLiveMessages,
   listReplays,
@@ -113,6 +114,10 @@ describe("lives", () => {
     await endLive(db, admin, later.id);
     expect((await listReplays(db)).map((live) => live.id)).toEqual([later.id]);
     expect(await getCurrentLive(db, minutes(60 * 24))).toBeNull();
+
+    // Seis horas depois do horario, sem ninguem abrir a sala, ela conta como perdida.
+    expect(await getMissedLive(db, T0)).toBeNull();
+    expect((await getMissedLive(db, minutes(60 * 24)))?.id).toBe(soon.id);
   });
 
   it("emails each reminder once, and retries the ones that failed", async () => {

@@ -17,9 +17,15 @@ import { useToast } from "./toast";
 
 export type ComposeKind = "post" | "project";
 
-const ComposeContext = createContext<(kind: ComposeKind) => void>(
-  () => undefined
-);
+/** Comeco pronto para quem nao sabe o que escrever; nunca apaga um rascunho. */
+export interface PostStarter {
+  topicSlug: string;
+  text: string;
+}
+
+const ComposeContext = createContext<
+  (kind: ComposeKind, starter?: PostStarter) => void
+>(() => undefined);
 
 /** Tempo do destaque de quem acabou de chegar na lista. */
 const LANDING_MS = 2_600;
@@ -30,9 +36,15 @@ const PublishedContext = createContext<{
 }>({ publishedId: null, settle: () => undefined });
 
 /** Abre a folha de novo Post ou projeto a partir de qualquer tela do clube. */
-export function useCompose(kind: ComposeKind = "post"): () => void {
+export function useCompose(
+  kind: ComposeKind = "post",
+  starter?: PostStarter
+): () => void {
   const openCompose = useContext(ComposeContext);
-  return useCallback(() => openCompose(kind), [openCompose, kind]);
+  return useCallback(
+    () => openCompose(kind, starter),
+    [openCompose, kind, starter]
+  );
 }
 
 /** Verdadeiro so no Post que acabou de sair, e so na chegada dele. */
@@ -64,9 +76,11 @@ export function ComposeProvider({
   const [open, setOpen] = useState(false);
   // Separado do `open`: a folha ainda mostra o formulario enquanto desce.
   const [kind, setKind] = useState<ComposeKind>("post");
+  const [starter, setStarter] = useState<PostStarter | undefined>();
   const [publishedId, setPublishedId] = useState<string | null>(null);
-  const openCompose = useCallback((next: ComposeKind) => {
+  const openCompose = useCallback((next: ComposeKind, text?: PostStarter) => {
     setKind(next);
+    setStarter(text);
     setOpen(true);
   }, []);
   const settle = useCallback(() => setPublishedId(null), []);
@@ -104,10 +118,12 @@ export function ComposeProvider({
             <PostComposer
               topics={topics}
               defaultTopicSlug={
-                pathname === "/feed"
+                starter?.topicSlug ??
+                (pathname === "/feed"
                   ? (searchParams.get("topico") ?? undefined)
-                  : undefined
+                  : undefined)
               }
+              starterText={starter?.text}
               onPublished={(postId) => {
                 if (pathname !== "/feed") {
                   router.push("/feed");

@@ -11,7 +11,7 @@ O nome público da marca é **O Grupinho**. É o nome que `Visitor` e `Member` v
 | Cores, cantos e fontes | `src/app/globals.css` |
 | Componentes base (`shadcn/ui`) | `src/components/ui/` |
 | Logo, olhos, mascotes, carteirinha e avatar padrão | `src/components/brand/` |
-| Landing | `src/app/(landing)/` e `src/components/landing/` |
+| Landing, regras e privacidade | `src/app/(landing)/` e `src/components/landing/` |
 | Logos de terceiros | `public/logos/` |
 | Imagem de compartilhamento do site e do jogo | `public/og.png` e `public/og-palavrinha.png` |
 | Ícone do app na tela inicial do celular | `src/app/manifest.ts`, `src/app/apple-icon.png` e `public/icons/` |
@@ -30,7 +30,7 @@ Os tópicos do Explorar usam um fundo por posição (`topicTint`): céu, amarelo
 
 ## Tipografia
 
-- `font-heading` (Gabarito): títulos. `h1`, `h2`, `h3` e `CardTitle` já usam.
+- `font-heading` (Gabarito): títulos. `h1`, `h2` e `h3` já usam.
 - `font-sans` (Schibsted Grotesk): todo o resto.
 - `font-mono` (Geist Mono): códigos e números tabulares.
 
@@ -135,7 +135,7 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 
 - `SegmentMenu` filtra uma lista e fica ao lado da ordem dela. O filtro vai no endereço (`?segmento=saude`), e o botão mostra o que está escolhido.
 - `SegmentPicker` marca vários (perfil); `SegmentSelect` marca um (post e projeto). Os dois são opcionais.
-- No post, o segmento entra na linha do tópico: "em Geral e Saúde".
+- No post, o segmento entra na linha do tópico: "em Geral, para Saúde" ou "na Vitrine, para Saúde".
 
 ## Vitrine
 
@@ -144,12 +144,13 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 - O voto usa a seta (`ArrowBigUp`) no lugar do coração, com a mesma animação. No próprio projeto aparece só o total, sem botão.
 - "Em andamento" é a única etiqueta. Projeto concluído não leva nenhuma.
 - Não há posição nem pódio: "Mais votados" é só uma ordem.
-- No celular, a entrada fica no Explorar, porque a barra do rodapé já tem cinco itens.
+- No celular, tem lugar fixo na barra do rodapé.
 
 ## Palavrinha
 
 - O resultado de cada letra está nos olhos: abertos no lugar certo, de lado em outro lugar, fechados quando não tem. A cor (azul, coral, neutro) só reforça.
 - `LetterTile` desenha a letra com os olhos, na tela do jogo e na landing. O texto para leitor de tela sai de `describeGuess`.
+- A grade ocupa a altura que sobra, para o teclado caber sem rolar a partir de 360 × 640. Ao mexer na tela, meça também com a barra do navegador aberta (390 × 664).
 - Nunca use em exemplo, teste ou imagem uma palavra que possa entrar no jogo: o repositório é público.
 
 ## Metas em dupla
@@ -158,7 +159,19 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 - As duas metas ficam no mesmo quadro, com a da pessoa em cima.
 - Só um botão cheio por vez: aceitar o convite, criar a meta ou registrar a semana. As três respostas do fim têm o mesmo peso, porque não cumprir também é resposta.
 - O lembrete nos avisos é do Prazo e aparece uma vez por semana, sem cobrar.
-- No celular, a entrada fica no Explorar, como a da Vitrine.
+- No celular, a entrada fica no Explorar.
+
+## Navegação
+
+- Barra do celular: Timeline, Explorar, novo post, Vitrine e Você. Mensagens e Avisos ficam no topo. Palavrinha, Metas e Lives entram pelo Explorar.
+- Live no ar aparece em uma faixa na timeline, então não precisa de lugar fixo.
+- O item só fica marcado na própria seção. Perfil de outra pessoa marca o Explorar, e não "Você".
+
+## Admin
+
+- Lista com linha fina entre os itens, sem cartão por item. As ações de cada item ficam no menu "...".
+- Ação que não volta atrás passa por `ConfirmDialog`. Toda ação termina com um aviso na tela.
+- Depois de convidar alguém, o link fica à mão em **Copiar link**, porque o e-mail pode não chegar.
 
 ## Árvore de comentários
 
@@ -184,6 +197,7 @@ O código fica em `src/components/share/`. A prévia e o vídeo usam o mesmo des
 - Texto e autor ficam fora das faixas que o Instagram cobre (240 px em cima, 320 px embaixo).
 - Quatro cores: Tomate, Azul, Nanquim e Amarelo. Na carteirinha, a cor escolhida é a dela e o fundo contrasta.
 - O autor aparece com nome e olhos. A foto do perfil nunca vai para o card.
+- O botão aparece no próprio post e nos posts que o autor liberou. No resto, o card sairia sem o texto, e o menu do post já tem "Copiar link".
 
 ## Mascotes
 
@@ -199,17 +213,41 @@ Um mascote por tela. Eles provocam, mas não cobram presença, não fazem chanta
 | --- | --- | --- |
 | Carregando | `(club)/loading.tsx` | Olhos procurando e o esqueleto da lista |
 | Erro | `ErrorScreen` | Prazo cansado, "Tentar de novo". Dentro do clube, avisa que o rascunho ficou guardado |
-| Vazio | `EmptyState` | Um mascote, uma frase seca e, se houver, uma ação |
+| Vazio | `EmptyState` | Um mascote, o que falta e, se houver, a ação que resolve |
 | Não encontrado | `not-found.tsx` | Pauta em dúvida e um caminho de volta |
 
 O texto de posts e comentários fica em rascunho no aparelho (`useDraft`) e some ao publicar, ao sair e ao excluir a conta.
 
 ## Voz
 
-Curta, com humor seco e sem exclamação. A piada é com a situação, nunca com o `Member`.
+Curta, próxima e sem exclamação. Primeiro a informação: o que aconteceu e o que fazer agora. O humor fica com os mascotes e com as figurinhas, nunca no lugar de um aviso, de um erro ou de uma confirmação.
 
-- Sim: "Tem convite pra você." Não: "Vagas limitadas! Garanta já!"
-- Sim: "Caiu aqui. Já estamos vendo." Não: "Ops! Algo deu errado."
+- Sim: "Ainda não tem post aqui. Comece se apresentando." Não: "Silêncio. O Prazo agradece."
+- Sim: "Confirme o seu e-mail. Mandamos um link para bia@exemplo.com." Não: "Foi um e-mail pra você."
+- **Título sem ponto final.** Frase completa abaixo dele leva ponto.
+- **"Você" e verbo no imperativo de "você":** "Tente", "Confira", "Escolha". Nunca "Tenta" ou "Olha".
+- **O botão diz a ação exata,** e o aviso depois dele usa a mesma palavra: "Remover post" e "Post removido.".
+- **Confirmação diz a consequência,** com "Cancelar" de um lado e a ação do outro.
+- **Erro de formulário aparece no campo,** com o foco nele. Só o erro que não é de um campo fica junto do botão. O que deu certo vai no aviso rápido (`useToast`).
+- **Só promete o que acontece.** Antes de enviar, "Digite o e-mail para receber o link", nunca "Mandamos". Enquanto o e-mail não puder ser entregue, a tela não oferece e-mail.
+- **Título da aba:** o nome da tela, e o `layout.tsx` completa com "no Grupinho".
+
+Um nome por conceito, em todas as telas:
+
+| Use | Não use |
+| --- | --- |
+| post | publicação |
+| Pedir convite | Quero entrar, Entrar na lista de espera |
+| membros | pessoas do clube, clube todo |
+| tópico | canal, categoria |
+| segmento (o que a pessoa atende) | nicho, setor |
+| área (o que a pessoa faz) | função, cargo |
+| aviso (no sino) | notificação |
+| lembrete (e-mail de live) | aviso, alerta |
+| salvar | guardar, favoritar |
+| apagar (post, mensagem, meta) | deletar, excluir |
+| excluir (só a conta) | apagar a conta, desativar |
+| remover (só na moderação) | derrubar |
 
 ### Na landing
 

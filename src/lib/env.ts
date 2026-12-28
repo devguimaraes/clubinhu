@@ -73,6 +73,13 @@ export function getAccessMode(source: EnvSource = process.env): AccessMode {
   return accessModeSchema.parse(source.ACCESS_MODE);
 }
 
+/** Um endereco errado aqui some com o link, e nao derruba a pagina. */
+export function getContactEmail(
+  source: EnvSource = process.env
+): string | undefined {
+  return z.email().safeParse(source.CONTACT_EMAIL?.trim()).data;
+}
+
 export function getAuthEnv(source: EnvSource = process.env): AuthEnv {
   return authEnvSchema.parse({
     BETTER_AUTH_SECRET: source.BETTER_AUTH_SECRET,

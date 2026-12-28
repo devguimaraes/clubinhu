@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { TopicsManager } from "@/components/admin/topics-manager";
 import { getRuntimeContext } from "@/lib/runtime";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
@@ -30,14 +31,9 @@ export default async function AdminTopicsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Tópicos</h1>
-        <p className="text-sm text-muted-foreground">
-          Organize as categorias fixas usadas para classificar e filtrar
-          publicações na timeline.
-        </p>
-      </div>
-
+      <AdminHeading title="Tópicos">
+        Arquivar tira o tópico da lista. Os posts dele continuam.
+      </AdminHeading>
       <TopicsManager topics={serialized} />
     </div>
   );

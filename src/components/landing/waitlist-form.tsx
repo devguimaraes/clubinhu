@@ -7,6 +7,7 @@ import {
   type WaitlistFormState,
 } from "@/app/(landing)/actions";
 import { Eyes, MemberCard, TiltCard } from "@/components/brand";
+import Link from "@/components/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,9 +48,12 @@ export function WaitlistForm() {
       <div className="w-full space-y-5 lg:flex-1">
         <div className="space-y-3">
           <h2 className={LANDING_TITLE}>Peça o seu convite</h2>
-          <p className="text-lg">
-            Ele chega no seu e-mail, por ordem de chegada na lista.
-          </p>
+          {isDone ? null : (
+            <p className="text-lg">
+              Entrar é gratuito. O convite chega no seu e-mail, por ordem de
+              chegada.
+            </p>
+          )}
         </div>
 
         {isDone ? (
@@ -58,12 +62,21 @@ export function WaitlistForm() {
             className="flex items-center gap-4 rounded-3xl bg-card p-6 text-card-foreground"
           >
             <Eyes mood="happy" className="w-20 text-brand-blue" />
-            <p>
-              <strong className="block font-heading text-2xl font-extrabold">
-                Você está na lista.
-              </strong>
-              Quando for a sua vez, o convite chega por e-mail.
-            </p>
+            <div className="min-w-0">
+              <h3 className="text-2xl font-extrabold">Você está na lista</h3>
+              <p>
+                Quando for a sua vez, o convite chega em{" "}
+                <strong className="wrap-anywhere">{email}</strong>.
+              </p>
+              {state.leaveHref ? (
+                <Link
+                  href={state.leaveHref}
+                  className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                  Sair da lista
+                </Link>
+              ) : null}
+            </div>
           </div>
         ) : (
           <form

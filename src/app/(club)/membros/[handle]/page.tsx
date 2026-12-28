@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Mail, Share2 } from "lucide-react";
+import { ExternalLink, Share2 } from "lucide-react";
 import {
   cardColorOf,
   CardStage,
@@ -11,6 +11,7 @@ import {
 } from "@/components/brand";
 import { ComposeButton } from "@/components/club/compose-button";
 import { EmptyState } from "@/components/club/empty-state";
+import { MemberActions } from "@/components/club/member-actions";
 import { MemberAvatar } from "@/components/club/member-avatar";
 import { PageTitle } from "@/components/club/page-title";
 import { PostCard } from "@/components/club/post-card";
@@ -21,10 +22,10 @@ import { ShareButton } from "@/components/share/share-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PROFILE_NICHE_LABELS, SEGMENT_LABELS } from "@/db/constants";
+import { isSafeHttpUrl } from "@/lib/links";
 import {
   formatMonthYear,
   formatShortDate,
-  isSafeHttpUrl,
   serializePostsForClient,
   serializeProfilesForClient,
 } from "@/lib/presentation";
@@ -34,7 +35,7 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/search-params";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import {
   hasProjects,
@@ -43,6 +44,7 @@ import {
   listSavedPosts,
 } from "@/modules/community";
 import { getProfileByHandle } from "@/modules/identity";
+import { hasBlockedMember } from "@/modules/messages";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +69,7 @@ export default async function MemberProfilePage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect(
+  const { user } = await requireCardholderOrRedirect(
     `/membros/${encodeURIComponent(handle)}`,
     runtime
   );
@@ -87,9 +89,10 @@ export default async function MemberProfilePage({
     offset: (page - 1) * POSTS_PER_PAGE,
   };
 
-  const [[member], withProjects, list] = await Promise.all([
+  const [[member], withProjects, blockedByMe, list] = await Promise.all([
     serializeProfilesForClient(runtime, [profile]),
     hasProjects(runtime.db, profile.userId),
+    isOwn ? false : hasBlockedMember(runtime.db, user.id, profile.userId),
     showSaved
       ? listSavedPosts(runtime.db, user.id, paging)
       : showProjects
@@ -197,7 +200,7 @@ export default async function MemberProfilePage({
               className={cn(buttonVariants({ size: "lg" }), "flex-1 px-4")}
             >
               <Share2 className="size-[1.125rem]" aria-hidden="true" />
-              Mostrar carteirinha
+              Compartilhar carteirinha
             </ShareButton>
             <Button variant="outline" size="lg" asChild>
               <Link href="/conta/perfil">Editar</Link>
@@ -217,28 +220,31 @@ export default async function MemberProfilePage({
               <h1 className="text-2xl leading-tight font-extrabold break-words">
                 {member.displayName}
               </h1>
-              <p className="wrap-anywhere text-muted-foreground">
-                @{member.handle} · {PROFILE_NICHE_LABELS[member.niche]}
+              <p className="text-muted-foreground">
+                {PROFILE_NICHE_LABELS[member.niche]}
+              </p>
+              <p className="text-sm wrap-anywhere text-muted-foreground">
+                @{member.handle}
               </p>
               <p className="text-sm text-muted-foreground">
-                No grupinho desde {formatShortDate(member.createdAt)}
+                No Grupinho desde {formatShortDate(member.createdAt)}
               </p>
             </div>
           </div>
           {about}
-          <Button size="lg" className="self-start" asChild>
-            <Link href={`/mensagens/${member.handle}`}>
-              <Mail aria-hidden="true" />
-              Mandar mensagem
-            </Link>
-          </Button>
+          <MemberActions
+            memberId={member.userId}
+            handle={member.handle}
+            name={member.displayName}
+            blockedByMe={blockedByMe}
+          />
         </>
       )}
 
       <div className="flex flex-1 flex-col">
         {isOwn || withProjects ? (
           <UnderlineTabs
-            label={isOwn ? "Suas publicações" : "Publicações"}
+            label={isOwn ? "Seus posts" : "Posts"}
             tabs={[
               {
                 href: baseHref,
@@ -291,7 +297,7 @@ export default async function MemberProfilePage({
         {posts.length > 0 ? null : showSaved ? (
           <EmptyState
             mascot="pauta"
-            title="Nada guardado."
+            title="Nenhum post salvo"
             text="Salve um post e ele fica aqui. Só você vê."
           />
         ) : showProjects ? (
@@ -300,7 +306,7 @@ export default async function MemberProfilePage({
           </p>
         ) : isOwn ? (
           <EmptyState
-            title="Você ainda não postou."
+            title="Você ainda não postou"
             text="Pode começar pelo que deu errado hoje."
             item="coffee"
           >

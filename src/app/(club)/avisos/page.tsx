@@ -9,10 +9,10 @@ import { PageTitle } from "@/components/club/page-title";
 import { RelativeTime } from "@/components/club/relative-time";
 import { GOAL_OUTCOME_LABELS } from "@/db/constants";
 import { monthName } from "@/lib/goal-month";
-import { formatLiveWhen } from "@/lib/live-view";
+import { formatLiveWhenInline } from "@/lib/live-view";
 import { resolveAvatarUrls } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listNotices, type Notice } from "@/modules/notices";
 
@@ -124,7 +124,7 @@ function noticeText(notice: Notice): ReactNode {
           <strong>
             {notice.status === "live"
               ? "Ao vivo agora."
-              : `Live ${formatLiveWhen(notice.startsAt).replace(/^(Hoje|Amanhã)/, (word) => word.toLowerCase())}.`}
+              : `Live ${formatLiveWhenInline(notice.startsAt)}.`}
           </strong>{" "}
           {notice.title}
         </>
@@ -207,7 +207,7 @@ function NoticeFace({
 
 export default async function NoticesPage() {
   const runtime = await getRuntimeContext();
-  const { user } = await requireMemberOrRedirect("/avisos", runtime);
+  const { user } = await requireCardholderOrRedirect("/avisos", runtime);
   const loadedAt = new Date().getTime();
   const notices = await listNotices(runtime.db, user.id);
   const avatars = await resolveAvatarUrls(
@@ -278,8 +278,8 @@ export default async function NoticesPage() {
       {notices.length === 0 ? (
         <EmptyState
           mascot="pauta"
-          title="Nada por aqui."
-          text="Quando alguém responder ou mencionar você, o Pauta avisa."
+          title="Nenhum aviso ainda"
+          text="Quando alguém responder ou mencionar você, aparece aqui."
         />
       ) : null}
     </div>

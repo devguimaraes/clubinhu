@@ -7,7 +7,7 @@ import { ProjectGrid } from "@/components/club/project-card";
 import { SegmentMenu } from "@/components/club/segment-menu";
 import { SortTabs } from "@/components/club/sort-tabs";
 import { Button } from "@/components/ui/button";
-import { parseSegment, type Segment } from "@/db/constants";
+import { parseSegment, type Segment, SEGMENT_LABELS } from "@/db/constants";
 import { serializePostsForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import {
@@ -16,7 +16,7 @@ import {
   type SearchParams,
 } from "@/lib/search-params";
 import { hrefsBySegment } from "@/lib/segment-hrefs";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { listProjects, type ProjectSort } from "@/modules/community";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export default async function ShowcasePage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect("/vitrine", runtime);
+  const { user } = await requireCardholderOrRedirect("/vitrine", runtime);
 
   const sort: ProjectSort =
     readParam(params.ordem) === VOTED_PARAM ? "voted" : "recent";
@@ -73,7 +73,7 @@ export default async function ShowcasePage({
       <EmptyState
         level={1}
         mascot="pauta"
-        title="A Vitrine está vazia."
+        title="A Vitrine está vazia"
         text="Publique um trabalho seu. Quem é da área comenta e vota."
       >
         <ComposeButton kind="project">Publicar projeto</ComposeButton>
@@ -96,7 +96,7 @@ export default async function ShowcasePage({
           </ComposeButton>
         }
       />
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-2">
         <SortTabs
           label="Ordem dos projetos"
           tabs={SORTS.map((option) => ({
@@ -113,9 +113,20 @@ export default async function ShowcasePage({
       {projects.length > 0 ? (
         <ProjectGrid posts={projects} viewerUserId={user.id} />
       ) : (
-        <p className="text-muted-foreground">
-          Nenhum projeto desse segmento ainda.
-        </p>
+        <EmptyState
+          mascot="pauta"
+          title={
+            segment
+              ? `Nada de ${SEGMENT_LABELS[segment]} na Vitrine ainda`
+              : "Não há mais projetos"
+          }
+        >
+          <Button variant="secondary" className="h-11" asChild>
+            <Link href={showcaseHref(sort, undefined)}>
+              {segment ? "Ver todos os segmentos" : "Voltar para o começo"}
+            </Link>
+          </Button>
+        </EmptyState>
       )}
       {list.hasMore ? (
         <div className="flex justify-center py-6">

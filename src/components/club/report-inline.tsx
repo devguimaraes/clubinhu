@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { AlertCircle, CheckCircle2, Flag, Loader2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { createReportAction } from "@/app/(club)/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,16 +18,17 @@ const REASON_LABELS: readonly { value: ReportReasonCategory; label: string }[] =
 ];
 
 const TARGET_LABELS: Record<ReportableType, string> = {
-  post: "publicação",
+  post: "post",
   comment: "comentário",
   message: "mensagem",
   goal: "meta",
+  profile: "perfil",
 };
 
-/** O que a moderacao passa a ler, quando o texto nao e aberto ao clube. */
+/** O que a equipe passa a ler, quando o texto nao e aberto ao clube. */
 const PRIVACY_NOTES: Partial<Record<ReportableType, string>> = {
-  message: "A moderação lê só esta mensagem.",
-  goal: "A moderação lê a meta e os registros que você vê.",
+  message: "A equipe do Grupinho lê só esta mensagem.",
+  goal: "A equipe do Grupinho lê a meta e os registros que você vê.",
 };
 
 export interface ReportInlineProps {
@@ -80,7 +81,7 @@ export function ReportInline({
         <CheckCircle2 aria-hidden="true" />
         <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <span className="min-w-40 flex-1">
-            Denúncia enviada para análise da moderação.
+            Denúncia enviada. A equipe do Grupinho vai ler.
           </span>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Fechar
@@ -93,23 +94,18 @@ export function ReportInline({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mt-3 space-y-3 rounded-lg border bg-muted/30 p-3"
+      className="mt-3 space-y-3 rounded-xl bg-muted p-4"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <Flag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-          <span>Denunciar {TARGET_LABELS[targetType]}</span>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-6"
-          onClick={onClose}
-          aria-label="Fechar denúncia"
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="font-bold">Denunciar {TARGET_LABELS[targetType]}</p>
+        {/* Em outra aba, para nao perder o que ja foi escrito. */}
+        <a
+          href="/regras"
+          target="_blank"
+          className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
-          <X className="size-3.5" aria-hidden="true" />
-        </Button>
+          Ler as regras
+        </a>
       </div>
 
       {PRIVACY_NOTES[targetType] ? (
@@ -124,7 +120,7 @@ export function ReportInline({
       ) : null}
 
       <div className="space-y-1.5">
-        <Label htmlFor={`report-reason-${targetId}`} className="text-xs">
+        <Label htmlFor={`report-reason-${targetId}`}>
           Motivo
         </Label>
         <select
@@ -144,14 +140,13 @@ export function ReportInline({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`report-details-${targetId}`} className="text-xs">
+        <Label htmlFor={`report-details-${targetId}`}>
           Detalhes (opcional)
         </Label>
         <Textarea
           id={`report-details-${targetId}`}
           value={details}
           onChange={(event) => setDetails(event.target.value)}
-          placeholder="Descreva brevemente o contexto para a moderação."
           maxLength={1000}
           rows={2}
         />

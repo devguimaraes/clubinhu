@@ -309,7 +309,7 @@ export function createMemberArt(
   function paintBackText(context: Context) {
     context.fillStyle = ink;
     context.font = `800 40px ${fonts.heading}`;
-    ["Achou por aí?", "Devolve no", "grupinho."].forEach((line, index) =>
+    ["Achou por aí?", "Devolva no", "Grupinho."].forEach((line, index) =>
       context.fillText(line, margin, height - 146 + index * 38)
     );
     drawLine(

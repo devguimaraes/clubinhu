@@ -1,58 +1,96 @@
 import type { Metadata } from "next";
-import { and, desc, eq } from "drizzle-orm";
+import { Search } from "lucide-react";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { MembersManager } from "@/components/admin/members-manager";
-import { profiles, suspensions, users } from "@/db/schema";
+import Link from "@/components/link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getRuntimeContext } from "@/lib/runtime";
+import {
+  readPage,
+  readParam,
+  type SearchParams,
+} from "@/lib/search-params";
 import { requireAdminOrRedirect } from "@/lib/server-guards";
+import { listMembersForAdmin } from "@/modules/moderation";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Membros (Admin)",
+  title: "Membros (admin)",
 };
 
-export default async function AdminMembersPage() {
-  const runtime = await getRuntimeContext();
+const MEMBERS_PER_PAGE = 30;
+
+export default async function AdminMembersPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const [params, runtime] = await Promise.all([
+    searchParams,
+    getRuntimeContext(),
+  ]);
   const admin = await requireAdminOrRedirect("/admin/membros", runtime);
-
-  const rows = await runtime.db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      handle: profiles.handle,
-      createdAt: users.createdAt,
-      activeSuspensionReason: suspensions.reason,
-    })
-    .from(users)
-    .leftJoin(profiles, eq(profiles.userId, users.id))
-    .leftJoin(
-      suspensions,
-      and(eq(suspensions.userId, users.id), eq(suspensions.active, true))
-    )
-    .orderBy(desc(users.createdAt));
-
-  const serialized = rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: row.role,
-    handle: row.handle ?? null,
-    createdAt: row.createdAt.toISOString(),
-    activeSuspensionReason: row.activeSuspensionReason ?? null,
-  }));
+  const query = readParam(params.busca).slice(0, 100);
+  const page = readPage(params.pagina);
+  // "Mostrar mais" soma a pagina seguinte, em vez de trocar uma pela outra.
+  const shown = page * MEMBERS_PER_PAGE;
+  const members = await listMembersForAdmin(
+    runtime.db,
+    { userId: admin.user.id, role: admin.user.role },
+    { query, limit: shown + 1, offset: 0 }
+  );
+  const next = new URLSearchParams({
+    ...(query ? { busca: query } : {}),
+    pagina: String(page + 1),
+  });
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Membros</h1>
-        <p className="text-sm text-muted-foreground">
-          Gerencie acessos e aplique ou revogue suspensões administrativas.
-        </p>
-      </div>
+      <AdminHeading title="Membros" />
+      <form
+        action="/admin/membros"
+        method="get"
+        role="search"
+        className="relative max-w-md"
+      >
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          key={query}
+          type="search"
+          name="busca"
+          aria-label="Buscar membro"
+          defaultValue={query}
+          placeholder="Nome, arroba ou e-mail"
+          maxLength={100}
+          autoCapitalize="none"
+          enterKeyHint="search"
+          className="h-12 rounded-full pl-11"
+        />
+      </form>
 
-      <MembersManager members={serialized} currentAdminId={admin.user.id} />
+      {members.length > 0 ? (
+        <MembersManager
+          members={members.slice(0, shown)}
+          currentAdminId={admin.user.id}
+        />
+      ) : (
+        <p className="py-10 text-center text-muted-foreground">
+          Nada encontrado para &quot;{query}&quot;.
+        </p>
+      )}
+
+      {members.length > shown ? (
+        <Button variant="secondary" className="h-11" asChild>
+          <Link href={`/admin/membros?${next}`} scroll={false}>
+            Mostrar mais
+          </Link>
+        </Button>
+      ) : null}
     </div>
   );
 }

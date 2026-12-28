@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { resolveAvatarUrls } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
 import { readPage, type SearchParams } from "@/lib/search-params";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listConversations } from "@/modules/messages";
 
@@ -32,7 +32,7 @@ export default async function MessagesPage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect("/mensagens", runtime);
+  const { user } = await requireCardholderOrRedirect("/mensagens", runtime);
   const page = readPage(query.pagina);
   const { items, hasMore } = await listConversations(runtime.db, user.id, {
     limit: PER_PAGE,
@@ -105,7 +105,7 @@ export default async function MessagesPage({
         <EmptyState
           mascot="pauta"
           item="envelope"
-          title="Nenhuma conversa ainda."
+          title="Nenhuma conversa ainda"
           text="Procure alguém pelo nome e mande a primeira mensagem."
         />
       )}

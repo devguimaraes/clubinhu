@@ -63,7 +63,7 @@ export interface ClubViewer {
   author: ClientAuthorSummary;
 }
 
-/** Sem carteirinha ainda, "Você" leva para o cadastro dela. */
+/** Sem carteirinha, so a tela de dados abre; "Você" leva para fazer a sua. */
 export function ownProfileHref(author: ClientAuthorSummary): string {
   return author.handle ? `/membros/${author.handle}` : "/onboarding";
 }
@@ -173,10 +173,10 @@ export function ClubSidebar({
                 ? "page"
                 : undefined
             }
-            className={cn(LINK_CLASSES, "text-[0.9375rem]")}
+            className={cn(LINK_CLASSES, "text-[0.9375rem] leading-tight")}
           >
             <TopicIcon slug={topic.slug} className="size-[1.1875rem] shrink-0" />
-            <span className="truncate">{topic.name}</span>
+            {topic.name}
             <LinkPending />
           </Link>
         ))}
@@ -209,8 +209,8 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
     return null;
   }
 
-  // No celular a Vitrine e as Metas nao tem aba propria: a porta e o Explorar.
-  const place = [SHOWCASE.href, GOALS.href].some((href) =>
+  // No celular as Lives e as Metas nao tem aba propria: a porta e o Explorar.
+  const place = [LIVES.href, GOALS.href].some((href) =>
     pathname.startsWith(href)
   )
     ? SEARCH.href
@@ -247,7 +247,7 @@ export function ClubTabBar({ viewer }: { viewer: ClubViewer }) {
             <Plus className="size-6" aria-hidden="true" />
           </span>
         </button>
-        {tab(LIVES)}
+        {tab(SHOWCASE)}
         <Link
           href={ownHref}
           aria-current={current(ownHref)}

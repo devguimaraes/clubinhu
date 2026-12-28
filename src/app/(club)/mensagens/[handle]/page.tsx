@@ -4,7 +4,7 @@ import { ConversationRoom } from "@/components/messages/conversation-room";
 import { toClientMessages } from "@/lib/message-view";
 import { serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { getProfileByHandle } from "@/modules/identity";
 import { getRoom } from "@/modules/messages";
 
@@ -23,7 +23,7 @@ export default async function ConversationPage({
     params,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect(
+  const { user } = await requireCardholderOrRedirect(
     `/mensagens/${encodeURIComponent(handle)}`,
     runtime
   );

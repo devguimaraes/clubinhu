@@ -19,6 +19,11 @@ import {
 } from "@/db/constants";
 import { notSuspended } from "@/db/filters";
 import { mediaAssets, profiles, suspensions, users } from "@/db/schema";
+import {
+  isProfileUrl,
+  type ProfileNetwork,
+  toProfileUrl,
+} from "@/lib/profile-links";
 import { IdentityError } from "./errors";
 
 export const handleSchema = z
@@ -37,37 +42,18 @@ export const handleSchema = z
       )
   );
 
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return false;
-    }
-    if (parsed.username !== "" || parsed.password !== "") {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+function profileLinkSchema(network: ProfileNetwork, message: string) {
+  return z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((value) => toProfileUrl(network, value ?? "") || null)
+    .refine((value) => value === null || isProfileUrl(network, value), {
+      message,
+    })
+    .refine((value) => value === null || value.length <= 500, {
+      message: "O endereço pode ter no máximo 500 caracteres.",
+    });
 }
-
-export const safeProfileUrlSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .transform((value) => {
-    if (typeof value !== "string") {
-      return null;
-    }
-    const trimmed = value.trim();
-    return trimmed.length === 0 ? null : trimmed;
-  })
-  .refine((value) => value === null || isSafeHttpUrl(value), {
-    message: "Informe uma URL válida começando com http:// ou https://.",
-  })
-  .refine((value) => value === null || value.length <= 500, {
-    message: "A URL pode ter no máximo 500 caracteres.",
-  });
 
 export const profileInputSchema = z.object({
   handle: handleSchema,
@@ -99,11 +85,26 @@ export const profileInputSchema = z.object({
     .union([z.string().uuid(), z.null()])
     .optional()
     .transform((value) => value ?? null),
-  instagramUrl: safeProfileUrlSchema,
-  tiktokUrl: safeProfileUrlSchema,
-  youtubeUrl: safeProfileUrlSchema,
-  linkedinUrl: safeProfileUrlSchema,
-  websiteUrl: safeProfileUrlSchema,
+  instagramUrl: profileLinkSchema(
+    "instagram",
+    "Confira o Instagram: use o arroba ou o endereço do perfil."
+  ),
+  tiktokUrl: profileLinkSchema(
+    "tiktok",
+    "Confira o TikTok: use o arroba ou o endereço do perfil."
+  ),
+  youtubeUrl: profileLinkSchema(
+    "youtube",
+    "Confira o YouTube: use o arroba ou o endereço do canal."
+  ),
+  linkedinUrl: profileLinkSchema(
+    "linkedin",
+    "Confira o LinkedIn: use o endereço do perfil."
+  ),
+  websiteUrl: profileLinkSchema(
+    "website",
+    "Confira o site: use um endereço como seusite.com.br."
+  ),
 });
 
 export type ProfileInput = z.input<typeof profileInputSchema>;
@@ -115,6 +116,8 @@ export const directorySearchSchema = z.object({
   sort: z.enum(["name", "newest"]).default("name"),
   limit: z.number().int().min(1).max(50).default(20),
   offset: z.number().int().min(0).default(0),
+  /** Quem esta olhando nao precisa se achar na lista. */
+  excludeUserId: z.string().optional(),
 });
 
 export type DirectorySearchParams = z.input<typeof directorySearchSchema>;
@@ -203,7 +206,7 @@ export async function upsertProfile(
     throw new IdentityError(
       "HANDLE_TAKEN",
       409,
-      "Esse @handle já está sendo usado por outro membro."
+      "Este arroba já é de outra pessoa. Tente outro."
     );
   }
 
@@ -294,7 +297,7 @@ export async function upsertProfile(
       throw new IdentityError(
         "HANDLE_TAKEN",
         409,
-        "Esse @handle já está sendo usado por outro membro."
+        "Este arroba já é de outra pessoa. Tente outro."
       );
     }
     throw error;
@@ -463,7 +466,8 @@ export async function searchDirectory(
     );
   }
 
-  const { query, niche, segment, sort, limit, offset } = parsed.data;
+  const { query, niche, segment, sort, limit, offset, excludeUserId } =
+    parsed.data;
 
   const conditions = [
     notExists(
@@ -478,6 +482,10 @@ export async function searchDirectory(
         )
     ),
   ];
+
+  if (excludeUserId) {
+    conditions.push(ne(profiles.userId, excludeUserId));
+  }
 
   if (niche) {
     conditions.push(eq(profiles.niche, niche));

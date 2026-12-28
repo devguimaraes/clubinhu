@@ -1,26 +1,40 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
-import { ResendVerification } from "@/components/auth/resend-verification";
-import { Button } from "@/components/ui/button";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { ConfirmEmail } from "@/components/auth/confirm-email";
+import { EntryScreen } from "@/components/auth/entry-screen";
+import { getOptionalServerSession, getRuntimeContext } from "@/lib/runtime";
 
 export const metadata: Metadata = {
-  title: "Confirme seu e-mail",
+  title: "Confirme o seu e-mail",
 };
 
-export default function VerifyEmailPage() {
+export default async function VerifyEmailPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [params, runtime] = await Promise.all([
+    searchParams,
+    getRuntimeContext(),
+  ]);
+  const session = await getOptionalServerSession({ runtime });
+  if (session) {
+    redirect("/onboarding");
+  }
+  const linkExpired = Boolean(params.error);
+  if (params.volta && !linkExpired) {
+    // Confirmado, mas em outro navegador ou por um leitor de links do e-mail.
+    redirect("/entrar?next=/onboarding&aviso=confirmado");
+  }
+
+  const { email } = await runtime.auth.api.getPendingSignUp({
+    headers: await headers(),
+  });
+
   return (
-    <EntryScreen>
-      <EntryHeading
-        title="Foi um e-mail pra você"
-        text="Abre e clica no botão. Se não achou, olha no spam, que o Pauta às vezes erra a janela."
-        step={1}
-        back={{ href: "/cadastro" }}
-      />
-      <Button size="lg" asChild>
-        <Link href="/entrar?next=/onboarding">Já confirmei</Link>
-      </Button>
-      <ResendVerification />
+    <EntryScreen mood={linkExpired ? "doubtful" : "idle"}>
+      <ConfirmEmail knownEmail={email} linkExpired={linkExpired} />
     </EntryScreen>
   );
 }

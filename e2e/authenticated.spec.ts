@@ -59,7 +59,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.getByRole("textbox", { name: "E-mail" }).fill(waitingEmail);
     await page.getByRole("checkbox", { name: /Podem guardar meu nome/ }).check();
     await page.getByRole("button", { name: "Pedir convite" }).click();
-    await expect(page.getByText("Você está na lista.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Você está na lista" })).toBeVisible();
 
     // 1. Convite valido -> Cadastro pela UI
     const invite = createLocalInvitation({
@@ -67,7 +67,11 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       note: `E2E ${uniqueSuffix}`,
     });
 
-    await page.goto(`/convite/${invite.code}`);
+    // Quem recebeu so o codigo cola no cadastro e cai no convite.
+    await page.goto("/cadastro");
+    await page.getByLabel("Link ou código do convite").fill(invite.code);
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page).toHaveURL(new RegExp(`/convite/${invite.code}$`));
     await page.screenshot({
       path: capturePath(testInfo.project.name, "convite.png"),
     });
@@ -79,7 +83,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
 
     await expect(page).toHaveURL(/\/verificar-email/);
     await expect(
-      page.getByRole("heading", { name: "Foi um e-mail pra você" })
+      page.getByRole("heading", { name: "Confirme o seu e-mail" })
     ).toBeVisible();
 
     // 2. Simula confirmacao do link de e-mail no D1 local e faz login pela UI
@@ -90,10 +94,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.getByLabel("Senha", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
 
-    await expect(page).toHaveURL(/\/(onboarding|feed)/);
-    if (!page.url().includes("/onboarding")) {
-      await page.goto("/onboarding");
-    }
+    // Sem carteirinha, toda tela do clube leva para o cadastro dela.
+    await expect(page).toHaveURL(/\/onboarding/);
+    await page.goto("/vitrine");
+    await expect(page).toHaveURL(/\/onboarding/);
 
     // 3. Nome, area e carteirinha (cria Profile)
     await page.getByLabel("Nome", { exact: true }).fill("Marina Strategist");
@@ -107,7 +111,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.getByRole("button", { name: "Saúde" }).click();
     await page.getByRole("button", { name: "Carimbar carteirinha" }).click();
     await expect(page.getByText("Carimbado. Pode entrar.")).toBeVisible();
-    await page.getByRole("link", { name: "Entrar no grupinho" }).click();
+    await page.getByRole("link", { name: "Entrar no Grupinho" }).click();
 
     await expect(page).toHaveURL(/\/feed/);
     await page.goto(`/membros/${handle}`);
@@ -117,7 +121,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     // 4. Criar Post no /feed e verificar renderizacao
     await expect(page.getByRole("heading", { name: "Timeline" })).toBeAttached();
     await page
-      .getByRole("button", { name: "Conta pra gente. Fica entre nós." })
+      .getByRole("button", { name: "O que você quer contar ou perguntar?" })
       .click();
 
     // Regressao: GifPicker dentro do PostComposer nao pode causar reload ao buscar/pressionar Enter,
@@ -213,7 +217,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
 
     // Comentario raiz
     const rootCommentText = `Excelente ponto sobre ${uniqueKeyword}!`;
-    const composer = page.getByPlaceholder("Dá o seu pitaco");
+    const composer = page.getByPlaceholder("Escreva um comentário");
     const send = page.getByRole("button", { name: "Comentar", exact: true });
     await composer.fill(rootCommentText);
     await send.click();
@@ -259,7 +263,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(
       page.getByRole("alertdialog", { name: "Tem certeza?" })
     ).toBeVisible();
-    await page.getByRole("button", { name: "Deixa lá" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Cancelar" })
+      .click();
     await expect(optionsButton).toBeFocused();
     await expect(rootComment).toBeVisible();
 
@@ -274,7 +281,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     const visitor = await visitorContext.newPage();
     const publicUrl = new URL(publicPath, page.url()).toString();
     await visitor.goto(publicUrl);
-    await expect(visitor.getByText(/Tem conversa boa em/)).toBeVisible();
+    await expect(visitor.getByRole("heading", { name: "Este post é só para membros." })).toBeVisible();
     expect(await visitor.content()).not.toContain(uniqueKeyword);
     await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute(
       "content",
@@ -334,7 +341,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     seedLocalProject(otherProject);
     await page.goto("/vitrine");
     const voteButton = page.getByRole("button", {
-      name: `Votar em ${otherProject}`,
+      name: new RegExp(`^Vota(r|do) em ${otherProject}`),
     });
     await voteButton.click();
     await expect(voteButton).toHaveAttribute("aria-pressed", "true");
@@ -382,10 +389,14 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
       page.getByRole("link", { name: `${ownProject} final` })
     ).toBeVisible();
 
-    // 7. Diretorio de membros e pagina de perfil
+    // 7. Diretorio, que nao mostra a propria pessoa, e pagina de perfil
+    const mentioned = seedLocalMember("Lia Mota");
     await page.goto("/membros");
     await expect(page).toHaveURL(/\/busca\?ver=pessoas/);
-    await expect(page.getByText(`@${handle}`)).toBeVisible();
+    await expect(page.getByText(`@${mentioned}`)).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText(`@${handle}`)
+    ).toHaveCount(0);
     await page.goto(`/membros/${handle}`);
     await expect(
       page.getByRole("main").getByText("Marina Strategist", { exact: true }).first()
@@ -399,10 +410,10 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await flip.click();
     await expect(flip).toHaveAttribute("aria-pressed", "true");
 
-    await page.getByRole("button", { name: "Mostrar carteirinha" }).click();
+    await page.getByRole("button", { name: "Compartilhar carteirinha" }).click();
     await expect(
       page
-        .getByRole("dialog", { name: "Mostrar carteirinha" })
+        .getByRole("dialog", { name: "Compartilhar carteirinha" })
         .getByRole("button", { name: "A carteirinha gira e carimba" })
     ).toBeVisible();
     await page.keyboard.press("Escape");
@@ -422,7 +433,6 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await expect(page.getByText(postBody)).toBeVisible();
 
     // Mencao: sugestao pelo teclado e pelo toque, e link para o perfil
-    const mentioned = seedLocalMember("Lia Mota");
     await page.goto(new URL(publicPath, page.url()).toString());
     const commentField = page.getByRole("textbox", { name: "Comentário" });
     await commentField.pressSequentially(`Chama a @${mentioned.slice(0, 6)}`);
@@ -555,7 +565,7 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     const goalField = page.getByLabel(/^Qual é a sua meta de/);
     await expect(goalField).toBeFocused();
     await goalField.fill("Fechar dois clientes");
-    await page.getByRole("radio", { name: /O clube todo/ }).check();
+    await page.getByRole("radio", { name: /Todos os membros/ }).check();
     await page.getByRole("button", { name: "Criar meta e aceitar" }).click();
     await expect(
       page.getByRole("heading", { name: "Fechar dois clientes" })
@@ -636,13 +646,25 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
     await page.emulateMedia({ colorScheme: "light" });
 
     await page.goto("/admin/convites");
-    await expect(page.getByText("Novo convite")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Convites" })
+    ).toBeVisible();
     const adminInviteNote = `E2E Admin ${uniqueSuffix}`;
-    await page.getByLabel(/Observação|Nota/i).fill(adminInviteNote);
-    await page.getByRole("button", { name: /Gerar convite|Criar convite/i }).click();
+    await page.getByLabel(/^Nota/).fill(adminInviteNote);
+    await page.getByRole("button", { name: "Criar convite" }).click();
     await expect(page.getByText(adminInviteNote)).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-admin-convites.png"),
+      fullPage: true,
+    });
+
+    await page.goto("/admin/membros");
+    await page.getByRole("searchbox", { name: "Buscar membro" }).fill(`@${handle}`);
+    await page.getByRole("searchbox", { name: "Buscar membro" }).press("Enter");
+    await expect(page).toHaveURL(/busca=/);
+    await expect(page.getByRole("listitem").filter({ hasText: email })).toBeVisible();
+    await page.screenshot({
+      path: capturePath(testInfo.project.name, "auth-admin-membros.png"),
       fullPage: true,
     });
 
@@ -777,15 +799,15 @@ test.describe("Clubinhu authenticated end-to-end journey", () => {
 
     // 10. Privacidade e exclusao definitiva LGPD
     await page.goto("/conta/privacidade");
-    await expect(page.getByText("Exportar seus dados")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Baixar seus dados" })).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "auth-privacidade.png"),
       fullPage: true,
     });
 
-    await page.locator("#delete-confirmation").fill("EXCLUIR MINHA CONTA");
+    await page.locator("#delete-confirmation").fill("EXCLUIR");
     await page
-      .getByRole("button", { name: "Excluir minha conta para sempre" })
+      .getByRole("button", { name: "Excluir minha conta" })
       .click();
 
     await expect(page).toHaveURL(/\/($|entrar)/);

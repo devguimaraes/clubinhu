@@ -106,6 +106,17 @@ test.describe("Clubinhu foundation & public flows", () => {
       fullPage: true,
     });
 
+    for (const [name, title] of [
+      ["Regras", "Regras do Grupinho"],
+      ["Privacidade", "Privacidade"],
+    ] as const) {
+      await page.goto("/");
+      await page.getByRole("contentinfo").getByRole("link", { name }).click();
+      await expect(
+        page.getByRole("heading", { name: title, level: 1 })
+      ).toBeVisible();
+    }
+
     await page.goto("/entrar");
     await expect(page.getByText("Entrar no Grupinho")).toBeVisible();
     await page.screenshot({
@@ -114,21 +125,21 @@ test.describe("Clubinhu foundation & public flows", () => {
     });
 
     await page.goto("/cadastro");
-    await expect(page.getByText("Beta fechado por convite")).toBeVisible();
+    await expect(page.getByLabel("Link ou código do convite")).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "cadastro.png"),
       fullPage: true,
     });
 
     await page.goto("/verificar-email");
-    await expect(page.getByRole("heading", { name: "Foi um e-mail pra você" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Confirme o seu e-mail" })).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "verificar-email.png"),
       fullPage: true,
     });
 
     await page.goto("/convite/invalido");
-    await expect(page.getByText("Convite inválido").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Convite não encontrado" })).toBeVisible();
     await page.screenshot({
       path: capturePath(testInfo.project.name, "convite-invalido.png"),
       fullPage: true,
@@ -138,7 +149,7 @@ test.describe("Clubinhu foundation & public flows", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("search engines can index only the landing page and the open game", async ({ request }) => {
+  test("search engines can index only the public pages and the open game", async ({ request }) => {
     const robots = await (await request.get("/robots.txt")).text();
     for (const path of ["/feed", "/posts/", "/membros", "/convite/"]) {
       expect(robots).toContain(`Disallow: ${path}`);
@@ -149,12 +160,17 @@ test.describe("Clubinhu foundation & public flows", () => {
     );
     expect(pages[0]).toBe("/");
     // O jogo so entra com uma palavra no ar.
-    expect(pages.slice(1).filter((path) => path !== "/palavrinha")).toEqual([]);
+    expect(pages.slice(1).filter((path) => path !== "/palavrinha")).toEqual([
+      "/regras",
+      "/privacidade",
+    ]);
     const manifest = (await (
       await request.get("/manifest.webmanifest")
     ).json()) as { start_url: string; icons: { src: string }[] };
     expect(manifest.start_url).toBe("/feed");
     const icons = manifest.icons.map((icon) => icon.src);
+    // Alguns navegadores pedem este endereco sem olhar o <link rel="icon">.
+    expect((await request.get("/favicon.ico")).status()).toBe(200);
     for (const image of ["/og.png", "/og-palavrinha.png", ...icons]) {
       expect((await request.get(image)).headers()["content-type"]).toBe(
         "image/png"

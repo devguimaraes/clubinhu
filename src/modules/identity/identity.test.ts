@@ -757,6 +757,11 @@ describe("identity module", () => {
       expect(results).toHaveLength(1);
       expect(results[0]?.handle).toBe("carol_mkt");
 
+      const [carol] = results;
+      expect(
+        await searchDirectory(db, { excludeUserId: carol?.userId })
+      ).not.toContainEqual(expect.objectContaining({ handle: "carol_mkt" }));
+
       const wildcardResults = await searchDirectory(db, { query: "%" });
       expect(wildcardResults).toHaveLength(0);
     });

@@ -24,14 +24,14 @@ export function ReminderButton({
     startTransition(async () => {
       const result = await setLiveReminderAction({ liveId, remind: next });
       if (!result.ok) {
-        showToast(result.error ?? "Não deu para guardar.", "tired");
+        showToast(result.error ?? "Não deu para salvar o lembrete.", "tired");
         return;
       }
       setReminded(next);
       showToast(
         next
-          ? "Combinado. Vai um e-mail quando começar."
-          : "Tudo bem. Sem lembrete.",
+          ? "Combinado. Vai um e-mail quando a sala abrir."
+          : "Lembrete desligado.",
         next ? "happy" : "idle"
       );
     });
@@ -55,7 +55,7 @@ export function ReminderButton({
           aria-hidden="true"
         />
       )}
-      {reminded ? "Lembrete ligado" : "Me lembra"}
+      {reminded ? "Lembrete ligado" : "Receber lembrete por e-mail"}
     </Button>
   );
 }

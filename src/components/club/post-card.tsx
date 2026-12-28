@@ -129,6 +129,9 @@ export function PostCard({
   const authorLabel = post.author.displayName ?? "Membro";
   const postHref = `/posts/${post.id}`;
   const projectHref = getSafeHref(project?.url);
+  // O resumo do projeto e cortado em quatro linhas: sem as vazias entre
+  // paragrafos, o corte nunca cai em uma linha so com reticencias.
+  const preview = project ? post.body.replace(/\n\s*\n/g, "\n") : post.body;
   const safePreviewHref = getSafeHref(post.linkPreview?.url);
   const previewImage = post.linkPreview?.imageUrl ?? null;
   const errorMessage = actionError ?? like.errorMessage;
@@ -266,13 +269,22 @@ export function PostCard({
               {post.author.handle ? (
                 <Link
                   href={`/membros/${post.author.handle}`}
-                  className="truncate rounded-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+                  className={cn(
+                    "truncate rounded-sm leading-6 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring",
+                    // Em tela estreita quem encolhe e a area, nao o nome.
+                    !post.pinnedAt && "max-w-full shrink-0"
+                  )}
                 >
                   {authorLabel}
                 </Link>
               ) : (
                 <span className="truncate">{authorLabel}</span>
               )}
+              {post.author.niche ? (
+                <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">
+                  {PROFILE_NICHE_LABELS[post.author.niche]}
+                </span>
+              ) : null}
               {post.pinnedAt ? (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
                   <Pin className="size-3" aria-hidden="true" />
@@ -281,9 +293,6 @@ export function PostCard({
               ) : null}
             </p>
             <p className="text-sm text-muted-foreground">
-              {post.author.niche ? (
-                <>{PROFILE_NICHE_LABELS[post.author.niche]} · </>
-              ) : null}
               <RelativeTime iso={post.createdAt} />{" "}
               {project ? "na" : "em"}{" "}
               <Link
@@ -298,8 +307,7 @@ export function PostCard({
               </Link>
               {post.segment ? (
                 <>
-                  {" "}
-                  {project ? "e em" : "e"}{" "}
+                  , para{" "}
                   <Link
                     href={`${project ? "/vitrine" : "/feed"}?segmento=${post.segment}`}
                     className="rounded-sm font-semibold text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
@@ -308,12 +316,7 @@ export function PostCard({
                   </Link>
                 </>
               ) : null}
-              {post.editedAt ? (
-                <>
-                  {" "}
-                  <span className="whitespace-nowrap">· editado</span>
-                </>
-              ) : null}
+              {post.editedAt ? ", editado" : null}
             </p>
           </div>
 
@@ -452,7 +455,7 @@ export function PostCard({
                   project && "line-clamp-4"
                 )}
               >
-                <BodyText text={post.body} mentions={post.mentions} />
+                <BodyText text={preview} mentions={post.mentions} />
               </p>
             </div>
           ) : (
@@ -463,7 +466,7 @@ export function PostCard({
                 project && "line-clamp-4"
               )}
             >
-              {post.body}
+              {preview}
               <LinkPending />
             </Link>
           )
@@ -573,15 +576,16 @@ export function PostCard({
             <span className="tabular-nums">{post.commentCount}</span>
             <LinkPending />
           </Link>
-          <ShareButton
-            subject={shareSubject}
-            label={`Compartilhar post de ${authorLabel}`}
-            className={pillClasses}
-          >
-            <Share className="size-[1.125rem]" aria-hidden="true" />
-            {/* Em 320 px a palavra passaria da borda. */}
-            <span className="max-[22rem]:sr-only">Compartilhar</span>
-          </ShareButton>
+          {/* So aparece quando o texto pode mesmo sair do clube. */}
+          {isOwn || post.allowExternalShare ? (
+            <ShareButton
+              subject={shareSubject}
+              label={`Compartilhar post de ${authorLabel}`}
+              className={cn(pillClasses, "tip min-w-11 justify-center")}
+            >
+              <Share className="size-[1.125rem]" aria-hidden="true" />
+            </ShareButton>
+          ) : null}
           <button
             type="button"
             aria-pressed={saved}

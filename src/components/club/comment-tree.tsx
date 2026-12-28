@@ -275,7 +275,7 @@ function CommentNode({
             ) : null}
             <span className="text-muted-foreground">
               <RelativeTime iso={node.createdAt} />
-              {node.editedAt ? " · editado" : null}
+              {node.editedAt ? ", editado" : null}
             </span>
           </p>
 
@@ -545,10 +545,7 @@ export function CommentTree({
           <div className="flex flex-col items-center px-4 py-10 text-center">
             <Mascot name="pitaco" className="w-32" decorative />
             <p className="mt-4 font-heading text-xl font-extrabold">
-              Ninguém deu pitaco ainda.
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              O Pitaco está se segurando. Vai na frente.
+              Ninguém comentou ainda
             </p>
           </div>
         ) : (

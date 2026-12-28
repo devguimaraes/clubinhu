@@ -13,7 +13,6 @@ import {
   AlertCircle,
   ImagePlus,
   Loader2,
-  Sparkles,
   X,
 } from "lucide-react";
 import { createCommentAction } from "@/app/(club)/actions";
@@ -228,7 +227,7 @@ export function CommentComposer({
           aria-label={
             replyTo ? `Resposta para ${replyTo.authorLabel}` : "Comentário"
           }
-          placeholder="Dá o seu pitaco"
+          placeholder="Escreva um comentário"
           maxLength={COMMENT_MAX}
           readOnly={isSubmitting}
           rows={1}
@@ -260,14 +259,12 @@ export function CommentComposer({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          data-tip="GIF"
-          className="tip size-11 rounded-full"
+          className="h-11 rounded-full px-3"
           aria-label="Anexar GIF"
           aria-expanded={showGifPicker}
           onClick={() => setShowGifPicker((previous) => !previous)}
         >
-          <Sparkles className="size-5" aria-hidden="true" />
+          GIF
         </Button>
         <div className="relative shrink-0">
           <LimitRing

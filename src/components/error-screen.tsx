@@ -15,11 +15,11 @@ export function ErrorScreen({
     <EmptyState
       level={1}
       mood="tired"
-      title="Caiu aqui. Já estamos vendo."
+      title="Esta tela não abriu"
       text={
         draftsKept
-          ? "O que você estava escrevendo ficou guardado neste aparelho."
-          : undefined
+          ? "O que você estava escrevendo continua salvo neste aparelho."
+          : "O erro foi nosso. Tente de novo em instantes."
       }
     >
       <Button size="lg" onClick={retry}>

@@ -34,10 +34,15 @@ export interface AdminLive {
   startsAt: string;
   when: string;
   status: LiveStatus;
+  /** Passou do horario e a sala nunca abriu. */
+  isLate: boolean;
   youtubeId: string | null;
   guestPhotoMediaId: string | null;
   photoUrl: string | null;
 }
+
+/** Na pagina de lives a foto ocupa a largura toda. */
+const GUEST_PHOTO_SIDE = 1280;
 
 const STATUS_LABELS: Record<LiveStatus, string> = {
   scheduled: "Marcada",
@@ -78,7 +83,7 @@ function LiveForm({
     setPending("photo");
     try {
       // Mesmo limite e mesma guarda da foto de perfil.
-      const uploaded = await uploadImageToR2(file, "avatar");
+      const uploaded = await uploadImageToR2(file, "avatar", GUEST_PHOTO_SIDE);
       setPhoto({ mediaId: uploaded.mediaAssetId, url: uploaded.previewUrl });
     } catch (uploadError) {
       setError(
@@ -215,7 +220,7 @@ function LiveForm({
           onClick={() => fileRef.current?.click()}
         >
           <ImagePlus aria-hidden="true" />
-          {photo.mediaId ? "Trocar foto" : "Foto de quem fala (até 2 MB)"}
+          {photo.mediaId ? "Trocar foto" : "Foto de quem fala"}
         </Button>
         {photo.mediaId ? (
           <Button
@@ -334,12 +339,13 @@ export function LivesManager({ lives }: { lives: readonly AdminLive[] }) {
                     <Badge
                       variant={live.status === "live" ? "default" : "secondary"}
                     >
-                      {STATUS_LABELS[live.status]}
+                      {live.isLate ? "Atrasada" : STATUS_LABELS[live.status]}
                     </Badge>
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {live.when} · {live.guestName}
-                    {live.youtubeId ? "" : " · falta o link do vídeo"}
+                    {live.when}, com {live.guestName}.
+                    {live.isLate ? " Abra a sala ou mude a data." : null}
+                    {live.youtubeId ? null : " Falta o link do vídeo."}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

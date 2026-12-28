@@ -21,7 +21,7 @@ import type { CommunityActor } from "./topics";
 
 export const createCommentInputSchema = z
   .object({
-    postId: z.string().trim().min(1, "Publicação obrigatória."),
+    postId: z.string().trim().min(1, "Post inválido."),
     parentCommentId: z
       .union([z.string().trim().min(1), z.null()])
       .optional()
@@ -112,7 +112,7 @@ export async function createComment(
     .limit(1);
 
   if (!postRow || postRow.deletedAt !== null) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
 
   let rootCommentId: string | null = null;
@@ -134,7 +134,7 @@ export async function createComment(
       throw new CommunityError(
         "NOT_FOUND",
         404,
-        "Comentário pai não encontrado nesta publicação."
+        "Comentário pai não encontrado neste post."
       );
     }
 

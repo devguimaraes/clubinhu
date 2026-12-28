@@ -2,7 +2,10 @@ import openNextWorker from "./.open-next/worker.js";
 import { createDb } from "@/db";
 import { purgeExpiredRateLimits } from "@/lib/rate-limit";
 import type { MediaStorage } from "@/lib/seams/media-storage";
-import { purgeExpiredAccessLogs } from "@/modules/compliance";
+import {
+  purgeExpiredAccess,
+  purgeExpiredAccessLogs,
+} from "@/modules/compliance";
 import { cleanupPendingMedia } from "@/modules/media";
 
 function createCronBucketDeleteAdapter(bucket: R2Bucket): MediaStorage {
@@ -39,9 +42,10 @@ const worker: ExportedHandler<CloudflareEnv> = {
     const db = createDb(env.DB);
     const mediaStorage = createCronBucketDeleteAdapter(env.MEDIA_BUCKET);
 
-    const [accessLogsResult, mediaResult, rateLimitsResult] =
+    const [accessLogsResult, expiredAccessResult, mediaResult, rateLimitsResult] =
       await Promise.allSettled([
         purgeExpiredAccessLogs(db, now),
+        purgeExpiredAccess(db, now),
         cleanupPendingMedia(db, mediaStorage, { now }),
         purgeExpiredRateLimits(db, now),
       ]);
@@ -56,6 +60,13 @@ const worker: ExportedHandler<CloudflareEnv> = {
       logPayload.accessLogsDeletedCount = accessLogsResult.value.deletedCount;
     } else {
       logPayload.accessLogsError = summarizeError(accessLogsResult.reason);
+    }
+
+    if (expiredAccessResult.status === "fulfilled") {
+      logPayload.sessionsDeletedCount = expiredAccessResult.value.sessionsCount;
+      logPayload.linksDeletedCount = expiredAccessResult.value.linksCount;
+    } else {
+      logPayload.expiredAccessError = summarizeError(expiredAccessResult.reason);
     }
 
     if (mediaResult.status === "fulfilled") {
@@ -76,6 +87,7 @@ const worker: ExportedHandler<CloudflareEnv> = {
 
     const hasError =
       accessLogsResult.status === "rejected" ||
+      expiredAccessResult.status === "rejected" ||
       mediaResult.status === "rejected" ||
       rateLimitsResult.status === "rejected";
 

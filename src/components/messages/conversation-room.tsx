@@ -13,6 +13,7 @@ import {
   deleteMessageAction,
   setMemberBlockedAction,
 } from "@/app/(club)/mensagens/actions";
+import { BlockDialog } from "@/components/club/block-dialog";
 import { ConfirmDialog } from "@/components/club/confirm-dialog";
 import { MemberAvatar } from "@/components/club/member-avatar";
 import { useSetUnreadMessages } from "@/components/club/notices-provider";
@@ -435,12 +436,10 @@ export function ConversationRoom({
         }}
         returnFocusRef={deleteTriggerRef}
       />
-      <ConfirmDialog
+      <BlockDialog
+        name={name}
         open={confirmBlock}
         onOpenChange={setConfirmBlock}
-        title={`Bloquear ${name}?`}
-        description="Vocês param de trocar mensagens e, se forem dupla de metas, a dupla termina. Os posts continuam aparecendo para os dois lados."
-        confirmLabel="Bloquear"
         onConfirm={() => void handleBlock(true)}
         returnFocusRef={menuRef}
       />

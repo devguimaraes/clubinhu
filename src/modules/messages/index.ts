@@ -123,6 +123,15 @@ async function readBlocks(db: Database, userId: string, otherId: string) {
   };
 }
 
+/** So o bloqueio que partiu desta pessoa: o do outro lado ela nao fica sabendo. */
+export async function hasBlockedMember(
+  db: Database,
+  userId: string,
+  otherId: string
+): Promise<boolean> {
+  return (await readBlocks(db, userId, otherId)).byMe;
+}
+
 /** Vale nos dois sentidos, sem dizer de quem partiu. */
 export async function isBlockedBetween(
   db: Database,

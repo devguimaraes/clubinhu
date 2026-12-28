@@ -156,7 +156,7 @@ export function OwnGoal({
       ) : goal.outcome === "done" ? (
         <Button variant="secondary" className="h-11" onClick={handleShare}>
           <Megaphone aria-hidden="true" />
-          Contar no clube
+          Contar em um post
         </Button>
       ) : null}
 

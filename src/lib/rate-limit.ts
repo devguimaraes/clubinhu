@@ -54,7 +54,7 @@ export class RateLimitError extends Error {
   readonly retryAfterSeconds: number;
 
   constructor(retryAfterSeconds: number) {
-    super("Muita coisa em pouco tempo. Espera um pouco e tenta de novo.");
+    super("Muita coisa em pouco tempo. Espere um pouco e tente de novo.");
     this.name = "RateLimitError";
     this.retryAfterSeconds = retryAfterSeconds;
   }

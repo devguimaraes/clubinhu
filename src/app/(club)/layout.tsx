@@ -7,12 +7,13 @@ import {
 import { ComposeProvider } from "@/components/club/compose-provider";
 import { ClubRail } from "@/components/club/club-rail";
 import {
-  NoticeBell,
+  HeaderInbox,
   NoticesProvider,
 } from "@/components/club/notices-provider";
 import { SignOutButton } from "@/components/club/sign-out-button";
 import { ToastProvider } from "@/components/club/toast";
 import { SiteHeader } from "@/components/site-header";
+import { CONTENT_ID, SkipLink } from "@/components/skip-link";
 import { toLiveSummaries } from "@/lib/live-view";
 import { serializeProfilesForClient } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
@@ -20,6 +21,7 @@ import { requireUserOrRedirect } from "@/lib/server-guards";
 import { listActiveTopics } from "@/modules/community";
 import { getProfileByUserId, searchDirectory } from "@/modules/identity";
 import { getCurrentLive } from "@/modules/lives";
+import { getUnreadMessages } from "@/modules/messages";
 import { countNewNotices } from "@/modules/notices";
 import { getCurrentRound } from "@/modules/word-game";
 
@@ -48,13 +50,21 @@ export default async function ClubLayout({
     );
   }
 
-  const [topics, ownProfile, newest, currentLive, noticeCount, wordRound] =
-    await Promise.all([
+  const [
+    topics,
+    ownProfile,
+    newest,
+    currentLive,
+    noticeCount,
+    unreadMessages,
+    wordRound,
+  ] = await Promise.all([
     listActiveTopics(runtime.db),
     getProfileByUserId(runtime.db, session.user.id),
     searchDirectory(runtime.db, { sort: "newest", limit: 3 }),
     getCurrentLive(runtime.db),
     countNewNotices(runtime.db, session.user.id),
+    getUnreadMessages(runtime.db, session.user.id),
     getCurrentRound(runtime.db),
   ]);
   const [newestMembers, [ownMember], [live]] = await Promise.all([
@@ -75,10 +85,14 @@ export default async function ClubLayout({
 
   return (
     <ToastProvider>
-      <NoticesProvider initialCount={noticeCount}>
+      <NoticesProvider
+        initialCount={noticeCount}
+        initialMessages={unreadMessages}
+      >
         <ComposeProvider
           topics={topics.map(({ id, slug, name }) => ({ id, slug, name }))}
         >
+          <SkipLink />
           <div className="mx-auto flex min-h-dvh w-full max-w-7xl md:px-4">
             <ClubSidebar
               viewer={viewer}
@@ -89,11 +103,15 @@ export default async function ClubLayout({
               <div className="sticky top-0 z-40 md:hidden">
                 <SiteHeader
                   homeHref="/feed"
-                  actions={<NoticeBell />}
+                  actions={<HeaderInbox />}
                   showThemeToggle={false}
                 />
               </div>
-              <main className="flex w-full flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
+              <main
+                id={CONTENT_ID}
+                tabIndex={-1}
+                className="flex w-full flex-1 flex-col px-4 py-4 outline-none md:px-8 md:py-6"
+              >
                 {children}
               </main>
               <ClubTabBar viewer={viewer} />

@@ -2,16 +2,18 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
-import { BRAND_NAME, Eyes, EyesAvatar, Logo } from "@/components/brand";
+import { BRAND_NAME, EyesAvatar, Logo } from "@/components/brand";
 import { BodyText } from "@/components/club/body-text";
 import { Button } from "@/components/ui/button";
 import { PROFILE_NICHE_LABELS } from "@/db/constants";
 import {
+  getRuntimeAccessMode,
   getRuntimeContext,
   getRuntimeSiteOrigin,
   requireServerMember,
 } from "@/lib/runtime";
 import { shareQuote } from "@/lib/share-quote";
+import { cn } from "@/lib/utils";
 import { getPublicPost } from "@/modules/community";
 import { IdentityError } from "@/modules/identity";
 
@@ -70,10 +72,24 @@ async function isMember(): Promise<boolean> {
   }
 }
 
+const TITLE = "text-3xl leading-tight font-extrabold text-balance";
+
+const commentsLabel = (count: number) =>
+  count === 1 ? "1 comentário" : `${count} comentários`;
+
+const membersOnly = (count: number) =>
+  count === 0
+    ? "Membros do Grupinho respondem a este post."
+    : `Este post tem ${commentsLabel(count)}. Só membros leem.`;
+
 /** O link de um Post visto de fora: so o que o autor liberou. */
 export default async function PublicPostPage({ params }: Props) {
   const { id } = await params;
-  const [post, member] = await Promise.all([loadPost(id), isMember()]);
+  const [post, member, accessMode] = await Promise.all([
+    loadPost(id),
+    isMember(),
+    getRuntimeAccessMode(),
+  ]);
   if (!post) {
     notFound();
   }
@@ -133,35 +149,37 @@ export default async function PublicPostPage({ params }: Props) {
                 <BodyText text={shared.body} mentions={[]} />
               </p>
             </article>
-          ) : (
-            <h1 className="rounded-3xl bg-white p-6 text-3xl leading-tight font-extrabold text-balance">
-              {post.isProject
-                ? "Tem projeto novo na Vitrine."
-                : `Tem conversa boa ${place}.`}
-            </h1>
-          )}
+          ) : null}
 
-          <div className="flex flex-col items-center gap-3 py-8">
-            <Eyes mood="asleep" className="w-28 text-brand-blue" />
-            <p className="text-lg font-bold">
-              {commentCount === 0
-                ? "A conversa fica lá dentro."
-                : commentCount === 1
-                  ? "1 comentário fica lá dentro."
-                  : `${commentCount} comentários ficam lá dentro.`}
-            </p>
-          </div>
-
-          <div className="mt-auto space-y-3">
-            <h2 className="text-3xl leading-tight font-extrabold text-balance">
-              O resto da conversa é só para membros.
-            </h2>
-            <p>
+          <div className={cn("space-y-3", shared ? "mt-10" : "my-auto py-10")}>
+            {shared ? (
+              <h2 className={TITLE}>{membersOnly(commentCount)}</h2>
+            ) : (
+              <>
+                <h1 className={TITLE}>
+                  {post.isProject
+                    ? "Este projeto é só para membros."
+                    : "Este post é só para membros."}
+                </h1>
+                <p className="text-lg">
+                  Ele está {place}
+                  {commentCount > 0
+                    ? ` e tem ${commentsLabel(commentCount)}`
+                    : null}
+                  .
+                </p>
+              </>
+            )}
+            <p className="text-lg text-pretty">
               {BRAND_NAME} é uma comunidade fechada para quem trabalha com
               social media.
             </p>
-            <Button className="mt-1 h-13 w-full text-base" asChild>
-              <Link href="/#lista">Quero entrar</Link>
+            <Button className="h-13 w-full text-base" asChild>
+              {accessMode === "invite_only" ? (
+                <Link href="/#lista">Pedir convite</Link>
+              ) : (
+                <Link href="/cadastro">Criar conta</Link>
+              )}
             </Button>
           </div>
         </main>

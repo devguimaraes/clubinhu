@@ -11,6 +11,7 @@ export {
   topics,
 } from "./community";
 export { accessLogs, rateLimits } from "./compliance";
+export { goalCheckIns, goalPairs, goals } from "./goals";
 export {
   invitations,
   profiles,
@@ -18,5 +19,11 @@ export {
   waitlistEntries,
 } from "./identity";
 export { liveChatMessages, liveReminders, liveSessions } from "./lives";
+export {
+  conversations,
+  directMessages,
+  memberBlocks,
+  messageReports,
+} from "./messages";
 export { reports } from "./moderation";
 export { wordPlays, wordRounds } from "./word-game";

@@ -17,6 +17,8 @@ O Clubinhu opera como uma instância única (`Club`) acessível no beta fechado 
 - **Vitrine:** projetos dos membros com nome, link, imagens e um voto por `Member`, em ordem de novos ou de votados, e aba de projetos no `Profile`.
 - **Segmentos:** mercados atendidos no `Profile` e um por `Post`, com filtro na timeline, na Vitrine e no Explorar.
 - **Palavrinha:** jogo de palavras aberto a todos em `/palavrinha`, com card de resultado e sequência de rodadas para `Member`.
+- **Mensagem direta:** conversa particular em texto entre dois `Member`s, com contagem de não lidas, bloqueio e denúncia.
+- **Metas em dupla:** uma meta por mês para cada `Member`, com dupla por convite, registro por semana e encerramento.
 - **Discussões e descoberta:** árvore de `Comment`s multi-nível (estilo Reddit), curtidas em posts e comentários, diretório pesquisável de membros e busca full-text (FTS5 no D1).
 - **Moderação e administração:** fila de `Report`s com alerta por e-mail ao `Admin`, gestão de `Invitation`s, `Topic`s e `Member`s, além de `Suspension` com revogação imediata de sessão e ocultação automática de posts enquanto ativa.
 - **Privacidade e segurança (LGPD):** exportação de dados em JSON, exclusão definitiva de conta (com outbox para limpeza no R2 e anonimização de comentários com respostas), `AccessLog` append-only com expurgo em 180 dias, CSP com nonce dinâmico por request e rate limiting distribuído em D1.

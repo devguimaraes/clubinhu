@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import {
-  GalleryVerticalEnd,
+  Radio,
   type LucideIcon,
   Search,
   SpellCheck,
+  Target,
   X,
 } from "lucide-react";
 import { EmptyState } from "@/components/club/empty-state";
@@ -37,7 +38,7 @@ import {
   type SearchParams,
 } from "@/lib/search-params";
 import { hrefsBySegment } from "@/lib/segment-hrefs";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listActiveTopics, searchPostsFts } from "@/modules/community";
 import { searchDirectory } from "@/modules/identity";
@@ -119,7 +120,7 @@ export default async function ExplorePage({
     searchParams,
     getRuntimeContext(),
   ]);
-  const { user } = await requireMemberOrRedirect("/busca", runtime);
+  const { user } = await requireCardholderOrRedirect("/busca", runtime);
 
   const query = readParam(params.q).slice(0, 100);
   const niche = parseNiche(readParam(params.nicho));
@@ -138,6 +139,8 @@ export default async function ExplorePage({
       sort: query || onlyPeople ? "name" : "newest",
       limit: peopleLimit + 1,
       offset: (page - 1) * PEOPLE_PER_PAGE,
+      // Na busca por nome a propria pessoa continua valendo.
+      excludeUserId: query ? undefined : user.id,
     }),
     query && !onlyPeople
       ? searchPostsFts(runtime.db, { query, limit: 20, offset: 0 }, user.id)
@@ -209,16 +212,9 @@ export default async function ExplorePage({
         </form>
       </div>
 
-      {/* No desktop as duas ja estao no menu ao lado. */}
+      {/* No desktop ja estao no menu ao lado. */}
       {!query && !onlyPeople ? (
         <div className="space-y-2.5 md:hidden">
-          <Doorway
-            href="/vitrine"
-            icon={GalleryVerticalEnd}
-            title="Vitrine"
-            text="Vote nos projetos dos membros."
-            className="bg-brand-ink text-white"
-          />
           {wordRound ? (
             <Doorway
               href="/palavrinha"
@@ -228,6 +224,20 @@ export default async function ExplorePage({
               className="bg-brand-blue text-brand-ink"
             />
           ) : null}
+          <Doorway
+            href="/metas"
+            icon={Target}
+            title="Metas"
+            text="Escolha a sua do mês e faça dupla."
+            className="bg-brand-yellow text-brand-ink"
+          />
+          <Doorway
+            href="/lives"
+            icon={Radio}
+            title="Lives"
+            text="Veja a próxima e reveja as anteriores."
+            className="bg-brand-ink text-white"
+          />
         </div>
       ) : null}
 
@@ -259,7 +269,7 @@ export default async function ExplorePage({
         <section aria-labelledby="explore-people" className="space-y-3">
           <div className="flex min-h-11 items-center justify-between gap-4">
             <h2 id="explore-people" className="text-lg font-extrabold">
-              {query ? "Pessoas" : "Quem tá aqui"}
+              Membros
             </h2>
             {!query || onlyPeople ? (
               <SegmentMenu
@@ -301,7 +311,11 @@ export default async function ExplorePage({
               ))}
             </ul>
           ) : !isEmpty || !query ? (
-            <p className="text-muted-foreground">Ninguém com esse filtro ainda.</p>
+            <p className="text-muted-foreground">
+              {niche ?? segment
+                ? "Ninguém com esse filtro ainda."
+                : "Você chegou primeiro."}
+            </p>
           ) : null}
           {hasMorePeople ? (
             <Button variant="secondary" className="h-11" asChild>
@@ -314,7 +328,7 @@ export default async function ExplorePage({
                   pagina: onlyPeople ? page + 1 : undefined,
                 })}
               >
-                {onlyPeople ? "Ver mais pessoas" : "Ver todo mundo"}
+                {onlyPeople ? "Ver mais membros" : "Ver todos os membros"}
               </Link>
             </Button>
           ) : null}
@@ -344,8 +358,8 @@ export default async function ExplorePage({
         <EmptyState
           mascot="pauta"
           mood="searching"
-          title="Nada com esse nome."
-          text="Tenta uma palavra só ou olha os tópicos."
+          title={`Nada encontrado para "${query}"`}
+          text="Tente uma palavra só ou procure pelos tópicos."
         >
           <Button variant="secondary" size="lg" asChild>
             <Link href="/busca">Ver os tópicos</Link>

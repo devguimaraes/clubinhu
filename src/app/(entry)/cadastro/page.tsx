@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
 import { cookies } from "next/headers";
+import { EntryLink } from "@/components/auth/entry-link";
 import { EntryHeading, EntryScreen } from "@/components/auth/entry-screen";
+import { InviteCodeForm } from "@/components/auth/invite-code-form";
 import { SignupForm } from "@/components/auth/signup-form";
-import { Button } from "@/components/ui/button";
 import { INVITE_COOKIE_NAME } from "@/lib/auth";
 import {
   getRuntimeAccessMode,
   getRuntimeContext,
-  getRuntimeGoogleAuthEnabled,
+  getRuntimeSignInMethods,
 } from "@/lib/runtime";
 import { validatePublicInvitation } from "@/modules/identity";
 
@@ -19,9 +19,9 @@ export const metadata: Metadata = {
 };
 
 export default async function SignupPage() {
-  const [accessMode, googleEnabled, cookieStore] = await Promise.all([
+  const [accessMode, methods, cookieStore] = await Promise.all([
     getRuntimeAccessMode(),
-    getRuntimeGoogleAuthEnabled(),
+    getRuntimeSignInMethods(),
     cookies(),
   ]);
 
@@ -44,7 +44,7 @@ export default async function SignupPage() {
   if (accessMode === "open" || hasValidInviteCookie) {
     return (
       <SignupForm
-        googleEnabled={googleEnabled}
+        methods={methods}
         invitationCode={hasValidInviteCookie ? inviteCookieCode : undefined}
       />
     );
@@ -52,17 +52,14 @@ export default async function SignupPage() {
 
   return (
     <EntryScreen>
-      <EntryHeading
-        title="Beta fechado por convite"
-        text="Recebeu um link? É só abrir ele direto. Ainda não recebeu? Tem uma lista de espera."
-        back={{ href: "/" }}
-      />
-      <Button size="lg" asChild>
-        <Link href="/#lista">Entrar na lista de espera</Link>
-      </Button>
-      <Button variant="outline" size="lg" asChild>
-        <Link href="/entrar">Já tenho conta</Link>
-      </Button>
+      <EntryHeading title="Entre com o seu convite" back={{ href: "/" }} />
+      <InviteCodeForm />
+      <EntryLink question="Ainda não tem convite?" href="/#lista">
+        Pedir convite
+      </EntryLink>
+      <EntryLink question="Já tem conta?" href="/entrar">
+        Entrar
+      </EntryLink>
     </EntryScreen>
   );
 }

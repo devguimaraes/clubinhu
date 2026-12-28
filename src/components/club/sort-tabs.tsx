@@ -10,7 +10,7 @@ export function SortTabs({
   tabs: readonly { href: string; label: string; active: boolean }[];
 }) {
   return (
-    <nav aria-label={label} className="glide flex gap-4 text-sm">
+    <nav aria-label={label} className="glide flex gap-4 text-sm whitespace-nowrap max-[22rem]:gap-3 max-[22rem]:text-[0.8125rem]">
       {tabs.map((tab) => (
         <Link
           key={tab.label}

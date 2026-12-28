@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { LivesManager } from "@/components/admin/lives-manager";
 import { formatLiveWhen } from "@/lib/live-view";
 import { resolveAvatarUrls } from "@/lib/presentation";
@@ -24,15 +25,14 @@ export default async function AdminLivesPage() {
     lives.map((live) => live.guestPhotoMediaId)
   );
 
+  const now = new Date();
+
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Lives</h1>
-        <p className="text-sm text-muted-foreground">
-          A transmissão acontece no YouTube, como vídeo não listado. Aqui você
-          marca, abre e encerra a sala.
-        </p>
-      </div>
+      <AdminHeading title="Lives">
+        A transmissão acontece no YouTube, como vídeo não listado. Aqui você
+        marca, abre e encerra a sala.
+      </AdminHeading>
       <LivesManager
         lives={lives.map((live) => ({
           id: live.id,
@@ -42,6 +42,7 @@ export default async function AdminLivesPage() {
           startsAt: live.startsAt.toISOString(),
           when: formatLiveWhen(live.startsAt),
           status: live.status,
+          isLate: live.status === "scheduled" && live.startsAt < now,
           youtubeId: live.youtubeId,
           guestPhotoMediaId: live.guestPhotoMediaId,
           photoUrl: live.guestPhotoMediaId

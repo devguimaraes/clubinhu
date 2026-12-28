@@ -8,8 +8,13 @@ import { ReminderButton } from "@/components/lives/reminder-button";
 import { Button } from "@/components/ui/button";
 import { formatLiveDate, toLiveSummaries } from "@/lib/live-view";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
-import { getCurrentLive, hasLiveReminder, listReplays } from "@/modules/lives";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
+import {
+  getCurrentLive,
+  getMissedLive,
+  hasLiveReminder,
+  listReplays,
+} from "@/modules/lives";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +24,15 @@ export const metadata: Metadata = {
 
 export default async function LivesPage() {
   const runtime = await getRuntimeContext();
-  const { user } = await requireMemberOrRedirect("/lives", runtime);
+  const { user } = await requireCardholderOrRedirect("/lives", runtime);
   const [current, replays] = await Promise.all([
     getCurrentLive(runtime.db),
     listReplays(runtime.db),
   ]);
-  const [[live], reminded] = await Promise.all([
+  const [[live], reminded, missed] = await Promise.all([
     toLiveSummaries(runtime, current ? [current] : []),
     current ? hasLiveReminder(runtime.db, user.id, current.id) : false,
+    current ? null : getMissedLive(runtime.db),
   ]);
 
   return (
@@ -64,7 +70,11 @@ export default async function LivesPage() {
               />
             ) : null}
             <p className="font-semibold">
-              {live.status === "live" ? "Ao vivo agora" : live.when}
+              {live.status === "live"
+                ? "Ao vivo agora"
+                : live.isLate
+                  ? `Marcada para ${live.when}. Ainda não começou.`
+                  : live.when.replace(/^./, (letter) => letter.toUpperCase())}
             </p>
             <h2 className="mt-1.5 text-[2.125rem] leading-none font-extrabold text-balance break-words sm:text-5xl">
               {live.title}
@@ -73,7 +83,7 @@ export default async function LivesPage() {
               {live.guestName}
               {live.guestRole ? `, ${live.guestRole}` : null}
             </p>
-            <div className="mt-5">
+            <div className="mt-5 empty:hidden">
               {live.status === "live" ? (
                 <Button
                   size="lg"
@@ -82,8 +92,10 @@ export default async function LivesPage() {
                 >
                   <Link href={`/lives/${live.id}`}>Entrar na sala</Link>
                 </Button>
-              ) : (
+              ) : runtime.canEmailMembers ? (
                 <ReminderButton liveId={live.id} initialReminded={reminded} />
+              ) : (
+                <p>Quando a sala abrir, ela aparece aqui e nos avisos.</p>
               )}
             </div>
           </div>
@@ -93,8 +105,12 @@ export default async function LivesPage() {
           mascot="pauta"
           mood="asleep"
           item="microphone"
-          title="Sem live marcada."
-          text="Quando tiver, aparece aqui e nos avisos."
+          title={missed ? missed.title : "Nenhuma live marcada"}
+          text={
+            missed
+              ? "Esta live não aconteceu no horário. A nova data aparece aqui."
+              : "Quando tiver uma, ela aparece aqui e nos avisos."
+          }
         />
       )}
 
@@ -118,7 +134,7 @@ export default async function LivesPage() {
                       {replay.title}
                     </span>
                     <span className="block truncate text-sm text-muted-foreground">
-                      {replay.guestName} · {formatLiveDate(replay.startsAt)}
+                      {replay.guestName}, {formatLiveDate(replay.startsAt)}
                     </span>
                   </span>
                 </Link>

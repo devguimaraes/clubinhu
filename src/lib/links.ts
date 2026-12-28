@@ -54,3 +54,19 @@ export function splitLinks(text: string): LinkSegment[] {
 export function hasLink(text: string): boolean {
   return findUrls(text).length > 0;
 }
+
+export function isSafeHttpUrl(raw: string | null | undefined): raw is string {
+  if (!raw) {
+    return false;
+  }
+  try {
+    const parsed = new URL(raw);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.username === "" &&
+      parsed.password === ""
+    );
+  } catch {
+    return false;
+  }
+}

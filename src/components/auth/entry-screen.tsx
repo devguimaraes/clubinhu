@@ -76,7 +76,8 @@ export function EntryScreen({
         aria-hidden="true"
         className={cn(
           "relative isolate flex shrink-0 justify-center overflow-hidden bg-brand-tomato px-6 pb-7 lg:sticky lg:top-0 lg:h-dvh lg:flex-1 lg:items-center lg:pt-32 lg:pb-8",
-          full ? "pt-34" : "pt-24"
+          "max-lg:short:pb-5",
+          full ? "pt-34 max-lg:short:pt-22" : "pt-24 max-lg:short:pt-17"
         )}
       >
         <span
@@ -89,7 +90,9 @@ export function EntryScreen({
         <div
           className={cn(
             "card-fall w-full lg:max-w-[min(62%,24rem,40dvh)]",
-            full ? "max-w-52" : "max-w-34"
+            full
+              ? "max-w-52 max-lg:short:max-w-30"
+              : "max-w-34 max-lg:short:max-w-24"
           )}
         >
           <div className="relative -rotate-2">

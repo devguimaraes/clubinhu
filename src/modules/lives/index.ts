@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import type { UserRole } from "@/db/constants";
@@ -284,6 +284,25 @@ export async function getCurrentLive(
       .limit(1),
   ]);
   return onAir[0] ?? next ?? null;
+}
+
+/** A ultima que passou do horario sem ninguem abrir a sala. */
+export async function getMissedLive(
+  db: Database,
+  now: Date = new Date()
+): Promise<LiveView | null> {
+  const [missed] = await db
+    .select()
+    .from(liveSessions)
+    .where(
+      and(
+        eq(liveSessions.status, "scheduled"),
+        lte(liveSessions.startsAt, new Date(now.getTime() - LATE_START_MS))
+      )
+    )
+    .orderBy(desc(liveSessions.startsAt))
+    .limit(1);
+  return missed ?? null;
 }
 
 export async function listReplays(db: Database): Promise<LiveView[]> {

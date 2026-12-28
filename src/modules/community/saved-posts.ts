@@ -25,7 +25,7 @@ export async function setPostSaved(
     .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
     .limit(1);
   if (!post) {
-    throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+    throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
   }
   await db
     .insert(savedPosts)

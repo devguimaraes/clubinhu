@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
+import { isLoginNotice } from "@/lib/login-notice";
 import {
   getOptionalServerSession,
   getRuntimeAccessMode,
-  getRuntimeGoogleAuthEnabled,
+  getRuntimeSignInMethods,
 } from "@/lib/runtime";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +50,10 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [params, accessMode, googleEnabled] = await Promise.all([
+  const [params, accessMode, methods] = await Promise.all([
     searchParams,
     getRuntimeAccessMode(),
-    getRuntimeGoogleAuthEnabled(),
+    getRuntimeSignInMethods(),
   ]);
   const nextPath = sanitizeNextPath(params.next);
 
@@ -70,8 +71,9 @@ export default async function LoginPage({
   return (
     <LoginForm
       nextPath={nextPath}
-      googleEnabled={googleEnabled}
+      methods={methods}
       isInviteOnly={accessMode === "invite_only"}
+      notice={isLoginNotice(params.aviso) ? params.aviso : undefined}
     />
   );
 }

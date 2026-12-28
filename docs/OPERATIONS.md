@@ -11,7 +11,7 @@ Guia operacional do ambiente de produção do **Clubinhu** na Cloudflare, cobrin
 | Worker | `clubinhu` (`https://clubinhu.devgmrs.workers.dev`) | Aplicação Next.js (OpenNext) + handler `scheduled` |
 | D1 Database | `clubinhu-db` (`8b04a8c6-55f5-4e2c-9110-5433c5b1c5d2`) | Banco SQLite principal + tabela virtual FTS5 `posts_fts` |
 | R2 Bucket | `clubinhu-media` (privado, `r2.dev` desativado) | Avatares, imagens e GIFs enviados pelos membros |
-| Cron Trigger | `0 3 * * *` (diário às 03:00 UTC) | Expurgo de `access_logs` (> 180 dias), limpeza de `media_assets` órfãos/pendentes no R2 e expurgo de `rate_limits` vencidos |
+| Cron Trigger | `0 3 * * *` (diário às 03:00 UTC) | Expurgo de `access_logs` (> 6 meses) e de sessões e links vencidos, limpeza de `media_assets` órfãos/pendentes no R2 e expurgo de `rate_limits` vencidos |
 
 Configuração declarativa centralizada em [wrangler.jsonc](../wrangler.jsonc), incluindo `preview_urls: false`, `keep_names: false` e observabilidade habilitada (logs 100%, traces 1%).
 
@@ -22,6 +22,7 @@ Configuração declarativa centralizada em [wrangler.jsonc](../wrangler.jsonc), 
 Variáveis públicas ficam em `wrangler.jsonc` (`vars`):
 - `ACCESS_MODE`: `"invite_only"` (beta fechado) ou `"open"` (cadastro aberto futuro)
 - `BETTER_AUTH_URL`: URL canônica da aplicação (atualmente `https://clubinhu.devgmrs.workers.dev`)
+- `CONTACT_EMAIL` (opcional): e-mail público do Grupinho. Com ele, o link "Falar com a gente" aparece no rodapé, nos convites vencidos e na tela de conta suspensa. Qualquer visitante vê esse endereço, então não use um e-mail pessoal
 
 Secrets cadastrados via `pnpm exec wrangler secret put <NOME>` (nunca versionados no Git):
 
@@ -29,7 +30,7 @@ Secrets cadastrados via `pnpm exec wrangler secret put <NOME>` (nunca versionado
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | Better Auth | Sim | Mínimo 32 bytes CSPRNG (`openssl rand -base64 32`) |
 | `RESEND_API_KEY` | Resend | Sim (prod) | Chave com permissão *Sending access* |
-| `EMAIL_FROM` | Resend | Sim (prod) | Ex.: `Clubinhu <onboarding@resend.dev>` ou domínio verificado |
+| `EMAIL_FROM` | Resend | Sim (prod) | Ex.: `O Grupinho <oi@seudominio.com.br>`, de um domínio verificado no Resend. Veja abaixo o limite do remetente de teste |
 | `ADMIN_ALERT_EMAIL` | Resend | Sim (prod) | Destinatário dos alertas de novas denúncias |
 | `R2_ACCOUNT_ID` | Cloudflare R2 | Sim (uploads) | ID da conta Cloudflare |
 | `R2_BUCKET_NAME` | Cloudflare R2 | Sim (uploads) | `clubinhu-media` |
@@ -38,6 +39,16 @@ Secrets cadastrados via `pnpm exec wrangler secret put <NOME>` (nunca versionado
 | `GOOGLE_CLIENT_ID` | Google OAuth | Opcional | Ativa botão "Continuar com Google" automaticamente |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth | Opcional | Deve ser fornecido junto com `GOOGLE_CLIENT_ID` |
 | `GIPHY_API_KEY` | GIPHY | Opcional | Usado apenas no proxy server-side `/api/gifs/search` |
+
+### Remetente de teste do Resend
+Com `EMAIL_FROM` em `@resend.dev`, o Resend só entrega no endereço do dono da conta. Para as outras pessoas, nada chega: confirmação de cadastro, senha nova, convite da lista de espera e lembrete de live.
+
+Enquanto for assim:
+- Com o login do Google configurado, o cadastro por e-mail e "Esqueci a senha" ficam escondidos e a entrada é só pelo Google.
+- Em `/lives`, no lugar do botão de lembrete aparece "Quando a sala abrir, ela aparece aqui e nos avisos.".
+- Em `/admin/lista`, convide a pessoa e use **Copiar link** para mandar o convite você mesmo.
+
+Quando houver um domínio próprio, verifique-o no Resend e troque `EMAIL_FROM`. O cadastro por e-mail e o lembrete de live voltam sozinhos, sem mudar código.
 
 ### Callback do Google OAuth
 No Google Cloud Console (**Clients** -> **Web application**):
@@ -139,7 +150,7 @@ Secrets necessários no repositório GitHub (**Settings -> Secrets and variables
 - **Rate limiting distribuído:** tabela `rate_limits` no D1 com upsert atômico e limpa diariamente pelo Cron Trigger. Login, cadastro e reenvio de confirmação contam por IP (só o hash fica guardado); os valores estão em `rateLimit`, em [src/lib/auth.ts](../src/lib/auth.ts). Upload, post, edição, comentário, denúncia e convite estão em `USAGE_LIMITS`, em [src/lib/rate-limit.ts](../src/lib/rate-limit.ts).
 - **Tokens do Google:** cifrados no D1 (`encryptOAuthTokens`). Quem entrou antes disso passa a ter o token cifrado no próximo login.
 - **Autorização direta no D1:** guards `requireUser`, `requireMember` e `requireAdmin` consultam papel e `Suspension` direto no D1 (imunes ao `cookieCache`).
-- **Auditoria e LGPD:** `access_logs` append-only mantidos por 180 dias antes do expurgo automático; exclusão de conta remove conteúdo e agenda exclusão dos objetos no R2 via outbox.
+- **Auditoria e LGPD:** `access_logs` append-only mantidos por 6 meses (184 dias) antes do expurgo automático; exclusão de conta remove conteúdo e agenda exclusão dos objetos no R2 via outbox.
 
 ## 8. Lives
 

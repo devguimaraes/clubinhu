@@ -10,7 +10,7 @@ import {
   serializePostsForClient,
 } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { getPostById, listCommentTree } from "@/modules/community";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function PostDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const [{ id }, runtime] = await Promise.all([params, getRuntimeContext()]);
-  const session = await requireMemberOrRedirect(
+  const session = await requireCardholderOrRedirect(
     `/posts/${encodeURIComponent(id)}`,
     runtime
   );

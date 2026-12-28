@@ -54,7 +54,7 @@ export class RateLimitError extends Error {
   readonly retryAfterSeconds: number;
 
   constructor(retryAfterSeconds: number) {
-    super("Muita coisa em pouco tempo. Espera um pouco e tenta de novo.");
+    super("Muita coisa em pouco tempo. Espere um pouco e tente de novo.");
     this.name = "RateLimitError";
     this.retryAfterSeconds = retryAfterSeconds;
   }
@@ -72,6 +72,11 @@ export const USAGE_LIMITS = {
   report: { maxRequests: 10, windowMs: 60 * MINUTE_MS },
   invite: { maxRequests: 30, windowMs: 10 * MINUTE_MS },
   guess: { maxRequests: 60, windowMs: 10 * MINUTE_MS },
+  message: { maxRequests: 60, windowMs: 5 * MINUTE_MS },
+  // Escrever para muita gente que nunca respondeu e o jeito do spam.
+  conversation: { maxRequests: 20, windowMs: 24 * 60 * MINUTE_MS },
+  goal: { maxRequests: 30, windowMs: 60 * MINUTE_MS },
+  pairInvite: { maxRequests: 10, windowMs: 24 * 60 * MINUTE_MS },
 } as const;
 
 /** `subject` e o id do Member ou o hash do IP. */

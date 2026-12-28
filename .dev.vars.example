@@ -14,6 +14,8 @@ GOOGLE_CLIENT_SECRET=
 RESEND_API_KEY=
 EMAIL_FROM=Clubinhu <no-reply@example.com>
 ADMIN_ALERT_EMAIL=admin@example.com
+# Opcional e publico: faz aparecer "Falar com a gente" no site
+CONTACT_EMAIL=
 
 GIPHY_API_KEY=
 

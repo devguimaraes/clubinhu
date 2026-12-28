@@ -4,8 +4,8 @@ import type { Database } from "@/db";
 import { accessLogs } from "@/db/schema";
 import { sha256Hex } from "@/lib/crypto";
 
-// 6 meses (180 dias) conforme retencao do Marco Civil da Internet / LGPD.
-export const ACCESS_LOG_RETENTION_DAYS = 180;
+// Marco Civil da Internet: pelo menos 6 meses. O semestre mais longo tem 184 dias.
+export const ACCESS_LOG_RETENTION_DAYS = 184;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const SENSITIVE_KEY_PATTERN =

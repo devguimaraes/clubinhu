@@ -54,11 +54,6 @@ function ProjectCover({ post }: { post: ClientPostView }) {
           <span className="line-clamp-5 wrap-anywhere">{post.body}</span>
         </p>
       )}
-      {post.project?.inProgress ? (
-        <span className="absolute top-3 left-3 rounded-full bg-background px-2.5 py-1 text-xs font-bold text-foreground">
-          Em andamento
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -90,15 +85,22 @@ function ProjectCard({
     >
       <ProjectCover post={post} />
       {/* O link do nome cobre o card todo; so o voto fica por cima. */}
-      <h2 className="line-clamp-2 text-lg leading-tight font-extrabold wrap-anywhere">
-        <Link
-          href={`/posts/${post.id}`}
-          className="outline-none after:absolute after:-inset-2 after:rounded-3xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
-        >
-          {title}
-          <LinkPending />
-        </Link>
-      </h2>
+      <div className="flex items-start justify-between gap-2.5">
+        <h2 className="line-clamp-2 min-w-0 text-lg leading-tight font-extrabold wrap-anywhere">
+          <Link
+            href={`/posts/${post.id}`}
+            className="outline-none after:absolute after:-inset-2 after:rounded-3xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
+          >
+            {title}
+            <LinkPending />
+          </Link>
+        </h2>
+        {post.project?.inProgress ? (
+          <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground">
+            Em andamento
+          </span>
+        ) : null}
+      </div>
       <div className="mt-auto flex items-center gap-2">
         {showAuthor ? (
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">

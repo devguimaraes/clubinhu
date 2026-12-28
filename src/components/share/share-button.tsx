@@ -14,12 +14,14 @@ export function ShareButton({
   subject,
   label,
   className,
+  onClosed,
   children,
 }: {
   subject: ShareSubject;
   /** Nome acessivel, quando o texto do botao nao basta. */
   label?: string;
   className?: string;
+  onClosed?: () => void;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLButtonElement | null>(null);
@@ -40,7 +42,10 @@ export function ShareButton({
       {open ? (
         <ShareSheet
           subject={subject}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            onClosed?.();
+          }}
           returnFocusRef={ref}
         />
       ) : null}

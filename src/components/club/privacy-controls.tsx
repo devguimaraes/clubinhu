@@ -1,22 +1,14 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { AlertCircle, Download, Loader2, Trash2 } from "lucide-react";
+import { AlertCircle, Download } from "lucide-react";
 import { deleteAccountLgpdAction } from "@/app/(club)/actions";
-import { clearDrafts } from "@/lib/draft";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-const CONFIRMATION_PHRASE = "EXCLUIR MINHA CONTA";
+import { DELETE_ACCOUNT_WORD } from "@/db/constants";
+import { clearDrafts } from "@/lib/draft";
 
 export function PrivacyControls() {
   const [confirmation, setConfirmation] = useState("");
@@ -33,7 +25,7 @@ export function PrivacyControls() {
       const result = await deleteAccountLgpdAction({ confirmation });
       if (result && !result.ok) {
         setErrorMessage(
-          result.error ?? "Não foi possível excluir sua conta agora."
+          result.error ?? "Não deu para excluir a conta agora. Tente de novo."
         );
       }
     } catch {
@@ -44,81 +36,67 @@ export function PrivacyControls() {
   }
 
   return (
-    <div className="space-y-6">
-      <Card className="shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">Exportar seus dados</CardTitle>
-          <CardDescription>
-            Baixe uma cópia em formato JSON com seu perfil, publicações,
-            comentários, curtidas e metadados de mídia vinculados à sua conta
-            (sem chaves internas ou URLs assinadas).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" asChild>
-            <a href="/api/account/export" download="grupinho-dados.json">
-              <Download aria-hidden="true" />
-              Baixar dados em JSON
-            </a>
+    <div className="space-y-10">
+      <section aria-labelledby="export-data" className="space-y-3">
+        <h2 id="export-data" className="text-lg font-extrabold">
+          Baixar seus dados
+        </h2>
+        <p className="text-muted-foreground">
+          Um arquivo com o seu perfil, posts, comentários, mensagens e metas.
+        </p>
+        <Button variant="secondary" size="lg" asChild>
+          <a href="/api/account/export" download="grupinho-dados.json">
+            <Download aria-hidden="true" />
+            Baixar arquivo
+          </a>
+        </Button>
+      </section>
+
+      <section aria-labelledby="delete-account" className="space-y-3">
+        <h2 id="delete-account" className="text-lg font-extrabold">
+          Excluir a conta
+        </h2>
+        <p className="text-muted-foreground">
+          Seu perfil, posts, comentários, mensagens e metas são apagados, e não
+          dá para desfazer. As conversas somem também para a outra pessoa. Por
+          lei, guardamos o registro de acesso por 6 meses.
+        </p>
+        <form onSubmit={handleDelete} className="space-y-4 pt-1">
+          {errorMessage ? (
+            <Alert variant="destructive">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="space-y-2">
+            <Label htmlFor="delete-confirmation">
+              Digite {DELETE_ACCOUNT_WORD} para confirmar
+            </Label>
+            <Input
+              id="delete-confirmation"
+              className="max-w-sm"
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="destructive"
+            size="lg"
+            loading={isDeleting}
+            disabled={
+              isDeleting ||
+              confirmation.trim().toUpperCase() !== DELETE_ACCOUNT_WORD
+            }
+          >
+            Excluir minha conta
           </Button>
-        </CardContent>
-      </Card>
-
-      <Card className="border-destructive/40 shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base text-destructive">
-            Excluir conta definitivamente (LGPD)
-          </CardTitle>
-          <CardDescription>
-            Esta ação é permanente e remove seu perfil, publicações, sessões e
-            arquivos de mídia vinculados no armazenamento. Comentários com
-            respostas de outros membros são anonimizados para preservar o
-            contexto da conversa. Registros de acesso obrigatórios permanecem
-            isolados pelo prazo legal de 6 meses antes do expurgo automático.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleDelete} className="space-y-4">
-            {errorMessage ? (
-              <Alert variant="destructive">
-                <AlertCircle aria-hidden="true" />
-                <AlertTitle>Não foi possível concluir</AlertTitle>
-                <AlertDescription>{errorMessage}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            <div className="space-y-2">
-              <Label htmlFor="delete-confirmation">
-                Digite <span className="font-mono">{CONFIRMATION_PHRASE}</span>{" "}
-                para confirmar
-              </Label>
-              <Input
-                id="delete-confirmation"
-                value={confirmation}
-                onChange={(event) => setConfirmation(event.target.value)}
-                placeholder={CONFIRMATION_PHRASE}
-                autoComplete="off"
-                required
-              />
-            </div>
-
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={
-                isDeleting || confirmation.trim() !== CONFIRMATION_PHRASE
-              }
-            >
-              {isDeleting ? (
-                <Loader2 className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Trash2 aria-hidden="true" />
-              )}
-              Excluir minha conta para sempre
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+        </form>
+      </section>
     </div>
   );
 }

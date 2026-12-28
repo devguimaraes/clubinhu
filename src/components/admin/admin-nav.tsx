@@ -14,7 +14,6 @@ const ADMIN_ITEMS = [
   { href: "/admin/lives", label: "Lives" },
   { href: "/admin/palavrinha", label: "Palavrinha" },
   { href: "/admin/topicos", label: "Tópicos" },
-  { href: "/admin/design-system", label: "Design system" },
 ] as const;
 
 export function AdminNav() {

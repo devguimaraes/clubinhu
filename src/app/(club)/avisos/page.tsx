@@ -7,10 +7,12 @@ import { MemberAvatar } from "@/components/club/member-avatar";
 import { MarkNoticesSeen } from "@/components/club/notices-provider";
 import { PageTitle } from "@/components/club/page-title";
 import { RelativeTime } from "@/components/club/relative-time";
-import { formatLiveWhen } from "@/lib/live-view";
+import { GOAL_OUTCOME_LABELS } from "@/db/constants";
+import { monthName } from "@/lib/goal-month";
+import { formatLiveWhenInline } from "@/lib/live-view";
 import { resolveAvatarUrls } from "@/lib/presentation";
 import { getRuntimeContext } from "@/lib/runtime";
-import { requireMemberOrRedirect } from "@/lib/server-guards";
+import { requireCardholderOrRedirect } from "@/lib/server-guards";
 import { cn } from "@/lib/utils";
 import { listNotices, type Notice } from "@/modules/notices";
 
@@ -51,8 +53,29 @@ function noticeHref(notice: Notice): string {
         : `/posts/${notice.postId}`;
     case "live":
       return notice.status === "live" ? `/lives/${notice.liveId}` : "/lives";
+    case "goal":
+    case "goalReminder":
+      return `/metas?mes=${notice.month}`;
     case "welcome":
       return "/onboarding";
+  }
+}
+
+function goalText(notice: Extract<Notice, { kind: "goal" }>): string {
+  const month = monthName(notice.month, new Date());
+  switch (notice.event) {
+    case "invited":
+      return `convidou você para a dupla de ${month}.`;
+    case "accepted":
+      return `aceitou o convite. Vocês são dupla em ${month}.`;
+    case "declined":
+      return `não vai poder ser a sua dupla em ${month}.`;
+    case "left":
+      return `saiu da dupla de ${month}. A sua meta continua.`;
+    case "checkedIn":
+      return `registrou a semana: ${excerpt(notice.excerpt, "")}`;
+    case "closed":
+      return `terminou a meta de ${month}: ${GOAL_OUTCOME_LABELS[notice.outcome].toLowerCase()}.`;
   }
 }
 
@@ -101,9 +124,26 @@ function noticeText(notice: Notice): ReactNode {
           <strong>
             {notice.status === "live"
               ? "Ao vivo agora."
-              : `Live ${formatLiveWhen(notice.startsAt).replace(/^(Hoje|Amanhã)/, (word) => word.toLowerCase())}.`}
+              : `Live ${formatLiveWhenInline(notice.startsAt)}.`}
           </strong>{" "}
           {notice.title}
+        </>
+      );
+    case "goal":
+      return (
+        <>
+          <strong>{notice.actor.name}</strong> {goalText(notice)}
+        </>
+      );
+    case "goalReminder":
+      return (
+        <>
+          <strong>
+            {notice.isClosing
+              ? `Como terminou a sua meta de ${monthName(notice.month, new Date())}?`
+              : "Falta registrar a semana da sua meta."}
+          </strong>{" "}
+          {excerpt(notice.excerpt, "")}
         </>
       );
     case "welcome":
@@ -132,10 +172,20 @@ function NoticeFace({
       </span>
     );
   }
-  if (notice.kind === "welcome") {
+  if (notice.kind === "welcome" || notice.kind === "goalReminder") {
     return (
-      <span className="block size-11 overflow-hidden rounded-full bg-brand-tomato">
-        <Mascot crop="face" decorative className="w-full" />
+      <span
+        className={cn(
+          "block size-11 overflow-hidden rounded-full",
+          notice.kind === "welcome" ? "bg-brand-tomato" : "bg-brand-yellow"
+        )}
+      >
+        <Mascot
+          name={notice.kind === "welcome" ? "pauta" : "prazo"}
+          crop="face"
+          decorative
+          className="w-full"
+        />
       </span>
     );
   }
@@ -157,13 +207,15 @@ function NoticeFace({
 
 export default async function NoticesPage() {
   const runtime = await getRuntimeContext();
-  const { user } = await requireMemberOrRedirect("/avisos", runtime);
+  const { user } = await requireCardholderOrRedirect("/avisos", runtime);
   const loadedAt = new Date().getTime();
   const notices = await listNotices(runtime.db, user.id);
   const avatars = await resolveAvatarUrls(
     runtime,
     notices.flatMap((notice) =>
-      notice.kind === "reply" || notice.kind === "mention"
+      notice.kind === "reply" ||
+      notice.kind === "mention" ||
+      notice.kind === "goal"
         ? [notice.actor.avatarMediaId]
         : notice.kind === "like"
           ? [notice.actors[0]?.avatarMediaId]
@@ -226,8 +278,8 @@ export default async function NoticesPage() {
       {notices.length === 0 ? (
         <EmptyState
           mascot="pauta"
-          title="Nada por aqui."
-          text="Quando alguém responder ou mencionar você, o Pauta avisa."
+          title="Nenhum aviso ainda"
+          text="Quando alguém responder ou mencionar você, aparece aqui."
         />
       ) : null}
     </div>

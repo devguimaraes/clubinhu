@@ -2,166 +2,219 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertCircle, Check, Loader2, Trash2 } from "lucide-react";
 import { resolveReportAction } from "@/app/(admin)/actions";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/club/confirm-dialog";
+import { useToast } from "@/components/club/toast";
+import Link from "@/components/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import type { ReportReasonCategory, ReportTargetType } from "@/db/constants";
+import type { ReportableType, ReportReasonCategory } from "@/db/constants";
 
 export interface SerializedReportItem {
   id: string;
-  targetType: ReportTargetType;
-  targetId: string;
+  targetType: ReportableType;
   reasonCategory: ReportReasonCategory;
   details: string | null;
   targetPreview: string | null;
   targetExists: boolean;
+  targetAuthorHandle: string | null;
+  targetPostId: string | null;
+  /** Ja formatada no fuso de Sao Paulo. */
   createdAt: string;
 }
+
+interface TargetCopy {
+  /** "Post", no comeco da linha. */
+  label: string;
+  /** "o post", no meio da frase. */
+  article: string;
+  /** O que muda para as pessoas. Nulo quando nao se remove por aqui. */
+  removal: string | null;
+  removed: string;
+}
+
+const TARGETS: Record<ReportableType, TargetCopy> = {
+  post: {
+    label: "Post",
+    article: "o post",
+    removal: "Ele some para todo mundo, com os comentários.",
+    removed: "Post removido.",
+  },
+  comment: {
+    label: "Comentário",
+    article: "o comentário",
+    removal: "Ele some para todo mundo. As respostas continuam.",
+    removed: "Comentário removido.",
+  },
+  message: {
+    label: "Mensagem",
+    article: "a mensagem",
+    removal: "Ela some para os dois.",
+    removed: "Mensagem removida.",
+  },
+  goal: {
+    label: "Meta",
+    article: "a meta",
+    removal:
+      "Ela some com tudo o que foi registrado, e a dupla do mês termina.",
+    removed: "Meta removida.",
+  },
+  profile: { label: "Perfil", article: "o perfil", removal: null, removed: "" },
+};
 
 const REASON_LABEL: Record<ReportReasonCategory, string> = {
   spam: "Spam",
   harassment: "Assédio",
   inappropriate: "Conteúdo inadequado",
   image_rights: "Direitos de imagem",
-  other: "Outro",
+  other: "Outro motivo",
 };
 
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  }).format(new Date(iso));
-}
-
-export interface ReportsQueueProps {
+export function ReportsQueue({
+  reports,
+}: {
   reports: readonly SerializedReportItem[];
-}
-
-export function ReportsQueue({ reports }: ReportsQueueProps) {
+}) {
   const router = useRouter();
+  const showToast = useToast();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<SerializedReportItem | null>(null);
 
-  async function handleResolve(
-    reportId: string,
+  async function resolve(
+    report: SerializedReportItem,
     resolution: "resolved_removed" | "resolved_dismissed"
   ) {
-    setErrorMessage(null);
-    setPendingId(reportId);
-
+    setPendingId(report.id);
     try {
-      const result = await resolveReportAction({ reportId, resolution });
+      const result = await resolveReportAction({
+        reportId: report.id,
+        resolution,
+      });
       if (!result.ok) {
-        setErrorMessage(
-          result.error ?? "Não foi possível resolver a denúncia."
-        );
+        showToast(result.error ?? "Não foi possível resolver.", "tired");
         return;
       }
+      showToast(
+        resolution === "resolved_removed"
+          ? TARGETS[report.targetType].removed
+          : "Denúncia arquivada.",
+        "idle"
+      );
       router.refresh();
+    } catch {
+      showToast("Sem conexão. Tente de novo.", "tired");
     } finally {
       setPendingId(null);
     }
   }
 
+  if (reports.length === 0) {
+    return (
+      <p className="py-10 text-center text-muted-foreground">
+        Nenhuma denúncia aberta.
+      </p>
+    );
+  }
+
+  const removingTarget = removing ? TARGETS[removing.targetType] : null;
+
   return (
-    <div className="space-y-4">
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {reports.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-6 py-10 text-center">
-          <p className="text-sm font-medium">Nenhuma denúncia aberta</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            A fila de moderação está limpa no momento.
-          </p>
-        </div>
-      ) : (
-        reports.map((report) => {
-          const isPending = pendingId === report.id;
+    <>
+      <ul className="divide-y border-y">
+        {reports.map((report) => {
+          const target = TARGETS[report.targetType];
+          const canRemove = report.targetExists && target.removal !== null;
           return (
-            <Card key={report.id} className="shadow-none">
-              <CardContent className="space-y-3 pt-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">
-                      {report.targetType === "post"
-                        ? "Publicação"
-                        : "Comentário"}
-                    </Badge>
-                    <Badge variant="secondary">
-                      {REASON_LABEL[report.reasonCategory]}
-                    </Badge>
-                    {!report.targetExists ? (
-                      <Badge variant="outline">Conteúdo já removido</Badge>
-                    ) : null}
-                  </div>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {formatDate(report.createdAt)}
-                  </span>
-                </div>
+            <li key={report.id} className="space-y-3 py-5">
+              <div>
+                <h2 className="font-bold">
+                  {target.label}
+                  {report.targetAuthorHandle ? (
+                    <>
+                      {" de "}
+                      <Link
+                        href={`/membros/${report.targetAuthorHandle}`}
+                        className="underline underline-offset-4"
+                      >
+                        @{report.targetAuthorHandle}
+                      </Link>
+                    </>
+                  ) : null}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {REASON_LABEL[report.reasonCategory]}, {report.createdAt}
+                </p>
+              </div>
 
-                {report.targetPreview ? (
-                  <blockquote className="rounded-md border-l-2 border-border bg-muted/30 px-3 py-2 text-sm text-foreground">
-                    {report.targetPreview}
-                  </blockquote>
+              {report.targetPreview ? (
+                <blockquote className="rounded-xl bg-muted px-4 py-3 wrap-anywhere whitespace-pre-wrap">
+                  {report.targetPreview}
+                </blockquote>
+              ) : null}
+              {report.details ? (
+                <p className="wrap-anywhere">
+                  <strong>Quem denunciou disse:</strong> {report.details}
+                </p>
+              ) : null}
+              {report.targetExists ? null : (
+                <p className="text-muted-foreground">Já foi apagado.</p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="h-11"
+                  loading={pendingId === report.id}
+                  onClick={() => void resolve(report, "resolved_dismissed")}
+                >
+                  Arquivar denúncia
+                </Button>
+                {report.targetPostId ? (
+                  <Button variant="ghost" className="h-11" asChild>
+                    <Link href={`/posts/${report.targetPostId}`}>
+                      Ver a conversa
+                    </Link>
+                  </Button>
                 ) : null}
-
-                {report.details ? (
-                  <p className="text-xs text-muted-foreground">
-                    Detalhes enviados: {report.details}
-                  </p>
+                {report.targetType === "profile" &&
+                report.targetAuthorHandle ? (
+                  <Button variant="ghost" className="h-11" asChild>
+                    <Link
+                      href={`/admin/membros?busca=${encodeURIComponent(report.targetAuthorHandle)}`}
+                    >
+                      Abrir em Membros
+                    </Link>
+                  </Button>
                 ) : null}
-
-                <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+                {canRemove ? (
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() =>
-                      handleResolve(report.id, "resolved_dismissed")
-                    }
+                    variant="ghost"
+                    className="h-11 text-destructive"
+                    disabled={pendingId === report.id}
+                    onClick={() => setRemoving(report)}
                   >
-                    {isPending ? (
-                      <Loader2 className="animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Check aria-hidden="true" />
-                    )}
-                    Arquivar denúncia
+                    Remover {target.label.toLowerCase()}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() =>
-                      handleResolve(report.id, "resolved_removed")
-                    }
-                  >
-                    {isPending ? (
-                      <Loader2 className="animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Trash2 aria-hidden="true" />
-                    )}
-                    Remover conteúdo
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                ) : null}
+              </div>
+            </li>
           );
-        })
-      )}
-    </div>
+        })}
+      </ul>
+
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={`Remover ${removingTarget?.article ?? "o conteúdo"}${
+          removing?.targetAuthorHandle
+            ? ` de @${removing.targetAuthorHandle}`
+            : ""
+        }?`}
+        description={`${removingTarget?.removal ?? ""} Não dá para desfazer.`}
+        confirmLabel={`Remover ${removingTarget?.label.toLowerCase() ?? "conteúdo"}`}
+        onConfirm={() => removing && void resolve(removing, "resolved_removed")}
+      />
+    </>
   );
 }

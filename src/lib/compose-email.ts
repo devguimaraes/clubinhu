@@ -2,7 +2,7 @@ import type { EmailMessage } from "@/lib/seams/email-sender";
 import { escapeHtml } from "@/modules/moderation/html";
 
 export interface EmailRecipient {
-  name: string;
+  name?: string;
   email: string;
 }
 
@@ -13,7 +13,7 @@ export function composeEmail(
   link: { label: string; url: string },
   footer?: { label: string; url: string }
 ): EmailMessage {
-  const body = [`Olá, ${to.name}.`, ...paragraphs];
+  const body = [to.name ? `Olá, ${to.name}.` : "Olá.", ...paragraphs];
   return {
     to: to.email,
     subject,

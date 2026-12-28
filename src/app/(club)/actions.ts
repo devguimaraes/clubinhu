@@ -3,13 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { SEGMENTS, UPLOAD_LIMITS } from "@/db/constants";
+import {
+  DELETE_ACCOUNT_WORD,
+  SEGMENTS,
+  UPLOAD_LIMITS,
+} from "@/db/constants";
 import { getActionErrorMessage } from "@/lib/presentation";
 import { enforceUsageLimit } from "@/lib/rate-limit";
 import {
   getRuntimeContext,
   getServerSessionContext,
   requireServerAdmin,
+  requireServerCardholder,
   requireServerMember,
 } from "@/lib/runtime";
 import {
@@ -27,6 +32,7 @@ import {
 } from "@/modules/community";
 import { deleteUserAccountLgpd } from "@/modules/compliance";
 import {
+  IdentityError,
   isHandleAvailable,
   profileInputSchema,
   upsertProfile,
@@ -43,6 +49,8 @@ import {
 export interface ActionResult<T = undefined> {
   ok: boolean;
   error?: string;
+  /** Campo que precisa de correcao, quando da para saber. */
+  field?: string;
   data?: T;
 }
 
@@ -68,7 +76,7 @@ const createPostActionSchema = z.object({
   body: z
     .string()
     .trim()
-    .max(5000, "A publicação pode ter no máximo 5.000 caracteres.")
+    .max(5000, "O post pode ter no máximo 5.000 caracteres.")
     .default(""),
   mediaAssetIds: z
     .array(z.string().uuid("Identificador de mídia inválido."))
@@ -83,17 +91,17 @@ const createPostActionSchema = z.object({
 });
 
 const externalShareSchema = z.object({
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
   allow: z.boolean(),
 });
 
 const updatePostActionSchema = z.object({
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
   body: z
     .string()
     .trim()
-    .min(1, "O texto da publicação não pode ficar vazio.")
-    .max(5000, "A publicação pode ter no máximo 5.000 caracteres."),
+    .min(1, "O texto do post não pode ficar vazio.")
+    .max(5000, "O post pode ter no máximo 5.000 caracteres."),
   project: projectFieldsSchema.optional(),
   mediaAssetIds: z
     .array(z.string().uuid("Identificador de mídia inválido."))
@@ -102,16 +110,16 @@ const updatePostActionSchema = z.object({
 });
 
 const postIdSchema = z.object({
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
 });
 
 const togglePinSchema = z.object({
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
   pinned: z.boolean(),
 });
 
 const savePostSchema = z.object({
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
   saved: z.boolean(),
 });
 
@@ -121,7 +129,7 @@ const toggleLikeActionSchema = z.object({
 });
 
 const createCommentActionSchema = z.object({
-  postId: z.string().trim().min(1, "Publicação obrigatória."),
+  postId: z.string().trim().min(1, "Post inválido."),
   parentCommentId: z.string().trim().min(1).nullable().optional(),
   body: z
     .string()
@@ -134,7 +142,7 @@ const createCommentActionSchema = z.object({
 
 const updateCommentActionSchema = z.object({
   commentId: z.string().trim().min(1, "Comentário inválido."),
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
   body: z
     .string()
     .trim()
@@ -144,13 +152,19 @@ const updateCommentActionSchema = z.object({
 
 const deleteCommentActionSchema = z.object({
   commentId: z.string().trim().min(1, "Comentário inválido."),
-  postId: z.string().trim().min(1, "Publicação inválida."),
+  postId: z.string().trim().min(1, "Post inválido."),
 });
 
 const deleteAccountSchema = z.object({
-  confirmation: z.literal("EXCLUIR MINHA CONTA", {
-    error: "Digite exatamente EXCLUIR MINHA CONTA para confirmar.",
-  }),
+  confirmation: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .pipe(
+      z.literal(DELETE_ACCOUNT_WORD, {
+        error: `Digite ${DELETE_ACCOUNT_WORD} para confirmar.`,
+      })
+    ),
 });
 
 export async function upsertProfileAction(
@@ -162,10 +176,11 @@ export async function upsertProfileAction(
 
     const parsed = profileInputSchema.safeParse(rawInput);
     if (!parsed.success) {
+      const [issue] = parsed.error.issues;
       return {
         ok: false,
-        error:
-          parsed.error.issues[0]?.message ?? "Revise os dados do seu perfil.",
+        error: issue?.message ?? "Revise os dados do seu perfil.",
+        field: issue?.path[0]?.toString(),
       };
     }
 
@@ -189,6 +204,10 @@ export async function upsertProfileAction(
         error,
         "Não foi possível salvar seu perfil agora."
       ),
+      field:
+        error instanceof IdentityError && error.code === "HANDLE_TAKEN"
+          ? "handle"
+          : undefined,
     };
   }
 }
@@ -220,7 +239,7 @@ export async function setPostSavedAction(
     const session = await requireServerMember({ runtime });
     const parsed = savePostSchema.safeParse(rawInput);
     if (!parsed.success) {
-      return { ok: false, error: "Publicação inválida." };
+      return { ok: false, error: "Post inválido." };
     }
     await setPostSaved(
       runtime.db,
@@ -242,7 +261,7 @@ export async function createPostAction(
 ): Promise<ActionResult<{ postId: string }>> {
   try {
     const runtime = await getRuntimeContext();
-    const session = await requireServerMember({ runtime });
+    const session = await requireServerCardholder({ runtime });
 
     const parsed = createPostActionSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -250,7 +269,7 @@ export async function createPostAction(
         ok: false,
         error:
           parsed.error.issues[0]?.message ??
-          "Revise os dados da publicação.",
+          "Revise os dados do post.",
       };
     }
 
@@ -259,7 +278,7 @@ export async function createPostAction(
     if (totalMediaCount > UPLOAD_LIMITS.post.maxFiles) {
       return {
         ok: false,
-        error: `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por publicação.`,
+        error: `Você pode anexar no máximo ${UPLOAD_LIMITS.post.maxFiles} arquivos por post.`,
       };
     }
 
@@ -311,7 +330,7 @@ export async function createPostAction(
       ok: false,
       error: getActionErrorMessage(
         error,
-        "Não foi possível criar sua publicação agora."
+        "Não foi possível publicar o post agora."
       ),
     };
   }
@@ -330,7 +349,7 @@ export async function updatePostAction(
         ok: false,
         error:
           parsed.error.issues[0]?.message ??
-          "Revise o texto da publicação.",
+          "Revise o texto do post.",
       };
     }
 
@@ -353,7 +372,7 @@ export async function updatePostAction(
       ok: false,
       error: getActionErrorMessage(
         error,
-        "Não foi possível editar a publicação."
+        "Não foi possível editar o post."
       ),
     };
   }
@@ -368,7 +387,7 @@ export async function setPostExternalShareAction(
 
     const parsed = externalShareSchema.safeParse(rawInput);
     if (!parsed.success) {
-      return { ok: false, error: "Publicação inválida." };
+      return { ok: false, error: "Post inválido." };
     }
 
     await setPostExternalShare(
@@ -402,7 +421,7 @@ export async function deletePostAction(
 
     const parsed = postIdSchema.safeParse(rawInput);
     if (!parsed.success) {
-      return { ok: false, error: "Publicação inválida." };
+      return { ok: false, error: "Post inválido." };
     }
 
     await deletePost(
@@ -422,7 +441,7 @@ export async function deletePostAction(
       ok: false,
       error: getActionErrorMessage(
         error,
-        "Não foi possível remover a publicação."
+        "Não foi possível apagar o post."
       ),
     };
   }
@@ -437,7 +456,7 @@ export async function togglePostPinAction(
 
     const parsed = togglePinSchema.safeParse(rawInput);
     if (!parsed.success) {
-      return { ok: false, error: "Dados inválidos para fixar publicação." };
+      return { ok: false, error: "Dados inválidos para fixar o post." };
     }
 
     await setPostPinned(
@@ -467,7 +486,7 @@ export async function toggleLikeAction(
 ): Promise<ActionResult<{ liked: boolean; likeCount: number }>> {
   try {
     const runtime = await getRuntimeContext();
-    const session = await requireServerMember({ runtime });
+    const session = await requireServerCardholder({ runtime });
 
     const parsed = toggleLikeActionSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -498,7 +517,7 @@ export async function createCommentAction(
 ): Promise<ActionResult<{ commentId: string }>> {
   try {
     const runtime = await getRuntimeContext();
-    const session = await requireServerMember({ runtime });
+    const session = await requireServerCardholder({ runtime });
 
     const parsed = createCommentActionSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -681,7 +700,7 @@ export async function deleteAccountLgpdAction(
       ok: false,
       error:
         parsed.error.issues[0]?.message ??
-        "Confirme digitando EXCLUIR MINHA CONTA.",
+        `Digite ${DELETE_ACCOUNT_WORD} para confirmar.`,
     };
   }
 

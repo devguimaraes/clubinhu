@@ -68,7 +68,7 @@ export type ShareSubject =
 
 const TITLES: Record<ShareSubject["kind"], string> = {
   post: "Compartilhar",
-  member: "Mostrar carteirinha",
+  member: "Compartilhar carteirinha",
   word: "Compartilhar resultado",
 };
 const STYLES = {
@@ -318,13 +318,13 @@ export function ShareSheet({
     try {
       const blob = await load();
       if (blob.size > MAX_MEDIA_BYTES) {
-        setErrorMessage("Esse arquivo passa de 15 MB. Tenta um menor.");
+        setErrorMessage("Esse arquivo passa de 15 MB. Tente um menor.");
         return;
       }
       setMedia(await loadCardMedia(blob));
       setShowGifs(false);
     } catch {
-      setErrorMessage("Esse arquivo não abriu. Tenta outra foto ou GIF.");
+      setErrorMessage("Esse arquivo não abriu. Tente outra foto ou GIF.");
     } finally {
       setIsLoadingMedia(false);
     }
@@ -430,7 +430,7 @@ export function ShareSheet({
     } catch {
       if (!controller.signal.aborted) {
         setVideo({ step: "idle" });
-        setErrorMessage("O vídeo não saiu. Tenta de novo.");
+        setErrorMessage("O vídeo não saiu. Tente de novo.");
       }
     }
   }

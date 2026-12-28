@@ -9,7 +9,7 @@ A comunidade fechada operada como instância única, acessível no beta fechado 
 _Avoid_: Tenant, Workspace, Organization
 
 **Visitor**:
-Pessoa sem sessão autenticada, restrita às páginas públicas de apresentação, entrada por convite e login.
+Pessoa sem sessão autenticada, restrita às páginas públicas: apresentação, regras, privacidade, Palavrinha, entrada por convite e login.
 _Avoid_: Guest, Anonymous, Lead
 
 **User**:
@@ -17,7 +17,7 @@ Pessoa com conta autenticada na plataforma que mantém acesso às configuraçõe
 _Avoid_: Account, Customer, Profile
 
 **Member**:
-`User` com acesso ativo à comunidade, sem `Suspension`, apto a publicar, comentar, curtir e explorar o diretório.
+`User` com acesso ativo à comunidade, sem `Suspension` e com `Profile` pronto, apto a publicar, comentar, curtir e explorar o diretório.
 _Avoid_: Subscriber, PaidUser, ActiveUser
 
 **Invitation**:
@@ -25,11 +25,11 @@ Convite gerado por um `Admin` no beta fechado (link ou código com expiração e
 _Avoid_: InviteCode, Ticket, Pass, Referral
 
 **WaitlistEntry**:
-Pedido de entrada deixado no site por quem ainda não tem `Invitation` (nome, e-mail e consentimento), atendido por ordem de chegada quando um `Admin` gera um `Invitation` para a pessoa.
+Pedido de entrada deixado no site por quem ainda não tem `Invitation` (nome, e-mail e consentimento), atendido por ordem de chegada quando um `Admin` gera um `Invitation` para a pessoa. Na tela, a ação é sempre "Pedir convite".
 _Avoid_: Lead, Subscriber, Signup, Request
 
 **Profile**:
-Identidade profissional de um `Member` dentro da comunidade, reunindo nome, `@handle`, bio, avatar, área de atuação (`niche`), `Segment`s atendidos e links de redes sociais ou portfólio.
+Identidade profissional de um `Member` dentro da comunidade, reunindo nome, `@handle`, bio, avatar, área de atuação (`niche`), `Segment`s atendidos e links de redes sociais ou portfólio. Quem não tem um ainda não entra no `Club`. A imagem dele para compartilhar é a carteirinha.
 _Avoid_: Bio, UserCard, AccountInfo
 
 **Admin**:
@@ -59,7 +59,7 @@ Mercado que um `Member` atende (vários por `Profile`) ou de que um `Post` trata
 _Avoid_: Niche, Industry, Vertical, Group
 
 **Post**:
-Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`. O texto só pode sair do clube se o autor liberar, post a post.
+Publicação criada na timeline fechada por qualquer `Member` ou `Admin`, composta por texto, até quatro imagens ou GIFs (upload ou busca GIPHY) e links externos, associada a um `Topic`. O texto só pode sair do clube se o autor liberar, post a post. Na tela, "post".
 _Avoid_: Thread, Article, FeedItem
 
 **Project**:
@@ -83,11 +83,35 @@ _Avoid_: Favorite, Bookmark, Pin
 _Avoid_: Tag, Marcação
 
 **Notice**:
-Aviso para um `Member` sobre resposta, `Mention`, curtida, `Vote`, `LiveSession` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
+Aviso para um `Member` sobre resposta, `Mention`, curtida, `Vote`, `LiveSession`, `Goal` ou carteirinha carimbada. É calculado na leitura, a partir do que já existe no banco, e deixa de ser novo quando a página de avisos é aberta.
 _Avoid_: Notification, Alert, Inbox
 
+**Conversation**:
+Conversa particular entre dois `Member`s. Existe uma por dupla e nasce com a primeira `DirectMessage`. O `Admin` não a abre.
+_Avoid_: Chat, Thread, Inbox, Room
+
+**DirectMessage**:
+Mensagem de texto em uma `Conversation`. Só quem escreveu apaga, e ela some para os dois. Na tela, "mensagem".
+_Avoid_: DM, ChatMessage, Note
+
+**MemberBlock**:
+Escolha de um `Member` de não trocar mais `DirectMessage`s com outro. Vale nos dois sentidos, só quem bloqueou desfaz, e o outro lado não é avisado. Não esconde `Post`s nem `Comment`s.
+_Avoid_: Mute, Ban, Suspension
+
+**Goal**:
+Meta de um `Member` para um mês. Existe no máximo uma por mês, visível para a dupla ou para o clube todo, e termina como cumprida, cumprida em parte ou não cumprida. Na tela, "meta".
+_Avoid_: Task, Objective, Challenge, OKR
+
+**CheckIn**:
+Registro do que andou em uma `Goal` durante uma das quatro semanas do mês. Só a dupla lê o texto. Na tela, "registro da semana".
+_Avoid_: Update, Progress, Report, Log
+
+**GoalPair**:
+Dois `Member`s que acompanham a `Goal` um do outro em um mês. Nasce de um convite aceito e acaba quando um dos dois sai. Na tela, "dupla".
+_Avoid_: Partner, Buddy, Team, Match
+
 **Report**:
-Sinalização enviada por um `Member` sobre um `Post` ou `Comment` suspeito de violar as regras da comunidade, encaminhada para fila de análise do `Admin`.
+Sinalização enviada por um `Member` sobre um `Post`, `Comment`, `Profile`, `Goal` ou `DirectMessage` recebida suspeitos de violar as regras da comunidade, encaminhada para fila de análise do `Admin`. No caso da mensagem e da meta, a fila guarda uma cópia do texto denunciado.
 _Avoid_: Flag, Complaint, Ticket
 
 **LiveSession**:

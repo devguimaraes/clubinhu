@@ -3,7 +3,6 @@
 import {
   type EyeMood,
   Eyes,
-  EyesAvatar,
   Mascot,
   MemberCard,
 } from "@/components/brand";
@@ -69,51 +68,14 @@ function Strip() {
   );
 }
 
-const CHAT = [
-  { seed: "ritanunes", text: "pergunta quanto cobrou", className: "bg-white" },
-  { seed: "biarocha", text: "alguém salvou esse slide?", className: "bg-brand-yellow" },
-  { seed: "teoprado", text: "e se o cliente não aprovar?", className: "bg-white" },
-] as const;
-
-function Stage() {
-  return (
-    <div className="flex w-full flex-col-reverse items-center gap-6 sm:flex-row sm:items-end sm:justify-between">
-      <Mascot
-        name="pauta"
-        mood="happy"
-        item="microphone"
-        className="-mb-5 w-52 shrink-0 sm:w-64 xl:w-82"
-        decorative
-      />
-      <ul className="flex w-full flex-col gap-2.5 text-brand-ink sm:max-w-76 sm:pb-14 xl:max-w-68">
-        {CHAT.map((line, index) => (
-          <li
-            key={line.seed}
-            className={cn(
-              "scroll-drop flex w-fit items-center gap-2.5 rounded-full py-1.5 pr-4 pl-1.5 text-[0.9375rem] leading-tight font-semibold",
-              index === 1 && "sm:self-end",
-              line.className
-            )}
-          >
-            <span className="size-8 shrink-0">
-              <EyesAvatar seed={line.seed} />
-            </span>
-            {line.text}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** O pombo-correio que leva a newsletter. */
-function Courier() {
+/** O Pauta com o microfone, na borda de baixo do painel. */
+function Host() {
   return (
     <Mascot
       name="pauta"
       mood="happy"
-      item="envelope"
-      className="-mb-6 w-40 sm:w-46"
+      item="microphone"
+      className="-mb-5 w-52 sm:w-64 lg:w-80"
       decorative
     />
   );
@@ -130,7 +92,13 @@ function Cards() {
         <MemberCard name="Teo Prado" handle="teoprado" color="blue" />
       </div>
       <div className="absolute top-2 left-1/2 w-[58%] -translate-x-1/2">
-        <MemberCard name="Bia Rocha" handle="biarocha" color="ink" niche="Social Media" mood="happy" />
+        <MemberCard
+          name="Bia Rocha"
+          handle="biarocha"
+          color="ink"
+          niche="Social Media"
+          mood="happy"
+        />
       </div>
     </div>
   );
@@ -138,8 +106,7 @@ function Cards() {
 
 const VISUALS = {
   strip: Strip,
-  stage: Stage,
-  courier: Courier,
+  host: Host,
   cards: Cards,
 } as const;
 

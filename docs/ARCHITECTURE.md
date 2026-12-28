@@ -189,6 +189,15 @@ erDiagram
 - **`word-game.ts`:**
   - `word_rounds`: `id`, `word`, `explanation`, `startsAt` (único), `postId` (conversa opcional no clube), `createdAt`. As respostas ficam só aqui ([ADR-0014](./adr/0014-word-game-answers-live-in-the-database.md)).
   - `word_plays`: PK `(roundId, userId)`, `guesses` (lista em JSON), `finishedAt`, timestamps. Só de `Member`; as tentativas de `Visitor` ficam em cookie.
+- **`messages.ts`** ([ADR-0015](./adr/0015-direct-messages-by-polling-on-d1.md)):
+  - `conversations`: `id`, `firstUserId` e `secondUserId` (em ordem, únicos juntos), `firstSeenAt` e `secondSeenAt` (até onde cada um leu), `revision` (sobe a cada mudança), `createdAt`.
+  - `direct_messages`: `id`, `conversationId`, `authorId`, `body`, `createdAt`.
+  - `member_blocks`: PK `(blockerId, blockedId)`, `createdAt`.
+  - `message_reports`: denúncia de mensagem ou de meta (`targetType`), com cópia do texto (`body`), `authorUserId`, `messageId` (id do que foi denunciado) e os mesmos campos de `reports`. A cópia some quando a denúncia é arquivada ou a conta de quem escreveu é excluída.
+- **`goals.ts`** ([ADR-0016](./adr/0016-monthly-goals-in-pairs.md)):
+  - `goals`: `id`, `userId` e `month` (`'2027-01'`, únicos juntos), `body`, `visibility` (`'pair' | 'club'`), `outcome` (`'done' | 'partial' | 'missed'`, nulo enquanto aberta), `closedAt`, timestamps.
+  - `goal_check_ins`: PK `(goalId, week)` com semana de 1 a 4, `note`, timestamps.
+  - `goal_pairs`: convite e dupla na mesma linha: `month`, `inviterId`, `inviteeId`, `acceptedAt`, `endedAt`, `endedById`, `createdAt`.
 - **`moderation.ts`:**
   - `reports`: `id`, `reporterUserId`, `targetType` (`'post' | 'comment'`), `targetId`, `reasonCategory` (`'spam' | 'harassment' | 'inappropriate' | 'image_rights' | 'other'`), `details`, `status` (`'open' | 'resolved_removed' | 'resolved_dismissed'`), `resolvedByAdminId`, `resolvedAt`, `createdAt`.
 - **`compliance.ts`:**
@@ -203,6 +212,7 @@ erDiagram
 - `wrangler.jsonc`: configuração unificada de Workers (`preview_urls: false`, `keep_names: false`), binding D1 (`DB`), binding R2 (`MEDIA_BUCKET`), observabilidade e Cron Trigger diário (`0 3 * * *`).
 - `src/lib/env.ts`: validação Zod de variáveis de ambiente (`ACCESS_MODE`, chaves Google OAuth, R2, `GIPHY_API_KEY` e Resend).
 - `src/lib/auth.ts` e `src/lib/auth-client.ts`: Better Auth + `drizzleAdapter(db, { provider: "sqlite", schema })` + Google OAuth + e-mail/senha via Resend + `session.cookieCache` + `nextCookies()`.
+- `src/lib/pending-sign-up.ts`: plugin do Better Auth que guarda a conta ainda não confirmada em um cookie assinado e deixa corrigir o e-mail.
 - `src/proxy.ts`: CSP dinâmico com nonce CSPRNG por requisição (`script-src 'self' 'nonce-...' 'strict-dynamic'`), headers de segurança (incluindo nos redirects `307`) e checagem leve de presença de cookie para rotas protegidas.
 - `scripts/bootstrap-admin.mjs`: CLI seguro para geração de `Invitation` inicial e promoção de `Admin` (`--local` padrão, `--remote` explícito).
 
@@ -210,13 +220,13 @@ erDiagram
 
 | Grupo | Rotas | Guard | Responsabilidade |
 | --- | --- | --- | --- |
-| `(landing)` | `/`, `/p/[id]`, `/lista/sair` | Público | Apresentação do clube, lista de espera e post liberado para fora |
-| `(entry)` | `/convite/[code]`, `/cadastro`, `/entrar`, `/verificar-email`, `/onboarding` | Público (`requireUser()` em `/onboarding`) | Do convite à carteirinha carimbada, com resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`) |
+| `(landing)` | `/`, `/regras`, `/privacidade`, `/p/[id]`, `/lista/sair` | Público | Apresentação do clube, regras, privacidade, lista de espera e post liberado para fora |
+| `(entry)` | `/convite/[code]`, `/cadastro`, `/entrar`, `/verificar-email`, `/esqueci-senha`, `/nova-senha`, `/onboarding` | Público (`requireUser()` em `/onboarding`) | Do convite à carteirinha carimbada, com resgate de `Invitation` (ou cadastro aberto quando `ACCESS_MODE=open`), correção do e-mail e senha nova ([ADR-0017](./adr/0017-entry-that-recovers.md)) |
 | `palavrinha` | `/palavrinha` | Público | Jogo de palavras, com sequência para quem é `Member` |
-| `(club)` | `/feed`, `/posts/[id]`, `/vitrine`, `/busca` (Explorar), `/membros` (redireciona para `/busca?ver=pessoas`), `/membros/[handle]`, `/avisos`, `/lives`, `/lives/[id]`, `/conta/perfil`, `/conta/privacidade`, `/conta/suspensa` | `requireMember()` (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, Vitrine, tópicos, diretório, busca FTS5, avisos, posts salvos, lives e exportação/exclusão LGPD) |
+| `(club)` | `/feed`, `/posts/[id]`, `/vitrine`, `/busca` (Explorar), `/membros` (redireciona para `/busca?ver=pessoas`), `/membros/[handle]`, `/avisos`, `/mensagens`, `/mensagens/[handle]`, `/metas`, `/lives`, `/lives/[id]`, `/conta/perfil`, `/conta/privacidade`, `/conta/suspensa` | `requireMember()` com `Profile` pronto (e `requireUser()` em `/conta/*`) | Experiência do clube (timeline, Vitrine, tópicos, diretório, busca FTS5, avisos, posts salvos, metas em dupla, lives e exportação/exclusão LGPD) |
 | `(admin)` | `/admin`, `/admin/convites`, `/admin/membros`, `/admin/denuncias`, `/admin/lives`, `/admin/palavrinha`, `/admin/topicos` | `requireAdmin()` | Geração e revogação de `Invitation`s, fila de `Report`s, agenda e sala de `LiveSession`, lista de palavras do jogo, gestão de `Topic`s e `Suspension` |
-| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/previa/[id]` (foto da prévia de link), `api/avisos`, `api/membros` (sugestões ao digitar `@`), `api/lives/[id]`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed, da contagem de avisos e da sala da live ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)) e download JSON LGPD |
-| `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses, limpeza de `media_assets` pendentes no R2 e expurgo de `rate_limits` vencidos |
+| `api` | `api/health`, `api/auth/[...all]`, `api/invitations/claim`, `api/media/presign`, `api/gifs/search`, `api/feed/updates`, `api/previa/[id]` (foto da prévia de link), `api/avisos` (contagem de avisos e de conversas não lidas), `api/mensagens/[id]`, `api/membros` (sugestões ao digitar `@`), `api/lives/[id]`, `api/account/export` | Específico por rota | Health check, Better Auth, validação/cookie de convite, upload presigned R2, proxy GIPHY com rate limit D1, polling leve do feed, da contagem de avisos e da sala da live ([ADR-0011](./adr/0011-live-chat-polling-on-d1.md)) e download JSON LGPD |
+| `scheduled` | Handler `scheduled` do Cloudflare Worker (Cron Trigger) | Privado (Cloudflare) | Expurgo de `AccessLog` > 6 meses e de sessões e links vencidos, limpeza de `media_assets` pendentes no R2 e expurgo de `rate_limits` vencidos |
 
 ---
 

@@ -3,8 +3,13 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { EyesAvatar } from "@/components/brand";
-import { BURST_MS, LikeButton, type LikeState } from "@/components/club/like-button";
+import {
+  BURST_MS,
+  LikeButton,
+  type LikeButtonProps,
+} from "@/components/club/like-button";
 import { chipClasses } from "@/components/club/segment-picker";
+import { GoalWeeks } from "@/components/goals/goal-weeks";
 import {
   PROFILE_NICHE_LABELS,
   type ProfileNiche,
@@ -71,34 +76,30 @@ const PROJECTS: readonly {
   title: string;
   seed: string;
   author: string;
-  votes: number;
   cover: ReactNode;
 }[] = [
   {
     title: "Carrossel de dúvidas para uma clínica",
     seed: "ritanunes",
     author: "Rita Nunes",
-    votes: 18,
     cover: <CarouselCover />,
   },
   {
     title: "Reels de bastidor para uma cafeteria",
     seed: "teoprado",
     author: "Teo Prado",
-    votes: 24,
     cover: <ReelsCover />,
   },
   {
     title: "Relatório de uma página só",
     seed: "biarocha",
     author: "Bia Rocha",
-    votes: 31,
     cover: <ReportCover />,
   },
 ];
 
-/** O mesmo voto da Vitrine, sem servidor: aqui e so para experimentar. */
-function useDemoVote(initialCount: number): LikeState {
+/** O mesmo voto da Vitrine, sem servidor e sem numero inventado. */
+function useDemoVote(): LikeButtonProps["like"] {
   const [liked, setLiked] = useState(false);
   const [touched, setTouched] = useState(false);
   const [bursting, setBursting] = useState(false);
@@ -108,7 +109,7 @@ function useDemoVote(initialCount: number): LikeState {
 
   return {
     liked,
-    count: initialCount + (liked ? 1 : 0),
+    count: null,
     direction: touched ? (liked ? "up" : "down") : null,
     bursting,
     errorMessage: null,
@@ -124,7 +125,7 @@ function useDemoVote(initialCount: number): LikeState {
 }
 
 function Project({ item }: { item: (typeof PROJECTS)[number] }) {
-  const vote = useDemoVote(item.votes);
+  const vote = useDemoVote();
   return (
     <li className="flex w-[17rem] shrink-0 snap-start flex-col gap-3 rounded-3xl bg-white p-3 sm:w-auto">
       <div
@@ -222,8 +223,23 @@ const NOTICES = [
   },
   {
     seed: "biarocha",
-    name: "Bia Rocha e mais 11",
-    text: "votaram no seu projeto.",
+    name: "Bia Rocha",
+    text: "votou no seu projeto.",
+  },
+] as const;
+
+const GOALS = [
+  {
+    seed: "ritanunes",
+    name: "Rita",
+    goal: "Fechar dois clientes",
+    weeks: [1, 2, 3],
+  },
+  {
+    seed: "caioandrade",
+    name: "Caio",
+    goal: "Atualizar o portfólio",
+    weeks: [1, 2],
   },
 ] as const;
 
@@ -236,7 +252,8 @@ export function Inside({ children }: { children?: ReactNode }) {
     >
       <h2 className={LANDING_TITLE}>Conheça o Grupinho por dentro</h2>
       <p className="mt-3 text-lg text-pretty text-muted-foreground">
-        Tudo isto já funciona, e só membros leem e respondem.
+        Tudo isto já funciona. As pessoas e os trabalhos desta página são
+        exemplos.
       </p>
 
       <Conversations />
@@ -291,6 +308,34 @@ export function Inside({ children }: { children?: ReactNode }) {
           className="bg-brand-yellow [&>div:last-child]:pb-0"
         >
           <Visual name="cards" className="h-76" />
+        </Panel>
+
+        <Panel
+          title="Metas em dupla"
+          text="Você escolhe a meta do mês, e outro membro acompanha até o fim."
+          className="lg:col-span-3"
+        >
+          <ul className="light grid gap-3 sm:gap-5 lg:grid-cols-2">
+            {GOALS.map((item) => (
+              <li
+                key={item.seed}
+                className="scroll-drop flex items-center gap-4 rounded-3xl bg-white p-4 sm:p-5"
+              >
+                <span className="size-14 shrink-0">
+                  <EyesAvatar seed={item.seed} />
+                </span>
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <p className="leading-snug">
+                    {item.name}
+                    <strong className="block font-heading text-xl leading-tight">
+                      {item.goal}
+                    </strong>
+                  </p>
+                  <GoalWeeks firstWeek={1} registered={item.weeks} />
+                </div>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
       {children}

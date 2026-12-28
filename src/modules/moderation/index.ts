@@ -1,5 +1,7 @@
 export { ModerationError, type ModerationErrorCode } from "./errors";
+export { listMembersForAdmin, type AdminMemberView } from "./members";
 export {
+  countOpenReports,
   createReport,
   createReportInputSchema,
   listOpenReports,

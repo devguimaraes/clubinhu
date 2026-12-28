@@ -17,7 +17,7 @@ Todas as decisões estruturais abaixo governam o desenho das fases:
 | Produto e escopo | **Clube único** (sem abstração white-label multi-instância), construído **do zero** em licença **MIT** | [ADR-0001](./adr/0001-single-tenant-architecture.md), [ADR-0002](./adr/0002-build-from-scratch-over-roost.md), [ADR-0009](./adr/0009-invite-only-mvp-on-cloudflare.md) |
 | Acesso inicial | **Beta fechado por `Invitation`** gerado pelo `Admin`, com modo de entrada isolado em configuração (`invite_only` pronto para virar `open` no futuro) | [ADR-0009](./adr/0009-invite-only-mvp-on-cloudflare.md) |
 | Monetização e jurídico | **Fora do MVP**: sem gateway de pagamento, sem paywall pago, sem fluxo de NFS-e e sem bloqueio de pacote jurídico comercial nesta etapa | [ADR-0009](./adr/0009-invite-only-mvp-on-cloudflare.md) |
-| Dinâmica da comunidade | **Muitos-para-muitos**: qualquer `Member` ou `Admin` publica `Post`s, comenta e curte; sem DM no MVP | [GLOSSARY.md](../GLOSSARY.md) |
+| Dinâmica da comunidade | **Muitos-para-muitos**: qualquer `Member` ou `Admin` publica `Post`s, comenta e curte. A mensagem direta ficou fora do MVP e entrou depois | [GLOSSARY.md](../GLOSSARY.md), [ADR-0015](./adr/0015-direct-messages-by-polling-on-d1.md) |
 | Tempo real | **Sem WebSocket dedicado na Fase 1** (atualização otimista + polling leve); tempo real entra na Fase 2 com **Cloudflare Durable Objects** para o chat das lives | [ADR-0004](./adr/0004-defer-websocket-to-phase-2.md), [ADR-0009](./adr/0009-invite-only-mvp-on-cloudflare.md) |
 | Infraestrutura | **Consolidada na Cloudflare**: Workers (Next.js via OpenNext), D1 (SQLite + Drizzle ORM + FTS5), R2 privado e Cron Triggers, com Resend para e-mail transacional | [ADR-0009](./adr/0009-invite-only-mvp-on-cloudflare.md) |
 | Privacidade (LGPD) | Base técnica mantida desde o MVP: exportação JSON, exclusão definitiva de conta removendo `Post`s, `Comment`s e mídias no R2, e `AccessLog` com expurgo em 6 meses | [ADR-0006](./adr/0006-lgpd-account-deletion-removes-member-content.md) |
@@ -135,6 +135,8 @@ flowchart LR
 | 2 | **Vitrine** | Já existe: `Project` com nome, link, imagens e voto único por `Member`, em ordem de novos ou de votados, e aba de projetos no `Profile` ([ADR-0012](./adr/0012-projects-are-posts.md)). Serviços continuam no `Topic` Oportunidades e Parcerias |
 | 2 | **Segmentos** | Já existe: mercados atendidos no `Profile` e um por `Post`, com filtro na timeline, na Vitrine e no Explorar ([ADR-0013](./adr/0013-segments-are-a-filter.md)) |
 | 2 | **Palavrinha** | Já existe: jogo de palavras aberto a todos em `/palavrinha`, com lista marcada pelo `Admin`, sequência para `Member` e card de resultado ([ADR-0014](./adr/0014-word-game-answers-live-in-the-database.md)). Falta passar de quinzenal para diário |
+| 2 | **Mensagem direta** | Já existe: conversa em texto entre dois `Member`s, com não lidas, bloqueio e denúncia ([ADR-0015](./adr/0015-direct-messages-by-polling-on-d1.md)). Falta imagem |
+| 2 | **Metas em dupla** | Já existe: uma meta por mês, dupla por convite, registro por semana, encerramento, lembretes nos avisos e denúncia ([ADR-0016](./adr/0016-monthly-goals-in-pairs.md)) |
 | 3 | **Notificações** | Avisos no app, menções com `@` e e-mail de live começando já existem. Falta e-mail configurável |
 | 4 | **Moderação avançada** | Papel `Moderator` separado de `Admin` e trilha de auditoria das remoções e suspensões |
 | 5 | **Eventos e Analytics** | Agenda de encontros com RSVP e painel interno de métricas direto do D1 |

@@ -41,7 +41,7 @@ export async function toggleLike(
       .where(eq(posts.id, targetId))
       .limit(1);
     if (!target || target.deletedAt !== null) {
-      throw new CommunityError("NOT_FOUND", 404, "Publicação não encontrada.");
+      throw new CommunityError("NOT_FOUND", 404, "Post não encontrado.");
     }
     // Em um Project a curtida e o voto, e ninguem vota no proprio.
     if (target.projectId !== null && target.authorId === userId) {

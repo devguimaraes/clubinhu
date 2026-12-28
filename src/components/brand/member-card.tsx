@@ -387,7 +387,7 @@ export function MemberCardBack({
             className="font-heading leading-[0.95] font-extrabold text-balance"
             style={{ fontSize: u(40) }}
           >
-            Achou por aí? Devolve no grupinho.
+            Achou por aí? Devolva no Grupinho.
           </p>
           <p className="font-medium" style={{ fontSize: u(16) }}>
             Pessoal e sem palestrinha.

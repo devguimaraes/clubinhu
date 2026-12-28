@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { PageTitle } from "@/components/club/page-title";
 import { PrivacyControls } from "@/components/club/privacy-controls";
-import { Badge } from "@/components/ui/badge";
+import { SiteLinks } from "@/components/site-links";
 import { requireUserOrRedirect } from "@/lib/server-guards";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Privacidade e dados",
+  title: "Seus dados e conta",
 };
 
 export default async function PrivacyPage() {
@@ -14,22 +15,14 @@ export default async function PrivacyPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Privacidade e LGPD
-          </h1>
-          {session.suspensionReason ? (
-            <Badge variant="destructive">Conta suspensa</Badge>
-          ) : null}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Gerencie seus dados pessoais da conta{" "}
-          <span className="font-mono">{session.user.email}</span>.
+      <div>
+        <PageTitle title="Seus dados e conta" />
+        <p className="wrap-anywhere text-muted-foreground">
+          {session.user.email}
         </p>
       </div>
-
       <PrivacyControls />
+      <SiteLinks />
     </div>
   );
 }

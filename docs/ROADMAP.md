@@ -134,7 +134,7 @@ flowchart LR
 | 1 | **Cadastro aberto (`open`)** | Ativar `ACCESS_MODE=open` permitindo cadastro direto sem `Invitation`, mantendo verificação de e-mail e moderação |
 | 2 | **Vitrine** | Já existe: `Project` com nome, link, imagens e voto único por `Member`, em ordem de novos ou de votados, e aba de projetos no `Profile` ([ADR-0012](./adr/0012-projects-are-posts.md)). Serviços continuam no `Topic` Oportunidades e Parcerias |
 | 2 | **Segmentos** | Já existe: mercados atendidos no `Profile` e um por `Post`, com filtro na timeline, na Vitrine e no Explorar ([ADR-0013](./adr/0013-segments-are-a-filter.md)) |
-| 2 | **Palavrinha** | Já existe: jogo de palavras aberto a todos em `/palavrinha`, com lista marcada pelo `Admin`, sequência para `Member` e card de resultado ([ADR-0014](./adr/0014-word-game-answers-live-in-the-database.md)). Falta passar de quinzenal para diário |
+| 2 | **Palavrinha** | Já existe: jogo com uma palavra por dia e dicas, aberto a todos em `/palavrinha`, com lista marcada pelo `Admin`, sequência para `Member` e card de resultado ([ADR-0014](./adr/0014-word-game-answers-live-in-the-database.md)) |
 | 2 | **Mensagem direta** | Já existe: conversa em texto entre dois `Member`s, com não lidas, bloqueio e denúncia ([ADR-0015](./adr/0015-direct-messages-by-polling-on-d1.md)). Falta imagem |
 | 2 | **Metas em dupla** | Já existe: uma meta por mês, dupla por convite, registro por semana, encerramento, lembretes nos avisos e denúncia ([ADR-0016](./adr/0016-monthly-goals-in-pairs.md)) |
 | 3 | **Notificações** | Avisos no app, menções com `@` e e-mail de live começando já existem. Falta e-mail configurável |

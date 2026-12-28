@@ -47,7 +47,7 @@ Categoria fixa mantida por um `Admin` para classificar e filtrar as publicaçõe
 _Avoid_: Channel, Group, Category, Tag, Space
 
 **WordRound**:
-Rodada da Palavrinha, o jogo de palavras: uma palavra, a explicação dela e a data em que entra no ar. Há uma por vez, a mesma para todo mundo, e o número dela é a ordem de estreia. A palavra só sai do servidor quando a rodada termina para quem joga.
+Rodada da Palavrinha, o jogo de palavras: uma palavra, a dica dela e o dia em que entra no ar. Há uma por dia, a mesma para todo mundo, e o número dela é a ordem de estreia. A palavra só sai do servidor quando a rodada termina para quem joga.
 _Avoid_: Level, Puzzle, Challenge
 
 **WordPlay**:

@@ -150,6 +150,8 @@ A curtida e o salvar respondem antes do servidor e voltam atrás se ele recusar.
 
 - O resultado de cada letra está nos olhos: abertos no lugar certo, de lado em outro lugar, fechados quando não tem. A cor (azul, coral, neutro) só reforça.
 - `LetterTile` desenha a letra com os olhos, na tela do jogo e na landing. O texto para leitor de tela sai de `describeGuess`.
+- A tela mostra só as linhas já jogadas e a da vez. Linhas vazias pareciam outras palavras; quantas faltam está em "Tentativa 1 de 6".
+- A dica fica sempre acima da grade. Quando a segunda entra, ela toma o lugar da legenda, para o teclado não sair do lugar.
 - A grade ocupa a altura que sobra, para o teclado caber sem rolar a partir de 360 × 640. Ao mexer na tela, meça também com a barra do navegador aberta (390 × 664).
 - Nunca use em exemplo, teste ou imagem uma palavra que possa entrar no jogo: o repositório é público.
 
